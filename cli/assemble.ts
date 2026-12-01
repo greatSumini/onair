@@ -217,7 +217,6 @@ function trackWarnings(track: PulledTrack): string[] {
 
 /**
  * 트랙마다: 조각 파일을 번호 순으로 바이트 그대로 이어 붙여 workDir에 원본 파일 하나를 만든 뒤 ffmpeg로 바꾼다.
- * docs/research/notes.md에 실측한 명령줄이 있다 — 그대로 따른다.
  *
  * mic → {folder}/mic.wav (48kHz, 16bit, mono)
  *   - 한 사람의 mic 트랙이 여러 개면(재입장) 각 트랙을 (startedAtMs − take.startAtMs) 만큼 늦춰 한 파일로 합친다(사이 구간은 무음).
