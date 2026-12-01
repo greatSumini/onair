@@ -17,11 +17,17 @@ import type {
   JoinResponse,
   ListEpisodesResponse,
   MeResponse,
+  ResendAssembleWebhookRequest,
+  ResendAssembleWebhookResponse,
   TakeRequest,
   TakeResponse,
+  TestWebhookResponse,
   TimeResponse,
+  UpdateWebhookSettingsRequest,
+  UpdateWebhookSettingsResponse,
   UploadUrlRequest,
   UploadUrlResponse,
+  WebhookSettingsResponse,
 } from '@/shared/types';
 
 export class ApiCallError extends Error {
@@ -74,7 +80,20 @@ export const api = {
     post<AssembleStatusResponse>(`/api/episodes/${episodeId}/assemble`, body),
   assembleStatus: (episodeId: string, takeId: string) =>
     call<AssembleStatusResponse>(`/api/episodes/${episodeId}/assemble?takeId=${encodeURIComponent(takeId)}`),
+  resendAssembleWebhook: (episodeId: string, body: ResendAssembleWebhookRequest) =>
+    post<ResendAssembleWebhookResponse>(`/api/episodes/${episodeId}/assemble/webhook`, body),
   time: () => call<TimeResponse>('/api/time'),
+
+  // ── 완료 웹훅 설정 ──
+  webhookSettings: () => call<WebhookSettingsResponse>('/api/webhooks/settings'),
+  saveWebhookSettings: (body: UpdateWebhookSettingsRequest) =>
+    call<UpdateWebhookSettingsResponse>('/api/webhooks/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  deleteWebhookSettings: () => call<{ ok: true }>('/api/webhooks/settings', { method: 'DELETE' }),
+  testWebhook: () => post<TestWebhookResponse>('/api/webhooks/test', {}),
 };
 
 /** 이 브라우저의 서버 발급 참가자 토큰 보관(재입장 시 같은 seat 복구용) */
