@@ -6,6 +6,8 @@ import { Equalizer } from '@/components/ui/Equalizer';
 
 export interface MicTestProps {
   track: MediaStreamTrack | null;
+  /** 녹화실 등에서 음소거 상태일 때 무음 녹음을 막는다 */
+  muted?: boolean;
 }
 
 const SECONDS = 5;
@@ -18,19 +20,22 @@ type Phase =
   | { kind: 'done' }
   | { kind: 'error'; message: string };
 
-export function MicTest({ track }: MicTestProps): React.ReactNode {
+export function MicTest({ track, muted = false }: MicTestProps): React.ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const cleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    setPhase({ kind: 'idle' });
     return () => {
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, []);
+  }, [track]);
 
   const start = () => {
-    if (!track || track.readyState !== 'live') return;
+    if (!track || track.readyState !== 'live' || muted) return;
     cleanupRef.current?.();
 
     let alive = true;
@@ -108,7 +113,7 @@ export function MicTest({ track }: MicTestProps): React.ReactNode {
     setPhase({ kind: 'recording', left });
   };
 
-  const usable = track !== null && track.readyState === 'live';
+  const usable = track !== null && track.readyState === 'live' && !muted;
   const busy = phase.kind === 'recording' || phase.kind === 'playing';
 
   const iconBox =
@@ -144,7 +149,9 @@ export function MicTest({ track }: MicTestProps): React.ReactNode {
           {phase.kind === 'playing' && <Equalizer />}
         </div>
         <div className="mt-0.5 text-xs leading-snug text-zinc-400">
-          {!usable ? (
+          {muted ? (
+            '음소거를 해제하면 시험할 수 있습니다'
+          ) : !usable ? (
             '마이크가 연결되면 시험할 수 있습니다'
           ) : phase.kind === 'recording' ? (
             <span className="text-zinc-200">녹음 중입니다. 평소처럼 말해 보세요</span>

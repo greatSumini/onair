@@ -7,6 +7,7 @@ import { api, getParticipantId } from './api';
 import { connectCall, type Call, type CallConnectionState, type Peer } from './call';
 import { openChunkStore } from './chunk-store';
 import { syncClock, type ServerClock } from './clock';
+import { openCam, openMic } from './devices';
 import { createTrackRecorder, type TrackRecorder } from './recorder';
 import { pickScreen, type PickedScreen } from './screen-share';
 import { createPeerStatusBoard, deriveUploadStatus, type UploadStatusView } from './upload-status';
@@ -25,6 +26,11 @@ export interface SessionState {
   micMuted: boolean;
   camOff: boolean;
   sharing: boolean;
+  /** 현재 사용 중인 로컬 트랙(설정 모달 프리뷰·레벨 미터·테스트용). 나가면 null */
+  micTrack: MediaStreamTrack | null;
+  camTrack: MediaStreamTrack | null;
+  micDeviceId: string | null;
+  camDeviceId: string | null;
   upload: UploadSnapshot;
   /** 참가자 id → 업로드 상태. 보고가 없으면 null */
   peerUpload: Record<string, UploadStatusView | null>;
@@ -39,6 +45,9 @@ export interface Session {
   toggleMic(): void;
   toggleCam(): void;
   toggleShare(): Promise<void>;
+  /** 회의 중 마이크·카메라 교체. 녹화 중이면 기존 녹화기를 닫고 새 트랙으로 이어서 녹화한다 */
+  switchMic(deviceId: string): Promise<void>;
+  switchCam(deviceId: string): Promise<void>;
   /** 진행자만 */
   startTake(): Promise<void>;
   stopTake(): Promise<void>;
@@ -77,6 +86,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   const listeners = new Set<() => void>();
   const board = createPeerStatusBoard();
   const recorders = new Map<TrackKind, RunningRecorder>();
+  let micTrack: MediaStreamTrack = check.mic;
+  let camTrack: MediaStreamTrack = check.cam;
+  const switching = new Set<'mic' | 'cam'>();
   let screen: PickedScreen | null = null;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let left = false;
@@ -97,9 +109,13 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     peers: [],
     activeTake: null,
     finishedTake: null,
-    micMuted: !check.mic.enabled,
-    camOff: !check.cam.enabled,
+    micMuted: !micTrack.enabled,
+    camOff: !camTrack.enabled,
     sharing: false,
+    micTrack,
+    camTrack,
+    micDeviceId: micTrack.getSettings().deviceId ?? null,
+    camDeviceId: camTrack.getSettings().deviceId ?? null,
     upload: uploader.snapshot(),
     peerUpload: {},
     notice: null,
@@ -187,8 +203,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     const startNow = () => {
       startTimer = null;
       if (state.activeTake?.id !== take.id) return;
-      startRecorder(take, 'mic', [check.mic]);
-      startRecorder(take, 'cam', [check.cam]);
+      startRecorder(take, 'mic', [micTrack]);
+      startRecorder(take, 'cam', [camTrack]);
       if (screen) startRecorder(take, 'screen', screenTracks(screen));
     };
     const wait = clock.msUntil(take.startAtMs);
@@ -233,8 +249,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     onConnectionChange: (connection) => set({ connection }),
   });
   set({ connection: 'connected', peers: call.peers() });
-  await call.publishMic(check.mic);
-  await call.publishCam(check.cam);
+  await call.publishMic(micTrack);
+  await call.publishCam(camTrack);
   set({ peers: call.peers(), peerUpload: refreshPeerUpload(call.peers()) });
 
   // 이전 방문에서 못 올린 조각을 이어 올린다
@@ -301,6 +317,72 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     if (take && clock.msUntil(take.startAtMs) <= 0) startRecorder(take, 'screen', screenTracks(picked));
   }
 
+  // ── 장치 교체 ─────────────────────────────────────────────
+
+  async function switchDevice(kind: 'mic' | 'cam', deviceId: string): Promise<void> {
+    if (left || !deviceId) return;
+    const current = kind === 'mic' ? micTrack : camTrack;
+    if (current.getSettings().deviceId === deviceId) return;
+    if (switching.has(kind)) return;
+
+    switching.add(kind);
+    let next: MediaStreamTrack | null = null;
+    try {
+      // 새 장치를 먼저 열어 실패해도 기존 통화·녹화가 끊기지 않게 한다
+      next = kind === 'mic' ? await openMic(deviceId) : await openCam(deviceId);
+      if (left) {
+        next.stop();
+        return;
+      }
+
+      const isOff = kind === 'mic' ? state.micMuted : state.camOff;
+      next.enabled = !isOff;
+
+      if (kind === 'mic') {
+        await call.publishMic(next);
+        if (state.micMuted) await call.setMicMuted(true);
+      } else {
+        await call.publishCam(next);
+        if (state.camOff) await call.setCamOff(true);
+      }
+
+      if (left) {
+        next.stop();
+        return;
+      }
+
+      const prev = kind === 'mic' ? micTrack : camTrack;
+      const wasRecording = recorders.has(kind);
+      if (wasRecording) {
+        await stopRecorder(kind);
+      }
+
+      if (kind === 'mic') {
+        micTrack = next;
+        localStorage.setItem('podcast-room:mic', deviceId);
+        set({ micTrack: next, micDeviceId: next.getSettings().deviceId ?? deviceId });
+      } else {
+        camTrack = next;
+        localStorage.setItem('podcast-room:cam', deviceId);
+        set({ camTrack: next, camDeviceId: next.getSettings().deviceId ?? deviceId });
+      }
+
+      const active = state.activeTake;
+      if (wasRecording && active && !left && clock.msUntil(active.startAtMs) <= 0) {
+        startRecorder(active, kind, [next]);
+      }
+
+      // 이전 녹화기가 마지막 조각을 정리한 뒤에 이전 트랙을 닫는다
+      if (prev !== next) prev.stop();
+      next = null;
+    } catch (error) {
+      if (next) next.stop();
+      throw error;
+    } finally {
+      switching.delete(kind);
+    }
+  }
+
   return {
     clock,
     getState: () => state,
@@ -309,16 +391,18 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       return () => listeners.delete(listener);
     },
     toggleMic() {
-      check.mic.enabled = !check.mic.enabled;
-      set({ micMuted: !check.mic.enabled });
-      void call.setMicMuted(!check.mic.enabled).catch(() => undefined);
+      micTrack.enabled = !micTrack.enabled;
+      set({ micMuted: !micTrack.enabled });
+      void call.setMicMuted(!micTrack.enabled).catch(() => undefined);
     },
     toggleCam() {
-      check.cam.enabled = !check.cam.enabled;
-      set({ camOff: !check.cam.enabled });
-      void call.setCamOff(!check.cam.enabled).catch(() => undefined);
+      camTrack.enabled = !camTrack.enabled;
+      set({ camOff: !camTrack.enabled });
+      void call.setCamOff(!camTrack.enabled).catch(() => undefined);
     },
     toggleShare: () => (screen ? stopShare() : startShare()),
+    switchMic: (deviceId) => switchDevice('mic', deviceId),
+    switchCam: (deviceId) => switchDevice('cam', deviceId),
     async startTake() {
       try {
         const { take, episode } = await api.take(episodeId, { token, action: 'start' });
@@ -353,9 +437,16 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
         screen = null;
       }
       await call.disconnect().catch(() => undefined);
-      check.mic.stop();
-      check.cam.stop();
-      set({ activeTake: null, finishedTake: take ?? state.finishedTake, sharing: false, connection: 'disconnected' });
+      micTrack.stop();
+      camTrack.stop();
+      set({
+        activeTake: null,
+        finishedTake: take ?? state.finishedTake,
+        sharing: false,
+        connection: 'disconnected',
+        micTrack: null,
+        camTrack: null,
+      });
     },
   };
 }

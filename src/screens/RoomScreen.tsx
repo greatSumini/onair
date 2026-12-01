@@ -13,6 +13,7 @@ import {
   MonitorOff,
   MonitorUp,
   PhoneOff,
+  SlidersHorizontal,
   Square,
   Users,
   Video,
@@ -22,6 +23,7 @@ import {
 import type { Peer } from '@/client/call';
 import type { Session } from '@/client/session';
 import { uploadStatusLabel, type UploadStatusView } from '@/client/upload-status';
+import { DeviceSettingsModal } from '@/components/room/DeviceSettingsModal';
 import { Avatar } from '@/components/ui/Avatar';
 import { Equalizer } from '@/components/ui/Equalizer';
 import { TopBar } from '@/components/ui/TopBar';
@@ -157,6 +159,7 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const take = state.activeTake;
 
   useEffect(() => {
@@ -422,6 +425,20 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
             <span>{state.sharing ? '공유 중지' : '화면 공유'}</span>
           </button>
 
+          <button
+            type="button"
+            data-testid="open-device-settings"
+            onClick={() => setSettingsOpen(true)}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              settingsOpen
+                ? 'border-white/[0.18] bg-white/[0.1] text-white'
+                : 'border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span>장치 설정</span>
+          </button>
+
           <span className="mx-1 h-5 w-px bg-white/[0.1]" aria-hidden="true" />
 
           <button
@@ -442,6 +459,9 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
           </span>
         </div>
       </footer>
+
+      {/* 회의 중 장치 설정·테스트 모달 */}
+      {settingsOpen && <DeviceSettingsModal session={session} onClose={() => setSettingsOpen(false)} />}
 
       {/* 녹화 중 나가기 실수 방지 확인 모달 */}
       {confirmLeave && (
