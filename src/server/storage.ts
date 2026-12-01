@@ -34,7 +34,7 @@ export interface Storage {
   /** 브라우저가 본문을 PUT 할 주소. 로컬 저장소는 `/api/dev-upload?…` 상대 경로를 준다 */
   presignPut(key: string): Promise<string>;
   /** 브라우저가 완성 파일을 GET 할 주소. 로컬 저장소는 `/api/dev-download?…` 상대 경로를 준다 */
-  presignGet(key: string, downloadFilename?: string): Promise<string>;
+  presignGet(key: string, downloadFilename?: string, expiresInSec?: number): Promise<string>;
   /** 대용량 파일을 메모리 적재 없이 스트리밍(R2는 멀티파트)으로 올리고 업로드된 바이트 수를 돌려준다 */
   uploadFile(filePath: string, key: string, contentType?: string): Promise<number>;
   /** 객체 존재 여부와 크기만 확인한다(없으면 null) */
@@ -163,7 +163,7 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
       return out;
     },
     presignPut: (key) => getSignedUrl(client, new PutObjectCommand({ Bucket, Key: key }), { expiresIn: 3600 }),
-    presignGet: (key, downloadFilename) =>
+    presignGet: (key, downloadFilename, expiresInSec = 3600) =>
       getSignedUrl(
         client,
         new GetObjectCommand({
@@ -171,7 +171,7 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
           Key: key,
           ...(downloadFilename ? { ResponseContentDisposition: contentDisposition(downloadFilename) } : {}),
         }),
-        { expiresIn: 3600 },
+        { expiresIn: expiresInSec },
       ),
     async uploadFile(filePath, key, contentType) {
       const { size } = await stat(filePath);

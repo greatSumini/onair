@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "matfia-mcp": {
+      "serverUrl": "https://www.vibemafiaclub.com/api/brain/mcp",
+      "timeoutSeconds": 600
+    }
+  }
+}

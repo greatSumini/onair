@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
+import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import type { BetaApplication, EpisodeWithLinks, MeResponse } from '@/shared/types';
@@ -537,6 +538,9 @@ export function DashboardScreen(): React.ReactNode {
             )}
           </div>
         </section>
+
+        {/* 완료 웹훅 (AI 에이전트 연동) */}
+        <WebhookSettingsCard />
       </main>
     </div>
   );

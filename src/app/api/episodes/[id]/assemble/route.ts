@@ -1,18 +1,48 @@
 // POST/GET /api/episodes/[id]/assemble — 회차 소유자의 합치기 작업 등록(멱등) · 상태 및 완성본 Presigned GET URL 조회.
+import { getUserWebhook, listJobWebhookDeliveries } from '@/server/db';
 import { loadEnv } from '@/server/env';
 import { findIncompleteTracks, getEpisode, listParticipants, listTrackStatus } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner } from '@/server/http';
 import { JobConflictError, enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from '@/server/jobs';
 import { getStorage, type Storage } from '@/server/storage';
 import { isSafeId } from '@/shared/keys';
-import type { ApiError, AssembleJob, AssembleRequest, AssembleStatusResponse } from '@/shared/types';
+import type {
+  ApiError,
+  AssembleJob,
+  AssembleRequest,
+  AssembleStatusResponse,
+  WebhookDelivery,
+} from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-async function buildAssembleStatus(storage: Storage, job: AssembleJob | null): Promise<AssembleStatusResponse> {
+async function loadWebhookMeta(
+  ownerId: string,
+  jobId: string | null,
+): Promise<{ webhookConfigured: boolean; webhookDeliveries: WebhookDelivery[] }> {
+  try {
+    const [config, deliveries] = await Promise.all([
+      getUserWebhook(ownerId),
+      jobId ? listJobWebhookDeliveries(jobId, 5) : Promise.resolve([]),
+    ]);
+    return {
+      webhookConfigured: Boolean(config),
+      webhookDeliveries: deliveries,
+    };
+  } catch {
+    return { webhookConfigured: false, webhookDeliveries: [] };
+  }
+}
+
+async function buildAssembleStatus(
+  storage: Storage,
+  job: AssembleJob | null,
+  ownerId: string,
+): Promise<AssembleStatusResponse> {
   const retentionDays = loadEnv().beta.resultRetentionDays;
+  const webhookMeta = await loadWebhookMeta(job?.ownerId ?? ownerId, job?.id ?? null);
   if (!job) {
-    return { job: null, queuePosition: 0, files: [], retentionDays };
+    return { job: null, queuePosition: 0, files: [], retentionDays, ...webhookMeta };
   }
 
   const queuePosition = job.state === 'queued' ? await getQueuePosition(job.id) : 0;
@@ -31,6 +61,7 @@ async function buildAssembleStatus(storage: Storage, job: AssembleJob | null): P
     queuePosition,
     files,
     retentionDays,
+    ...webhookMeta,
   };
 }
 
@@ -38,13 +69,13 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   return handle(async () => {
     const { id } = await context.params;
     if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
-    await requireEpisodeOwner(request, id);
+    const { access } = await requireEpisodeOwner(request, id);
 
     const takeId = new URL(request.url).searchParams.get('takeId');
     if (!isSafeId(takeId)) throw new HttpError(400, 'takeId가 올바르지 않습니다');
 
     const job = await getLatestAssembleJob(id, takeId);
-    return json<AssembleStatusResponse>(await buildAssembleStatus(getStorage(), job));
+    return json<AssembleStatusResponse>(await buildAssembleStatus(getStorage(), job, access.ownerId));
   });
 }
 
@@ -53,7 +84,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     assertSameOrigin(request);
     const { id } = await context.params;
     if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
-    const { user } = await requireEpisodeOwner(request, id);
+    const { user, access } = await requireEpisodeOwner(request, id);
 
     const body = await readJson<AssembleRequest>(request);
     if (!isSafeId(body?.takeId)) throw new HttpError(400, 'takeId가 올바르지 않습니다');
@@ -107,6 +138,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       throw new HttpError(409, '이미 다른 작업에 사용된 idempotencyKey입니다');
     }
 
-    return json<AssembleStatusResponse>(await buildAssembleStatus(storage, job));
+    return json<AssembleStatusResponse>(await buildAssembleStatus(storage, job, access.ownerId));
   });
 }

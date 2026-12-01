@@ -13,9 +13,11 @@ import {
   claimNextAssembleJob,
   completeAssembleJob,
   failAssembleJob,
+  getAssembleJobById,
   heartbeatAssembleJob,
 } from '@/server/jobs';
 import { getStorage } from '@/server/storage';
+import { dispatchAssembleFailedWebhook, dispatchAssembleSucceededWebhook } from '@/server/webhook';
 import { uploadAssembledResult } from './upload-result';
 
 export interface WorkerOptions {
@@ -122,12 +124,56 @@ export async function runWorkerOnce(options: WorkerOptions = {}): Promise<boolea
       log('경고: lease가 이미 다른 워커로 넘어가 완료 상태 전환을 건너뜁니다');
     } else {
       log(`완료: 파일 ${uploaded.files.length}개 → ${uploaded.resultPrefix}`);
+      try {
+        const completedJob = (await getAssembleJobById(job.id)) ?? {
+          ...job,
+          state: 'succeeded' as const,
+          resultPrefix: uploaded.resultPrefix,
+          files: uploaded.files,
+          finishedAtMs: Date.now(),
+        };
+        const delivery = await dispatchAssembleSucceededWebhook({
+          storage,
+          job: completedJob,
+          episode: pulled.episode,
+          manifest,
+        });
+        if (delivery) {
+          log(
+            `완료 웹훅 전송 ${delivery.state}: status=${delivery.httpStatus ?? 'ERR'} attempts=${delivery.attempts}${
+              delivery.error ? ` (${delivery.error})` : ''
+            }`,
+          );
+        }
+      } catch (webhookError) {
+        log(`완료 웹훅 전송 예외(작업 완료는 유지): ${webhookError instanceof Error ? webhookError.message : webhookError}`);
+      }
     }
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     log(`실패: ${message}`);
-    await failAssembleJob(job.id, workerId, message).catch(() => undefined);
+    const updated = await failAssembleJob(job.id, workerId, message).catch(() => false);
+    if (updated) {
+      const failedJob = await getAssembleJobById(job.id).catch(() => null);
+      if (failedJob && failedJob.state === 'failed') {
+        try {
+          const delivery = await dispatchAssembleFailedWebhook({
+            storage: getStorage(),
+            job: failedJob,
+          });
+          if (delivery) {
+            log(
+              `실패 웹훅 전송 ${delivery.state}: status=${delivery.httpStatus ?? 'ERR'} attempts=${delivery.attempts}${
+                delivery.error ? ` (${delivery.error})` : ''
+              }`,
+            );
+          }
+        } catch (webhookError) {
+          log(`실패 웹훅 전송 예외(무시): ${webhookError instanceof Error ? webhookError.message : webhookError}`);
+        }
+      }
+    }
     throw error;
   } finally {
     clearInterval(hbInterval);

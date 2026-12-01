@@ -327,7 +327,135 @@ export interface AssembleStatusResponse {
   /** succeeded일 때 Presigned GET URL이 채워진 완성 파일 목록 */
   files: AssembleResultFile[];
   retentionDays: number;
+  /** 회차 소유자가 웹훅을 설정해 두었는지 여부 */
+  webhookConfigured?: boolean;
+  /** 이 작업(job.id)에 대해 발송된 최근 웹훅 기록 */
+  webhookDeliveries?: WebhookDelivery[];
 }
+
+// ── 웹훅 설정 · 전송 기록 · 페이로드 ─────────────────────────
+
+export type WebhookSubscribableEvent = 'assemble.succeeded' | 'assemble.failed';
+export type WebhookEvent = WebhookSubscribableEvent | 'webhook.test';
+export type WebhookDeliveryState = 'succeeded' | 'failed';
+
+/** 클라이언트에 노출되는 웹훅 설정 (Authorization 헤더 원문은 마스킹) */
+export interface WebhookConfigPublic {
+  url: string;
+  enabled: boolean;
+  events: WebhookSubscribableEvent[];
+  signingSecret: string;
+  hasAuthHeader: boolean;
+  authHeaderHint: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  userId: string;
+  event: WebhookEvent;
+  episodeId: string | null;
+  takeId: string | null;
+  jobId: string | null;
+  url: string;
+  state: WebhookDeliveryState;
+  attempts: number;
+  httpStatus: number | null;
+  error: string | null;
+  responseSnippet: string | null;
+  createdAtMs: number;
+  finishedAtMs: number | null;
+}
+
+/** GET /api/webhooks/settings */
+export interface WebhookSettingsResponse {
+  webhook: WebhookConfigPublic | null;
+  recentDeliveries: WebhookDelivery[];
+}
+
+/** PUT /api/webhooks/settings */
+export interface UpdateWebhookSettingsRequest {
+  url: string;
+  enabled: boolean;
+  events: WebhookSubscribableEvent[];
+  /** undefined면 기존 값 유지, ''이면 제거, 비어 있지 않으면 새 값 저장 */
+  authHeader?: string;
+  /** true면 signingSecret을 새로 발급한다 */
+  rotateSecret?: boolean;
+}
+export interface UpdateWebhookSettingsResponse {
+  webhook: WebhookConfigPublic;
+}
+
+/** POST /api/webhooks/test */
+export interface TestWebhookResponse {
+  delivery: WebhookDelivery;
+}
+
+/** POST /api/episodes/[id]/assemble/webhook */
+export interface ResendAssembleWebhookRequest {
+  takeId: string;
+}
+export interface ResendAssembleWebhookResponse {
+  delivery: WebhookDelivery;
+}
+
+export interface WebhookResultFile {
+  path: string;
+  size: number;
+  sha256: string;
+  downloadUrl: string;
+}
+
+export interface AssembleSucceededWebhookPayload {
+  version: 1;
+  event: 'assemble.succeeded' | 'webhook.test';
+  deliveryId: string;
+  sentAtMs: number;
+  episode: { id: string; name: string };
+  take: Take;
+  job: {
+    id: string;
+    generation: number;
+    state: 'succeeded';
+    createdAtMs: number;
+    startedAtMs: number | null;
+    finishedAtMs: number | null;
+    resultPrefix: string | null;
+  };
+  result: {
+    resultPageUrl: string;
+    retentionDays: number;
+    downloadExpiresAtMs: number;
+    totalBytes: number;
+    manifest: Manifest | null;
+    files: WebhookResultFile[];
+  };
+  test?: true;
+}
+
+export interface AssembleFailedWebhookPayload {
+  version: 1;
+  event: 'assemble.failed';
+  deliveryId: string;
+  sentAtMs: number;
+  episode: { id: string; name: string };
+  take: Take | null;
+  job: {
+    id: string;
+    generation: number;
+    state: 'failed';
+    attempt: number;
+    error: string | null;
+    createdAtMs: number;
+    startedAtMs: number | null;
+    finishedAtMs: number | null;
+  };
+  resultPageUrl: string;
+}
+
+export type WebhookPayload = AssembleSucceededWebhookPayload | AssembleFailedWebhookPayload;
 
 /** GET /api/time */
 export interface TimeResponse {

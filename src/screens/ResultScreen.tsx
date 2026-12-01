@@ -13,6 +13,8 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Send,
+  Webhook,
   X,
 } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
@@ -163,6 +165,8 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [canDirDownload, setCanDirDownload] = useState(false);
   const selectedTakeIdRef = useRef<string | null>(null);
+  const [resendingWebhook, setResendingWebhook] = useState(false);
+  const [webhookMessage, setWebhookMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setCanDirDownload(supportsDirectoryDownload());
@@ -290,6 +294,41 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
     }
   };
 
+  const handleResendWebhook = async (takeId: string) => {
+    if (resendingWebhook) return;
+    setResendingWebhook(true);
+    setWebhookMessage(null);
+    try {
+      const { delivery } = await api.resendAssembleWebhook(episodeId, { takeId });
+      setAssembleState((prev) =>
+        prev && prev.takeId === takeId
+          ? {
+              takeId,
+              data: {
+                ...prev.data,
+                webhookConfigured: true,
+                webhookDeliveries: [delivery, ...(prev.data.webhookDeliveries ?? [])].slice(0, 5),
+              },
+            }
+          : prev,
+      );
+      setWebhookMessage(
+        delivery.state === 'succeeded'
+          ? { ok: true, text: `웹훅을 전송했습니다 (HTTP ${delivery.httpStatus ?? 200}).` }
+          : {
+              ok: false,
+              text: `웹훅 전송 실패${delivery.httpStatus ? ` (HTTP ${delivery.httpStatus})` : ''}: ${delivery.error ?? '알 수 없는 오류'}`,
+            },
+      );
+    } catch (e) {
+      setWebhookMessage({
+        ok: false,
+        text: e instanceof Error ? e.message : '웹훅을 다시 보내지 못했습니다.',
+      });
+    } finally {
+      setResendingWebhook(false);
+    }
+  };
   const top = (
     <TopBar
       title={status?.episode.name ?? '회차 결과'}
@@ -362,6 +401,8 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const readyFiles = assemble?.files ?? [];
   const hasIncompleteRows = rows.some((row) => KINDS.some((kind) => row.cells[kind] && row.cells[kind]!.state !== 'done'));
   const activeIncompleteModal = incompleteModal && incompleteModal.takeId === take.id ? incompleteModal : null;
+  const latestWebhook = assemble?.webhookDeliveries?.[0] ?? null;
+  const webhookConfigured = assemble?.webhookConfigured ?? false;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -384,7 +425,10 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setPickedTakeId(t.id)}
+                  onClick={() => {
+                    setPickedTakeId(t.id);
+                    setWebhookMessage(null);
+                  }}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
                     active
                       ? 'bg-[#F4F4F6] font-semibold text-[#09090B]'
@@ -610,6 +654,88 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* 완료/실패 시 웹훅 전송 상태 & 수동 재전송 */}
+          {job && (job.state === 'succeeded' || job.state === 'failed') && (
+            <div
+              data-testid="result-webhook-bar"
+              className="mt-4 rounded-xl border border-white/[0.08] bg-[#09090B] px-4 py-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2 text-xs">
+                  <Webhook className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  {latestWebhook ? (
+                    <span className="truncate text-zinc-300">
+                      {latestWebhook.state === 'succeeded' ? (
+                        <>
+                          <span className="font-medium text-emerald-300">
+                            웹훅 전송 완료 (HTTP {latestWebhook.httpStatus ?? 200})
+                          </span>
+                          <span className="ml-2 font-mono text-[11px] text-zinc-500">
+                            {new Date(latestWebhook.createdAtMs).toLocaleTimeString('ko-KR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-medium text-red-300">
+                            웹훅 전송 실패
+                            {latestWebhook.httpStatus ? ` (HTTP ${latestWebhook.httpStatus})` : ''}
+                          </span>
+                          {latestWebhook.error && (
+                            <span className="ml-2 text-zinc-400">{latestWebhook.error}</span>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  ) : webhookConfigured ? (
+                    <span className="text-zinc-400">
+                      이 작업의 웹훅 전송 기록이 아직 없습니다. 새 24시간 다운로드 링크로 바로 보낼 수 있습니다.
+                    </span>
+                  ) : (
+                    <span className="text-zinc-400">
+                      대시보드에서 웹훅을 등록하면 완료 시 AI 에이전트로 자동 전달할 수 있습니다.
+                    </span>
+                  )}
+                </div>
+
+                {webhookConfigured || latestWebhook ? (
+                  <button
+                    type="button"
+                    data-testid="resend-webhook"
+                    disabled={resendingWebhook}
+                    onClick={() => void handleResendWebhook(take.id)}
+                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-white/[0.2] hover:bg-white/[0.1] disabled:opacity-50"
+                  >
+                    {resendingWebhook ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Send className="h-3 w-3" />
+                    )}
+                    <span>{latestWebhook ? '웹훅 다시 보내기' : '웹훅 보내기'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href="/dashboard#webhook"
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-white/[0.08]"
+                  >
+                    <span>웹훅 설정 →</span>
+                  </a>
+                )}
+              </div>
+
+              {webhookMessage && (
+                <p
+                  data-testid="result-webhook-message"
+                  className={`mt-2 text-[11px] ${webhookMessage.ok ? 'text-emerald-300' : 'text-red-300'}`}
+                >
+                  {webhookMessage.text}
+                </p>
+              )}
             </div>
           )}
         </section>
