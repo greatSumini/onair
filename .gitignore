@@ -1,0 +1,10 @@
+node_modules
+.next
+.data
+out-episodes
+.env*.local
+.env.cli
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.selftest

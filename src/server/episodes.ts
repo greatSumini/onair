@@ -1,0 +1,129 @@
+// 회차·take·참가자 기록을 저장소에서 읽고 쓴다(DB 없음). API 라우트와 CLI가 함께 쓴다.
+import { randomBytes } from 'node:crypto';
+import {
+  episodeIndexKey,
+  episodeIndexPrefix,
+  episodeKey,
+  episodePrefix,
+  parseTrackKey,
+  participantKey,
+  participantsPrefix,
+  takeIdOf,
+} from '@/shared/keys';
+import { TAKE_START_LEAD_MS } from '@/shared/signals';
+import type { Episode, ParticipantInfo, Role, Take, TrackMeta, TrackStatus } from '@/shared/types';
+import type { Storage } from './storage';
+
+function newEpisodeId(now: Date): string {
+  const kst = new Date(now.getTime() + 9 * 3600_000).toISOString();
+  const yymmdd = kst.slice(2, 10).replaceAll('-', '');
+  return `${yymmdd}-${randomBytes(3).toString('hex').slice(0, 4)}`;
+}
+
+export async function createEpisode(storage: Storage, name: string): Promise<Episode> {
+  const now = new Date();
+  const episode: Episode = { id: newEpisodeId(now), name: name.trim(), createdAtMs: now.getTime(), takes: [] };
+  await storage.putJson(episodeKey(episode.id), episode);
+  await storage.putJson(episodeIndexKey(episode.id), { id: episode.id });
+  return episode;
+}
+
+export function getEpisode(storage: Storage, episodeId: string): Promise<Episode | null> {
+  return storage.getJson<Episode>(episodeKey(episodeId));
+}
+
+/** 최근 것부터 */
+export async function listEpisodes(storage: Storage): Promise<Episode[]> {
+  const index = await storage.list(episodeIndexPrefix);
+  const ids = index.map((o) => o.key.slice(episodeIndexPrefix.length).replace(/\.json$/, ''));
+  const episodes = await Promise.all(ids.map((id) => getEpisode(storage, id)));
+  return episodes.filter((e): e is Episode => e !== null).sort((a, b) => b.createdAtMs - a.createdAtMs);
+}
+
+/** 진행 중인 take가 있으면 그것을 그대로 돌려준다(두 번 눌러도 take가 둘 생기지 않게) */
+export async function startTake(storage: Storage, episodeId: string): Promise<{ episode: Episode; take: Take } | null> {
+  const episode = await getEpisode(storage, episodeId);
+  if (!episode) return null;
+  const open = episode.takes.find((t) => t.stoppedAtMs === null);
+  if (open) return { episode, take: open };
+  const take: Take = {
+    id: takeIdOf(episode.takes.length + 1),
+    startAtMs: Date.now() + TAKE_START_LEAD_MS,
+    stoppedAtMs: null,
+  };
+  episode.takes.push(take);
+  await storage.putJson(episodeKey(episodeId), episode);
+  return { episode, take };
+}
+
+export async function stopTake(storage: Storage, episodeId: string): Promise<{ episode: Episode; take: Take } | null> {
+  const episode = await getEpisode(storage, episodeId);
+  if (!episode) return null;
+  const open = episode.takes.find((t) => t.stoppedAtMs === null);
+  if (!open) {
+    const last = episode.takes.at(-1);
+    return last ? { episode, take: last } : null;
+  }
+  open.stoppedAtMs = Date.now();
+  await storage.putJson(episodeKey(episodeId), episode);
+  return { episode, take: open };
+}
+
+/** 같은 id로 다시 들어오면 이름만 갱신한다 */
+export async function registerParticipant(
+  storage: Storage,
+  episodeId: string,
+  input: { id: string; displayName: string; role: Role },
+): Promise<ParticipantInfo> {
+  const key = participantKey(episodeId, input.id);
+  const existing = await storage.getJson<ParticipantInfo>(key);
+  const info: ParticipantInfo = {
+    id: input.id,
+    displayName: input.displayName.trim().slice(0, 40) || '이름 없음',
+    role: input.role,
+    joinedAtMs: existing?.joinedAtMs ?? Date.now(),
+  };
+  await storage.putJson(key, info);
+  return info;
+}
+
+export async function listParticipants(storage: Storage, episodeId: string): Promise<ParticipantInfo[]> {
+  const objects = await storage.list(participantsPrefix(episodeId));
+  const infos = await Promise.all(objects.map((o) => storage.getJson<ParticipantInfo>(o.key)));
+  return infos.filter((p): p is ParticipantInfo => p !== null).sort((a, b) => a.joinedAtMs - b.joinedAtMs);
+}
+
+/** 회차에 올라온 모든 트랙의 업로드 현황. takeId를 주면 그 take만 */
+export async function listTrackStatus(storage: Storage, episodeId: string, takeId?: string): Promise<TrackStatus[]> {
+  const objects = await storage.list(`${episodePrefix(episodeId)}takes/${takeId ? `${takeId}/` : ''}`);
+  const byTrack = new Map<string, TrackStatus & { metaKey: string | null }>();
+  for (const object of objects) {
+    const parsed = parseTrackKey(object.key);
+    if (!parsed) continue;
+    const id = `${parsed.takeId}/${parsed.participantId}/${parsed.trackId}`;
+    let status = byTrack.get(id);
+    if (!status) {
+      status = {
+        takeId: parsed.takeId,
+        participantId: parsed.participantId,
+        trackId: parsed.trackId,
+        meta: null,
+        uploadedChunks: 0,
+        bytes: 0,
+        metaKey: null,
+      };
+      byTrack.set(id, status);
+    }
+    if (parsed.item === 'meta') status.metaKey = object.key;
+    else {
+      status.uploadedChunks += 1;
+      status.bytes += object.size;
+    }
+  }
+  return Promise.all(
+    [...byTrack.values()].map(async ({ metaKey, ...status }) => ({
+      ...status,
+      meta: metaKey ? await storage.getJson<TrackMeta>(metaKey) : null,
+    })),
+  );
+}

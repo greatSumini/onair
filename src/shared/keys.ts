@@ -1,0 +1,56 @@
+// 저장소(R2·로컬 폴더) 안의 경로 규칙. 경로를 문자열로 직접 조립하지 말고 여기 함수만 쓴다.
+import type { TrackId, TrackKind, UploadItem } from './types';
+
+export const episodeKey = (episodeId: string) => `episodes/${episodeId}/episode.json`;
+export const episodeIndexPrefix = 'index/';
+export const episodeIndexKey = (episodeId: string) => `index/${episodeId}.json`;
+export const episodePrefix = (episodeId: string) => `episodes/${episodeId}/`;
+
+export const participantsPrefix = (episodeId: string) => `episodes/${episodeId}/participants/`;
+export const participantKey = (episodeId: string, participantId: string) =>
+  `${participantsPrefix(episodeId)}${participantId}.json`;
+
+export const takePrefix = (episodeId: string, takeId: string) => `episodes/${episodeId}/takes/${takeId}/`;
+export const trackPrefix = (episodeId: string, takeId: string, participantId: string, trackId: TrackId) =>
+  `${takePrefix(episodeId, takeId)}${participantId}/${trackId}/`;
+
+export const chunkName = (seq: number) => `${String(seq).padStart(6, '0')}.bin`;
+export const META_NAME = 'meta.json';
+
+export function itemKey(
+  episodeId: string,
+  takeId: string,
+  participantId: string,
+  trackId: TrackId,
+  item: UploadItem,
+): string {
+  const prefix = trackPrefix(episodeId, takeId, participantId, trackId);
+  return item === 'meta' ? `${prefix}${META_NAME}` : `${prefix}${chunkName(item)}`;
+}
+
+export interface ParsedTrackKey {
+  takeId: string;
+  participantId: string;
+  trackId: TrackId;
+  item: UploadItem;
+}
+
+/** `episodes/{ep}/takes/{take}/{pid}/{track}/{000001.bin|meta.json}` → 부품. 다른 경로면 null */
+export function parseTrackKey(key: string): ParsedTrackKey | null {
+  const m = /^episodes\/[^/]+\/takes\/([^/]+)\/([^/]+)\/([^/]+)\/(meta\.json|(\d{6})\.bin)$/.exec(key);
+  if (!m) return null;
+  return {
+    takeId: m[1],
+    participantId: m[2],
+    trackId: m[3],
+    item: m[4] === META_NAME ? 'meta' : Number(m[5]),
+  };
+}
+
+export const trackIdOf = (kind: TrackKind, index: number): TrackId => `${kind}-${String(index).padStart(2, '0')}`;
+export const kindOfTrackId = (trackId: TrackId): TrackKind => trackId.split('-')[0] as TrackKind;
+export const takeIdOf = (index: number) => `t${String(index).padStart(2, '0')}`;
+
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** 경로에 넣어도 되는 id인지. API가 받은 participantId·takeId·trackId를 이걸로 거른다 */
+export const isSafeId = (value: unknown): value is string => typeof value === 'string' && SAFE_ID.test(value);
