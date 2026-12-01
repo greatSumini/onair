@@ -6,8 +6,9 @@ import type { ChunkRef, ChunkStore } from './chunk-store';
 
 export interface UploaderOptions {
   episodeId: string;
-  token: string;
+  token?: string;
   participantId: string;
+  participantToken: string;
   store: ChunkStore;
   /** 상태가 바뀔 때마다(조각 추가·업로드 성공·실패). 초당 4번 이하로 묶어서 부른다 */
   onChange?: (snapshot: UploadSnapshot) => void;
@@ -82,7 +83,7 @@ const jobKeyOf = (takeId: string, trackId: TrackId, item: UploadItem) => `${take
  * - oldestPendingAgeMs는 큐에 가장 오래 있은 조각의 대기 시간(meta 제외).
  */
 export function createUploader(options: UploaderOptions): Uploader {
-  const { episodeId, token, participantId, store, onChange } = options;
+  const { episodeId, participantId, participantToken, store, onChange } = options;
 
   const tracks = new Map<string, TrackState>();
   /** 아직 다 올라가지 않은 항목. Map 순서 = 들어온 순서 */
@@ -190,7 +191,7 @@ export function createUploader(options: UploaderOptions): Uploader {
   async function requestUrls(takeId: string, trackId: TrackId, items: UploadItem[]): Promise<void> {
     let response;
     try {
-      response = await api.uploadUrls({ token, participantId, takeId, trackId, items });
+      response = await api.uploadUrls({ participantToken, takeId, trackId, items });
     } catch (error) {
       // ApiCallError는 서버가 응답한 것이고, 그 밖의 오류는 서버에 닿지 못한 것이다
       if (error instanceof ApiCallError) throw error;

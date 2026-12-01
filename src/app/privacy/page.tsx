@@ -1,7 +1,282 @@
 // "/privacy" — 개인정보처리방침 (Google OAuth 프로덕션 게시 필수 고지 포함).
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
+export const metadata: Metadata = {
+  title: '개인정보처리방침 — podroom.now',
+  description:
+    'podroom.now의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord), 보관 기간 및 삭제 절차 안내.',
+};
+
+const PROCESSORS = [
+  {
+    name: 'Google LLC (Google OAuth / OIDC)',
+    purpose: '진행자 본인 인증 및 기본 프로필(sub·이메일·이름·프로필 사진) 확인',
+    scope: 'Google OIDC ID Token 기본 클레임 (openid · email · profile)',
+  },
+  {
+    name: 'Vercel Inc.',
+    purpose: '웹 애플리케이션 및 API 서버 호스팅, HTTPS 요청 처리 및 운영 로그 관리',
+    scope: '웹·API 요청 메타데이터, 세션 검증 요청',
+  },
+  {
+    name: 'LiveKit, Inc. (LiveKit Cloud)',
+    purpose: '녹화실 참가자 간 실시간 WebRTC 음성·영상·화면 공유 통화 중계 및 녹화 제어 신호 전달',
+    scope: '회차별 참가자 식별자(participantId), 표시 이름, 실시간 통화 스트림(영구 저장 없음)',
+  },
+  {
+    name: 'Cloudflare, Inc. (Cloudflare R2 · D1)',
+    purpose: '분리 녹화 원본 조각 및 완성 결과 파일 저장(R2), 계정·베타 신청·회차 권한·합치기 작업 상태 저장(D1)',
+    scope: '계정 정보, 베타 신청서, 회차 메타데이터, 녹화 원본 조각 및 완성 파일',
+  },
+  {
+    name: 'Discord, Inc. (Discord Webhook)',
+    purpose: '오픈베타 신청 접수 시 운영자 검토용 알림 전송',
+    scope: '신청자 이메일, 채널명, 예정 인원, 녹화 주기, 신청 메모',
+  },
+] as const;
+
 export default function PrivacyPage() {
-  void TopBar;
-  return null;
+  return (
+    <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
+      <TopBar
+        title="podroom.now"
+        subtitle="개인정보처리방침"
+        homeHref="/"
+        right={
+          <div className="flex items-center gap-2">
+            <Link
+              href="/terms"
+              className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-zinc-100"
+            >
+              이용약관
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-zinc-100"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>홈</span>
+            </Link>
+          </div>
+        }
+      />
+
+      <main className="mx-auto w-full max-w-[820px] flex-1 px-5 py-12 sm:px-6 sm:py-16">
+        {/* 문서 헤더 */}
+        <header className="border-b border-white/[0.08] pb-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
+            <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+            <span>v1.0 · 시행일 2026-12-01</span>
+          </div>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+            개인정보처리방침
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">
+            <strong className="font-medium text-zinc-200">podroom.now</strong>(이하 &ldquo;서비스&rdquo;)는 원격 팟캐스트
+            분리 녹화 오픈베타 서비스를 운영하며 이용자의 개인정보를 소중히 보호합니다. 본 방침은 서비스가 어떤
+            정보를 수집·이용하고, 어떤 외부 인프라에 처리를 위탁하며, 언제 어떻게 파기하는지를 투명하게 안내합니다.
+          </p>
+        </header>
+
+        <div className="mt-8 space-y-6">
+          {/* 1. 문서 버전 및 적용 범위 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">1. 문서 버전 및 시행일</h2>
+            <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
+                <dt className="text-xs text-zinc-500">문서 버전</dt>
+                <dd className="mt-1 font-mono text-zinc-100">v1.0</dd>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
+                <dt className="text-xs text-zinc-500">시행일</dt>
+                <dd className="mt-1 font-mono text-zinc-100">2026-12-01</dd>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
+                <dt className="text-xs text-zinc-500">적용 서비스</dt>
+                <dd className="mt-1 font-mono text-zinc-100">https://podroom.now</dd>
+              </div>
+            </dl>
+          </section>
+
+          {/* 2. 수집하는 개인정보 항목 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">2. 수집하는 개인정보 항목</h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-zinc-400 break-keep">
+              서비스는 기능 제공에 꼭 필요한 최소한의 정보만 수집합니다. 게스트 참가자는 회원가입이나 Google 로그인 없이
+              초대 링크만으로 녹화실에 입장할 수 있습니다.
+            </p>
+            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-zinc-300">
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">Google OIDC 기본 프로필 (진행자 로그인 시)</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  Google 계정 고유 식별자(<code className="font-mono text-zinc-300">sub</code>), 이메일 주소, 이름,
+                  프로필 사진 URL을 수집합니다. 기본 로그인 권한(
+                  <code className="font-mono text-zinc-300">openid</code>,{' '}
+                  <code className="font-mono text-zinc-300">email</code>,{' '}
+                  <code className="font-mono text-zinc-300">profile</code>) 외의 Google Drive·Gmail·캘린더 등 기타
+                  Google 데이터에는 접근하지 않습니다.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">오픈베타 신청서 항목</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  채널·팟캐스트 이름, 녹화 예정 인원 수, 녹화 주기, 이용 목적·문의 메모(선택 입력).
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">녹화실 참가자 표시 이름 및 식별자</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  진행자·게스트가 입장 전 점검 화면에서 직접 입력한 표시 이름(닉네임), 서버가 회차 단위로 발급하는
+                  참가자 식별자(<code className="font-mono text-zinc-300">participantId</code>) 및 재입장 복구용 토큰.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">녹화 미디어 조각 및 완성 결과 파일</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  참가자 브라우저에서 분리 녹화된 4초 단위 음성(마이크)·영상(카메라)·화면 공유 원본 조각, 트랙
+                  메타데이터(시작·종료 시각, 해상도, MIME 형식), 서버에서 0초 싱크로 합친 완성 파일(
+                  <code className="font-mono text-zinc-300">mic.wav</code>,{' '}
+                  <code className="font-mono text-zinc-300">cam.mp4</code>,{' '}
+                  <code className="font-mono text-zinc-300">screen-*.mp4</code>,{' '}
+                  <code className="font-mono text-zinc-300">manifest.json</code>).
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">필수 인증 쿠키 및 보안 로그</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  로그인 세션 유지를 위한 <code className="font-mono text-zinc-300">HttpOnly</code> 세션 쿠키, OAuth
+                  상태 검증 쿠키, 비정상 요청 차단 및 장애 대응을 위한 접속 IP·요청 시각·오류 로그.
+                </p>
+              </li>
+            </ul>
+          </section>
+
+          {/* 3. 개인정보의 수집·이용 목적 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">3. 개인정보의 수집 및 이용 목적</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 break-keep">
+              <li>Google OIDC 로그인을 통한 진행자 본인 식별, 세션 유지 및 계정 상태 관리</li>
+              <li>오픈베타 신청 접수, 승인·거절 심사 및 운영자 검토 알림 처리</li>
+              <li>회차 생성·소유권 검증, 월간 이용 한도 확인, 게스트 초대 링크 및 참가자 업로드 권한 검증</li>
+              <li>녹화실 실시간 통화 연결, 참가자별 원본 조각 저장, 0초 싱크 합치기 처리 및 결과 폴더 전달</li>
+              <li>무단 접근·악용 방지, 서비스 안정성 모니터링, 오류 대응 및 이용자 문의·삭제 요청 처리</li>
+            </ul>
+            <p className="mt-4 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5 text-xs leading-relaxed text-zinc-400 break-keep">
+              서비스는 Google API를 통해 수신한 사용자 정보를 광고, 제3자 판매 또는 AI 모델 학습에 사용하지 않으며,{' '}
+              <span className="text-zinc-200">Google API Services User Data Policy(Limited Use 요건 포함)</span>를
+              준수합니다.
+            </p>
+          </section>
+
+          {/* 4. 제3자 제공 및 처리 위탁 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">
+              4. 개인정보의 제3자 제공 및 처리 위탁
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-zinc-400 break-keep">
+              서비스는 이용자의 개인정보를 제3자에게 판매하거나 마케팅 목적으로 제공하지 않습니다. 다만 원활한 서비스
+              운영을 위해 아래 외부 인프라 제공자에게 필요한 범위 내에서 데이터 처리를 위탁·연동합니다. 모든 구간은
+              HTTPS/TLS 암호화 통신으로 전송됩니다.
+            </p>
+
+            <div className="mt-4 space-y-2.5">
+              {PROCESSORS.map((p) => (
+                <div key={p.name} className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                  <div className="text-sm font-medium text-zinc-100">{p.name}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-300 break-keep">{p.purpose}</p>
+                  <p className="mt-1 text-xs text-zinc-500 break-keep">처리 항목: {p.scope}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 5. 보관 기간 및 파기 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">5. 보관 기간 및 파기 절차</h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-mono text-xs text-zinc-500">녹화 원본 조각 (takes/)</div>
+                <div className="mt-1.5 text-sm font-semibold text-zinc-100">업로드 후 최대 7일 보관 후 자동 파기</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  합치기 처리와 일시적 재시도를 위해 최대 7일간 보관한 뒤 저장소에서 영구 삭제됩니다.
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-mono text-xs text-zinc-500">합치기 완성본 (results/)</div>
+                <div className="mt-1.5 text-sm font-semibold text-zinc-100">생성 후 최대 14일 보관 후 자동 파기</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  진행자가 결과 폴더를 내려받을 수 있도록 최대 14일간 보관한 뒤 자동 영구 삭제됩니다.
+                </p>
+              </div>
+            </div>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 break-keep">
+              <li>
+                <strong className="font-medium text-zinc-100">계정·베타 신청·회차 메타데이터:</strong> 서비스 이용 기간
+                동안 보관하며, 이용자가 계정 탈퇴 또는 삭제를 요청하는 경우 본인 확인 후 지체 없이(원칙적으로 요청 접수
+                후 7일 이내) 데이터베이스 기록과 잔여 저장 파일을 영구 파기합니다.
+              </li>
+              <li>
+                <strong className="font-medium text-zinc-100">파기 방법:</strong> 전자적 파일과 DB 레코드는 복구할 수
+                없는 기술적 방법으로 영구 삭제합니다.
+              </li>
+            </ul>
+          </section>
+
+          {/* 6. 이용자 권리 및 삭제 요청 연락처 */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
+            <h2 className="text-base font-semibold tracking-tight text-zinc-100">
+              6. 이용자 권리 및 삭제 요청·문의처
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-zinc-300 break-keep">
+              이용자(진행자 및 게스트 참가자 포함)는 언제든지 본인의 개인정보에 대해 열람, 정정, 처리 정지, 계정 탈퇴
+              및 녹화 파일 즉시 삭제를 요청할 수 있습니다. 또한 Google 계정 보안 설정에서 언제든지{' '}
+              <span className="font-mono text-zinc-200">podroom.now</span>의 Google 로그인 연동을 해제할 수 있습니다.
+            </p>
+            <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0B0B0E] p-4 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-zinc-200">
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <div className="text-xs text-zinc-500">개인정보 보호 · 삭제 요청 연락처</div>
+                  <a
+                    href="mailto:support@podroom.now"
+                    className="font-mono text-sm font-medium text-zinc-100 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
+                  >
+                    support@podroom.now
+                  </a>
+                </div>
+              </div>
+              <p className="text-xs text-zinc-400 break-keep sm:max-w-[300px] sm:text-right">
+                가입 Google 이메일 또는 삭제 대상 회차 정보를 함께 보내주시면 본인 확인 후 신속히 처리합니다.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer className="border-t border-white/[0.07] bg-[#09090B]">
+        <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
+          <span className="font-mono text-zinc-400">podroom.now · 개인정보처리방침 v1.0</span>
+          <div className="flex items-center gap-4">
+            <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
+              홈
+            </Link>
+            <Link href="/terms" className="text-zinc-400 transition-colors hover:text-zinc-100">
+              이용약관
+            </Link>
+            <a
+              href="mailto:support@podroom.now"
+              className="font-mono text-zinc-400 transition-colors hover:text-zinc-100"
+            >
+              support@podroom.now
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
 }

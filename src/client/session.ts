@@ -3,7 +3,7 @@ import type { CheckResult } from '@/screens/CheckScreen';
 import { trackIdOf } from '@/shared/keys';
 import type { Signal } from '@/shared/signals';
 import type { Episode, Role, Take, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
-import { api, getParticipantId } from './api';
+import { api, getSavedParticipantToken, saveParticipantToken } from './api';
 import { connectCall, type Call, type CallConnectionState, type Peer } from './call';
 import { openChunkStore } from './chunk-store';
 import { syncClock, type ServerClock } from './clock';
@@ -76,12 +76,18 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export async function startSession(options: StartSessionOptions): Promise<Session> {
   const { episodeId, token, check } = options;
-  const participantId = getParticipantId(episodeId);
+  const savedToken = getSavedParticipantToken(episodeId);
   const [clock, joined, store] = await Promise.all([
     syncClock(),
-    api.join(episodeId, { token, participantId, displayName: check.displayName }),
+    api.join(episodeId, {
+      token: token || undefined,
+      participantToken: savedToken || undefined,
+      displayName: check.displayName,
+    }),
     openChunkStore(),
   ]);
+  const { participantId, participantToken } = joined;
+  if (participantToken) saveParticipantToken(episodeId, participantToken);
 
   const listeners = new Set<() => void>();
   const board = createPeerStatusBoard();
@@ -95,8 +101,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
 
   const uploader = createUploader({
     episodeId,
-    token,
     participantId,
+    participantToken,
     store,
     onChange: (upload) => set({ upload }),
   });
@@ -226,10 +232,14 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
 
   // ── 통화 ──────────────────────────────────────────────────
 
-  function onSignal(signal: Signal, fromId: string): void {
-    if (signal.type === 'take-start') beginTake(signal.take);
-    else if (signal.type === 'take-stop') void endTake(signal.take);
-    else if (signal.type === 'upload-status') {
+  function onSignal(signal: Signal, fromId: string, fromRole: Role | null): void {
+    if (signal.type === 'take-start') {
+      if (fromRole !== 'host') return;
+      beginTake(signal.take);
+    } else if (signal.type === 'take-stop') {
+      if (fromRole !== 'host') return;
+      void endTake(signal.take);
+    } else if (signal.type === 'upload-status') {
       board.report(fromId, { state: signal.state, lagSec: signal.lagSec });
       set({ peerUpload: refreshPeerUpload() });
     }
@@ -267,10 +277,13 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     set({ upload: uploader.snapshot(), peerUpload: refreshPeerUpload() });
   }, STATUS_INTERVAL_MS);
 
+  const reconcileUrl = token
+    ? `/api/episodes/${episodeId}?t=${encodeURIComponent(token)}&light=1`
+    : `/api/episodes/${episodeId}?light=1`;
   // 신호를 놓쳤을 때를 대비해 서버 기록과 맞춘다(episode.json이 원본)
   const reconcileTimer = setInterval(async () => {
     try {
-      const status = await fetch(`/api/episodes/${episodeId}?t=${encodeURIComponent(token)}&light=1`, { cache: 'no-store' });
+      const status = await fetch(reconcileUrl, { cache: 'no-store' });
       if (!status.ok) return;
       const { episode } = (await status.json()) as { episode: Episode };
       set({ episode });
@@ -405,7 +418,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     switchCam: (deviceId) => switchDevice('cam', deviceId),
     async startTake() {
       try {
-        const { take, episode } = await api.take(episodeId, { token, action: 'start' });
+        const { take, episode } = await api.take(episodeId, { token: token || undefined, action: 'start' });
         set({ episode });
         await call.sendSignal({ type: 'take-start', take });
         beginTake(take);
@@ -415,7 +428,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     },
     async stopTake() {
       try {
-        const { take, episode } = await api.take(episodeId, { token, action: 'stop' });
+        const { take, episode } = await api.take(episodeId, { token: token || undefined, action: 'stop' });
         set({ episode });
         await call.sendSignal({ type: 'take-stop', take });
         await endTake(take);

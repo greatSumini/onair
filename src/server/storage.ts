@@ -175,20 +175,25 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
       ),
     async uploadFile(filePath, key, contentType) {
       const { size } = await stat(filePath);
-      const upload = new Upload({
-        client,
-        params: {
-          Bucket,
-          Key: key,
-          Body: createReadStream(filePath),
-          ...(contentType ? { ContentType: contentType } : {}),
-        },
-        partSize: 16 * 1024 * 1024,
-        queueSize: 4,
-        leavePartsOnError: false,
-      });
-      await upload.done();
-      return size;
+      const stream = createReadStream(filePath);
+      try {
+        const upload = new Upload({
+          client,
+          params: {
+            Bucket,
+            Key: key,
+            Body: stream,
+            ...(contentType ? { ContentType: contentType } : {}),
+          },
+          partSize: 16 * 1024 * 1024,
+          queueSize: 4,
+          leavePartsOnError: false,
+        });
+        await upload.done();
+        return size;
+      } finally {
+        stream.destroy();
+      }
     },
     async head(key) {
       try {

@@ -1,44 +1,85 @@
 // POST/GET /api/episodes/[id]/assemble — 회차 소유자의 합치기 작업 등록(멱등) · 상태 및 완성본 Presigned GET URL 조회.
-import { getEpisode } from '@/server/episodes';
 import { loadEnv } from '@/server/env';
+import { getEpisode } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner } from '@/server/http';
 import { enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from '@/server/jobs';
-import { getStorage } from '@/server/storage';
+import { getStorage, type Storage } from '@/server/storage';
 import { isSafeId } from '@/shared/keys';
-import type { AssembleRequest, AssembleStatusResponse } from '@/shared/types';
+import type { AssembleJob, AssembleRequest, AssembleStatusResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
-  _request: Request,
-  _context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  void getEpisode;
-  void loadEnv;
-  void HttpError;
-  void json;
-  void requireEpisodeOwner;
-  void getLatestAssembleJob;
-  void getQueuePosition;
-  void getStorage;
-  void isSafeId;
+async function buildAssembleStatus(storage: Storage, job: AssembleJob | null): Promise<AssembleStatusResponse> {
+  const retentionDays = loadEnv().beta.resultRetentionDays;
+  if (!job) {
+    return { job: null, queuePosition: 0, files: [], retentionDays };
+  }
+
+  const queuePosition = job.state === 'queued' ? await getQueuePosition(job.id) : 0;
+  const files =
+    job.state === 'succeeded'
+      ? await Promise.all(
+          job.files.map(async (file) => ({
+            ...file,
+            downloadUrl: await storage.presignGet(file.key, file.path.split('/').pop()),
+          })),
+        )
+      : [];
+
+  return {
+    job: job.state === 'succeeded' ? { ...job, files } : { ...job, files: [] },
+    queuePosition,
+    files,
+    retentionDays,
+  };
+}
+
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   return handle(async () => {
-    const _res: AssembleStatusResponse | null = null;
-    void _res;
-    throw new Error('미구현');
+    const { id } = await context.params;
+    if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
+    await requireEpisodeOwner(request, id);
+
+    const takeId = new URL(request.url).searchParams.get('takeId');
+    if (!isSafeId(takeId)) throw new HttpError(400, 'takeId가 올바르지 않습니다');
+
+    const job = await getLatestAssembleJob(id, takeId);
+    return json<AssembleStatusResponse>(await buildAssembleStatus(getStorage(), job));
   });
 }
 
-export async function POST(
-  _request: Request,
-  _context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  void assertSameOrigin;
-  void readJson;
-  void enqueueAssembleJob;
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   return handle(async () => {
-    const _req: AssembleRequest | null = null;
-    void _req;
-    throw new Error('미구현');
+    assertSameOrigin(request);
+    const { id } = await context.params;
+    if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
+    const { user } = await requireEpisodeOwner(request, id);
+
+    const body = await readJson<AssembleRequest>(request);
+    if (!isSafeId(body?.takeId)) throw new HttpError(400, 'takeId가 올바르지 않습니다');
+    const rawIdem = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : undefined;
+    if (rawIdem !== undefined && rawIdem.length > 128) {
+      throw new HttpError(400, 'idempotencyKey가 너무 깁니다');
+    }
+
+    const storage = getStorage();
+    const episode = await getEpisode(storage, id);
+    const take = episode?.takes.find((t) => t.id === body.takeId);
+    if (!episode || !take) throw new HttpError(404, 'take가 없습니다');
+    if (take.stoppedAtMs === null) {
+      throw new HttpError(409, '녹화가 끝난 뒤에 합치기를 시작할 수 있습니다');
+    }
+
+    const { job } = await enqueueAssembleJob({
+      episodeId: id,
+      takeId: body.takeId,
+      ownerId: user.id,
+      idempotencyKey: rawIdem || undefined,
+    });
+    if (job.episodeId !== id || job.takeId !== body.takeId) {
+      throw new HttpError(409, '이미 다른 작업에 사용된 idempotencyKey입니다');
+    }
+
+    return json<AssembleStatusResponse>(await buildAssembleStatus(storage, job));
   });
 }

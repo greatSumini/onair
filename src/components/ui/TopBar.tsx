@@ -23,7 +23,7 @@ export function TopBar({ title, subtitle, role, homeHref, live = false, right }:
         {homeHref ? (
           <a
             href={homeHref}
-            title="회차 목록으로"
+            title="홈으로"
             className="inline-flex items-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
           >
             {mark}

@@ -75,7 +75,7 @@ export function EpisodeFlow({ episodeId, token }: EpisodeFlowProps): React.React
   useEffect(() => {
     let cancelled = false;
     api
-      .episodeStatus(episodeId, token)
+      .episodeStatus(episodeId, token || undefined)
       .then((value) => {
         if (cancelled) return;
         setStatus(value);
@@ -143,7 +143,13 @@ export function EpisodeFlow({ episodeId, token }: EpisodeFlowProps): React.React
       session={session}
       stage={stage}
       setStage={setStage}
-      resultPath={status.role === 'host' ? `/${episodeId}/result?t=${encodeURIComponent(token)}` : null}
+      resultPath={
+        status.role === 'host'
+          ? token
+            ? `/${episodeId}/result?t=${encodeURIComponent(token)}`
+            : `/${episodeId}/result`
+          : null
+      }
     />
   );
 }

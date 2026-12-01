@@ -7,15 +7,38 @@ import type { MeResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request): Promise<Response> {
-  void getSessionUser;
-  void countOwnerEpisodesSince;
-  void getBetaApplication;
-  void loadEnv;
-  void json;
+function startOfCurrentMonthUtcMs(now = new Date()): number {
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0);
+}
+
+export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
-    const _res: MeResponse | null = null;
-    void _res;
-    throw new Error('미구현');
+    const env = loadEnv();
+    const user = await getSessionUser(request);
+    if (!user) {
+      return json<MeResponse>({
+        user: null,
+        application: null,
+        quota: null,
+        devLoginEnabled: env.devLogin.enabled,
+      });
+    }
+
+    const sinceMs = startOfCurrentMonthUtcMs();
+    const [application, usedThisMonth] = await Promise.all([
+      getBetaApplication(user.id),
+      countOwnerEpisodesSince(user.id, sinceMs),
+    ]);
+
+    return json<MeResponse>({
+      user,
+      application,
+      quota: {
+        usedThisMonth,
+        monthlyLimit: env.beta.monthlyEpisodeLimit,
+        maxParticipants: env.beta.maxParticipants,
+      },
+      devLoginEnabled: env.devLogin.enabled,
+    });
   });
 }

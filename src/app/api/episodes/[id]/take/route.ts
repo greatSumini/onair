@@ -1,6 +1,7 @@
-// POST /api/episodes/[id]/take — 녹화 시작·정지. 진행자 토큰만 된다. episode.json이 녹화 상태의 원본이다.
+// POST /api/episodes/[id]/take — 녹화 시작·정지. 승인된 회차 소유자 세션만 허용(레거시 회차는 기존 host 토큰 fallback).
+import { getEpisodeAccess } from '@/server/db';
 import { getEpisode, startTake, stopTake } from '@/server/episodes';
-import { HttpError, handle, json, readJson, requireHost } from '@/server/http';
+import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner, requireHost } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { isSafeId } from '@/shared/keys';
 import type { TakeRequest, TakeResponse } from '@/shared/types';
@@ -10,11 +11,21 @@ export const dynamic = 'force-dynamic';
 /** action 'start' → startTake, 'stop' → stopTake(멈출 take가 없으면 409). 회차가 없으면 404, action이 다르면 400 */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   return handle(async () => {
+    assertSameOrigin(request);
     const { id } = await context.params;
     if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
     const body = await readJson<TakeRequest>(request);
-    requireHost(body?.token, id);
-    if (body.action !== 'start' && body.action !== 'stop') throw new HttpError(400, 'action은 start 또는 stop이어야 합니다');
+
+    const access = await getEpisodeAccess(id);
+    if (access) {
+      await requireEpisodeOwner(request, id);
+    } else {
+      requireHost(body?.token, id);
+    }
+
+    if (body?.action !== 'start' && body?.action !== 'stop') {
+      throw new HttpError(400, 'action은 start 또는 stop이어야 합니다');
+    }
 
     const storage = getStorage();
     const result = body.action === 'start' ? await startTake(storage, id) : await stopTake(storage, id);

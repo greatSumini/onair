@@ -10,6 +10,7 @@ import {
   type TrackPublication,
 } from 'livekit-client';
 import { SIGNAL_TOPIC, decodeSignal, encodeSignal, type Signal } from '@/shared/signals';
+import type { Role } from '@/shared/types';
 
 export interface Peer {
   /** 참가자 id (LiveKit identity) */
@@ -30,7 +31,7 @@ export interface CallOptions {
   url: string;
   token: string;
   onPeersChange: (peers: Peer[]) => void;
-  onSignal: (signal: Signal, fromParticipantId: string) => void;
+  onSignal: (signal: Signal, fromParticipantId: string, fromRole: Role | null) => void;
   onConnectionChange: (state: CallConnectionState) => void;
 }
 
@@ -70,6 +71,20 @@ function toCallState(state: ConnectionState): CallConnectionState {
     default:
       return 'disconnected';
   }
+}
+
+/** LiveKit AccessToken metadata에서 서버가 서명해 넣은 role을 읽는다 */
+function roleFromMetadata(metadata: string | undefined): Role | null {
+  if (!metadata) return null;
+  try {
+    const parsed = JSON.parse(metadata) as { role?: unknown } | null;
+    if (parsed && typeof parsed === 'object' && (parsed.role === 'host' || parsed.role === 'guest')) {
+      return parsed.role;
+    }
+  } catch {
+    // 잘못된 metadata는 무시
+  }
+  return null;
 }
 
 /** 구독 중이고 꺼지지(mute) 않은 트랙만 돌려준다 */
@@ -199,7 +214,7 @@ export async function connectCall(options: CallOptions): Promise<Call> {
       if (topic !== SIGNAL_TOPIC) return;
       const signal = decodeSignal(payload);
       if (!signal) return;
-      options.onSignal(signal, participant?.identity ?? participantIdentity ?? '');
+      options.onSignal(signal, participant?.identity ?? participantIdentity ?? '', roleFromMetadata(participant?.metadata));
     });
 
   window.addEventListener('pagehide', onPageHide);

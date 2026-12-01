@@ -91,11 +91,15 @@ export async function enqueueAssembleJob(input: {
 }): Promise<{ job: AssembleJob; created: boolean }> {
   const db = getDb();
 
+  const scopedIdempotencyKey = input.idempotencyKey
+    ? `${input.ownerId}:${input.episodeId}:${input.takeId}:${input.idempotencyKey}`
+    : null;
+
   // 1) 같은 idempotencyKey가 이미 있으면 그대로 반환(네트워크 재시도 멱등)
-  if (input.idempotencyKey) {
+  if (scopedIdempotencyKey) {
     const { results } = await db.query<JobRow>(
       'SELECT * FROM assemble_jobs WHERE idempotency_key = ? LIMIT 1',
-      [input.idempotencyKey],
+      [scopedIdempotencyKey],
     );
     if (results[0]) return { job: toJob(results[0]), created: false };
   }
@@ -127,7 +131,7 @@ export async function enqueueAssembleJob(input: {
   );
   const generation = Number(maxGen[0]?.g ?? 0) + 1;
   const id = `j_${randomBytes(8).toString('hex')}`;
-  const idempotencyKey = input.idempotencyKey || `${input.episodeId}:${input.takeId}:g${generation}`;
+  const idempotencyKey = scopedIdempotencyKey ?? `${input.ownerId}:${input.episodeId}:${input.takeId}:g${generation}`;
   const now = Date.now();
 
   try {

@@ -4,12 +4,11 @@ import { assertSameOrigin, handle, json } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(_request: Request): Promise<Response> {
-  void SESSION_COOKIE_NAME;
-  void buildClearCookieHeader;
-  void assertSameOrigin;
-  void json;
+export async function POST(request: Request): Promise<Response> {
   return handle(async () => {
-    throw new Error('미구현');
+    assertSameOrigin(request);
+    return json({ ok: true }, 200, {
+      'set-cookie': buildClearCookieHeader(SESSION_COOKIE_NAME),
+    });
   });
 }

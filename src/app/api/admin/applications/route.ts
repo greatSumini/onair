@@ -6,14 +6,13 @@ import type { AdminApplicationsResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request): Promise<Response> {
-  void listUsersWithApplications;
-  void listRecentAssembleJobs;
-  void json;
-  void requireAdminUser;
+export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
-    const _res: AdminApplicationsResponse | null = null;
-    void _res;
-    throw new Error('미구현');
+    await requireAdminUser(request);
+    const [applications, recentJobs] = await Promise.all([
+      listUsersWithApplications(),
+      listRecentAssembleJobs(30),
+    ]);
+    return json<AdminApplicationsResponse>({ applications, recentJobs });
   });
 }

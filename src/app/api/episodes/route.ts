@@ -1,35 +1,82 @@
-// POST /api/episodes — 회차 만들기, GET /api/episodes — 지난 회차 목록. 둘 다 관리 키(x-admin-key)가 있어야 한다.
-import { createEpisode, listEpisodes } from '@/server/episodes';
-import { HttpError, handle, json, readJson, requireAdmin } from '@/server/http';
+// POST /api/episodes — 승인된 진행자의 회차 생성(월간 한도 적용), GET /api/episodes — 내 회차 목록과 한도 조회.
+import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess } from '@/server/db';
+import { loadEnv } from '@/server/env';
+import { createEpisode, getEpisode } from '@/server/episodes';
+import { HttpError, assertSameOrigin, handle, json, readJson, requireApprovedUser } from '@/server/http';
 import { getStorage } from '@/server/storage';
-import { episodePath } from '@/server/token';
-import type { CreateEpisodeRequest, Episode, EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
+import { guestInvitePath } from '@/server/token';
+import type { CreateEpisodeRequest, EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-const withLinks = (episode: Episode): EpisodeWithLinks => ({
-  episode,
-  hostPath: episodePath(episode.id, 'host'),
-  guestPath: episodePath(episode.id, 'guest'),
-});
+function currentMonthStartUtcMs(): number {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+}
 
-/** name이 비었거나 80자를 넘으면 400. 만든 회차와 진행자·게스트 경로(episodePath)를 돌려준다 */
+/** 승인된 진행자 세션으로 회차를 만든다. 월간 한도 초과 시 429, 이름이 1~80자가 아니면 400 */
 export async function POST(request: Request): Promise<Response> {
   return handle(async () => {
-    requireAdmin(request);
+    assertSameOrigin(request);
+    const user = await requireApprovedUser(request);
+    const env = loadEnv();
+
+    const usedThisMonth = await countOwnerEpisodesSince(user.id, currentMonthStartUtcMs());
+    if (!user.isAdmin && usedThisMonth >= env.beta.monthlyEpisodeLimit) {
+      throw new HttpError(429, `이번 달 회차 생성 한도(${env.beta.monthlyEpisodeLimit}개)에 도달했습니다`);
+    }
+
     const body = await readJson<CreateEpisodeRequest>(request);
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 80) throw new HttpError(400, '회차 이름은 1~80자로 적어 주세요');
+
     const episode = await createEpisode(getStorage(), name);
-    return json<EpisodeWithLinks>(withLinks(episode));
+    const access = await createEpisodeAccess({
+      episodeId: episode.id,
+      ownerId: user.id,
+      maxParticipants: env.beta.maxParticipants,
+    });
+
+    return json<EpisodeWithLinks>({
+      episode,
+      hostPath: `/${episode.id}`,
+      guestPath: guestInvitePath(episode.id, access.inviteVersion),
+    });
   });
 }
 
-/** 최근 것부터 전부. 회차마다 진행자·게스트 경로를 붙인다 */
+/** 로그인된 진행자가 소유한 회차 목록과 이번 달 사용 한도를 돌려준다 */
 export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
-    requireAdmin(request);
-    const episodes = await listEpisodes(getStorage());
-    return json<ListEpisodesResponse>({ episodes: episodes.map(withLinks) });
+    const user = await requireApprovedUser(request);
+    const env = loadEnv();
+    const storage = getStorage();
+
+    const [accesses, usedThisMonth] = await Promise.all([
+      listOwnerEpisodeAccess(user.id),
+      countOwnerEpisodesSince(user.id, currentMonthStartUtcMs()),
+    ]);
+
+    const loaded = await Promise.all(
+      accesses.map(async (access): Promise<EpisodeWithLinks | null> => {
+        const episode = await getEpisode(storage, access.episodeId);
+        if (!episode) return null;
+        return {
+          episode,
+          hostPath: `/${episode.id}`,
+          guestPath: guestInvitePath(episode.id, access.inviteVersion),
+        };
+      }),
+    );
+    const episodes = loaded.filter((item): item is EpisodeWithLinks => item !== null);
+
+    return json<ListEpisodesResponse>({
+      episodes,
+      quota: {
+        usedThisMonth,
+        monthlyLimit: env.beta.monthlyEpisodeLimit,
+        maxParticipants: env.beta.maxParticipants,
+      },
+    });
   });
 }

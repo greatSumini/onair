@@ -1,6 +1,6 @@
 // 저장소에서 회차의 조각을 지운다(R2 무료 구간 10GB를 넘지 않게). 지우는 명령이라 --yes 없이는 목록만 보여 준다.
 import type { Storage } from '@/server/storage';
-import { episodeIndexKey, episodePrefix, isSafeId } from '@/shared/keys';
+import { episodeIndexKey, episodePrefix, isResultKey, isSafeId } from '@/shared/keys';
 
 export interface CleanPlan {
   keys: string[];
@@ -23,6 +23,8 @@ export async function planClean(storage: Storage, episodeId: string, keepEpisode
     // index 항목은 회차 기록이 다 지워진 뒤 마지막에 지운다
     objects = [...objects, ...(await storage.list(indexKey)).filter((o) => o.key === indexKey)];
   }
+  // 합치기 완성본(results/ 네임스페이스)은 어떤 경우에도 clean 대상에 포함되지 않도록 이중 방어한다
+  objects = objects.filter((o) => !isResultKey(o.key));
 
   return {
     keys: objects.map((o) => o.key),
@@ -32,7 +34,8 @@ export async function planClean(storage: Storage, episodeId: string, keepEpisode
 
 /** plan의 객체를 지운다. 지운 개수를 돌려준다 */
 export async function runClean(storage: Storage, plan: CleanPlan): Promise<number> {
-  if (plan.keys.length === 0) return 0;
-  await storage.deleteMany(plan.keys);
-  return plan.keys.length;
+  const safeKeys = plan.keys.filter((key) => !isResultKey(key));
+  if (safeKeys.length === 0) return 0;
+  await storage.deleteMany(safeKeys);
+  return safeKeys.length;
 }

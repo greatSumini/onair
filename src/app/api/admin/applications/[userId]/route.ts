@@ -6,20 +6,30 @@ import type { AdminDecisionRequest, AdminDecisionResponse } from '@/shared/types
 export const dynamic = 'force-dynamic';
 
 export async function POST(
-  _request: Request,
-  _context: { params: Promise<{ userId: string }> },
+  request: Request,
+  context: { params: Promise<{ userId: string }> },
 ): Promise<Response> {
-  void updateUserStatus;
-  void HttpError;
-  void assertSameOrigin;
-  void json;
-  void readJson;
-  void requireAdminUser;
   return handle(async () => {
-    const _req: AdminDecisionRequest | null = null;
-    const _res: AdminDecisionResponse | null = null;
-    void _req;
-    void _res;
-    throw new Error('미구현');
+    assertSameOrigin(request);
+    await requireAdminUser(request);
+
+    const { userId } = await context.params;
+    const targetUserId = typeof userId === 'string' ? userId.trim() : '';
+    if (!targetUserId) {
+      throw new HttpError(400, '대상 사용자 ID가 필요합니다');
+    }
+
+    const body = await readJson<AdminDecisionRequest>(request);
+    const action = body?.action;
+    if (action !== 'approve' && action !== 'reject') {
+      throw new HttpError(400, "action은 'approve' 또는 'reject'여야 합니다");
+    }
+
+    const user = await updateUserStatus(targetUserId, action === 'approve' ? 'approved' : 'rejected');
+    if (!user) {
+      throw new HttpError(404, '사용자를 찾을 수 없습니다');
+    }
+
+    return json<AdminDecisionResponse>({ user });
   });
 }

@@ -1,29 +1,40 @@
 'use client';
-// 화면 5 — 회차 결과(진행자). KPI 요약 카드 · 참가자×트랙 표 · CLI 받기 명령.
-import { useEffect, useRef, useState } from 'react';
+// 화면 5 — 회차 결과(진행자). KPI 요약 · 참가자×트랙 표 · 서버 합치기(Mac mini 워커) & 웹 스트리밍 다운로드 · CLI fallback.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
+  Download,
+  FolderDown,
   HardDrive,
+  Loader2,
+  Play,
+  RefreshCw,
   Terminal,
 } from 'lucide-react';
 import { api } from '@/client/api';
+import {
+  saveResultFolder,
+  supportsDirectoryDownload,
+  type FolderDownloadProgress,
+} from '@/client/folder-download';
 import { Avatar } from '@/components/ui/Avatar';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import { deriveTakeSummary, formatBytes, formatDuration } from '@/shared/summary';
-import type { EpisodeStatus, Take, TrackKind, TrackStatus } from '@/shared/types';
+import type { AssembleStatusResponse, EpisodeStatus, Take, TrackKind, TrackStatus } from '@/shared/types';
 
 export interface ResultScreenProps {
   episodeId: string;
-  token: string;
+  token?: string;
 }
 
-const POLL_MS = 5_000;
+const POLL_MS = 4_000;
 /** 정지 직후에는 마지막 조각·meta가 아직 올라오는 중이다. 이 시간이 지나도 meta가 없으면 끊김으로 본다 */
 const STOP_GRACE_MS = 30_000;
 /** 25fps 1프레임. 이 안이면 시각 맞춤이 정상 */
@@ -50,7 +61,6 @@ const STATE_STYLE: Record<CellState, { text: string; pill: string; dot: string }
     dot: 'bg-red-400',
   },
 };
-/** 클수록 나쁘다 */
 const STATE_RANK: Record<CellState, number> = { done: 0, uploading: 1, broken: 2 };
 
 function trackKind(track: TrackStatus): TrackKind {
@@ -74,7 +84,6 @@ interface Cell {
 interface Row {
   participantId: string;
   name: string;
-  /** 이 사람 첫 마이크(없으면 카메라) 트랙이 take 0초보다 늦게(+) 시작한 정도 */
   skewMs: number | null;
   cells: Partial<Record<TrackKind, Cell>>;
 }
@@ -120,15 +129,26 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const [status, setStatus] = useState<EpisodeStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedTakeId, setPickedTakeId] = useState<string | null>(null);
+  const [assemble, setAssemble] = useState<AssembleStatusResponse | null>(null);
+  const [assembleError, setAssembleError] = useState<string | null>(null);
+  const [requestingAssemble, setRequestingAssemble] = useState(false);
+  const [savingFolder, setSavingFolder] = useState(false);
+  const [saveProgress, setSaveProgress] = useState<FolderDownloadProgress | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [canDirDownload, setCanDirDownload] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setCanDirDownload(supportsDirectoryDownload());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const load = async () => {
       try {
-        const next = await api.episodeStatus(episodeId, token);
+        const next = await api.episodeStatus(episodeId, token || undefined);
         if (cancelled) return;
         setStatus(next);
         setError(null);
@@ -146,6 +166,65 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
     };
   }, [episodeId, token]);
 
+  const activeTakeId = status?.episode.takes.find((t) => t.id === pickedTakeId)?.id ?? status?.episode.takes.at(-1)?.id ?? null;
+
+  const loadAssemble = useCallback(async (takeId: string) => {
+    try {
+      const res = await api.assembleStatus(episodeId, takeId);
+      setAssemble(res);
+      setAssembleError(null);
+    } catch (e) {
+      setAssembleError(e instanceof Error ? e.message : String(e));
+    }
+  }, [episodeId]);
+
+  useEffect(() => {
+    if (!status || status.role !== 'host' || !activeTakeId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = async () => {
+      if (cancelled) return;
+      await loadAssemble(activeTakeId);
+      if (!cancelled) timer = setTimeout(poll, POLL_MS);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [status?.role, activeTakeId, loadAssemble]);
+
+  const handleRequestAssemble = async (takeId: string) => {
+    if (requestingAssemble) return;
+    setRequestingAssemble(true);
+    setAssembleError(null);
+    try {
+      const res = await api.requestAssemble(episodeId, { takeId });
+      setAssemble(res);
+    } catch (e) {
+      setAssembleError(e instanceof Error ? e.message : '합치기를 시작하지 못했습니다.');
+    } finally {
+      setRequestingAssemble(false);
+    }
+  };
+
+  const handleSaveFolder = async (folderName: string) => {
+    if (!assemble || assemble.files.length === 0 || savingFolder) return;
+    setSavingFolder(true);
+    setSaveProgress(null);
+    setSaveMessage(null);
+    setAssembleError(null);
+    try {
+      const result = await saveResultFolder(folderName, assemble.files, (p) => setSaveProgress(p));
+      if (result.cancelled) setSaveMessage('폴더 선택이 취소되었습니다.');
+      else setSaveMessage(`${result.savedCount}개 파일을 로컬 폴더에 저장했습니다.`);
+    } catch (e) {
+      setAssembleError(e instanceof Error ? e.message : '폴더 저장에 실패했습니다.');
+    } finally {
+      setSavingFolder(false);
+    }
+  };
+
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -162,21 +241,21 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
       title={status?.episode.name ?? '회차 결과'}
       subtitle="결과"
       role="host"
-      homeHref="/"
+      homeHref="/dashboard"
       right={
         <>
           {status && status.role === 'host' && (
             <span className="hidden items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              5초마다 갱신
+              실시간 갱신
             </span>
           )}
           <a
-            href="/"
+            href="/dashboard"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-zinc-100"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>회차 목록</span>
+            <span>대시보드</span>
           </a>
         </>
       }
@@ -200,7 +279,7 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
     return (
       <div className="flex min-h-screen flex-col">
         {top}
-        <StateMessage kind="error" title="진행자 링크로 열어 주세요" body="회차 결과는 진행자만 볼 수 있습니다." />
+        <StateMessage kind="error" title="진행자 계정으로 열어 주세요" body="회차 결과는 회차를 만든 진행자만 볼 수 있습니다." />
       </div>
     );
   }
@@ -225,6 +304,8 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const totalTrackCount = status.tracks.filter((t) => t.takeId === take.id).length;
   const skewOk = summary.maxSkewMs !== null && summary.maxSkewMs <= SKEW_OK_MS;
   const command = `pnpm cli pull ${episodeId}${takes.length > 1 ? ` --take ${take.id}` : ''}`;
+  const job = assemble?.job ?? null;
+  const readyFiles = assemble?.files ?? [];
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -302,7 +383,7 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                       : 'border-amber-500/30 bg-amber-500/12 text-amber-300'
                   }`}
                 >
-                  {skewOk ? '정상' : 'CLI 보정'}
+                  {skewOk ? '정상' : '자동 보정'}
                 </span>
               )}
             </div>
@@ -321,6 +402,140 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
               참가자 {rows.length}명 · 트랙 {totalTrackCount}개
             </div>
           </div>
+        </section>
+
+        {/* 서버 합치기 & 웹 결과 다운로드 카드 */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                <FolderDown className="h-4 w-4 text-zinc-300" />
+                <h2>편집용 결과 폴더 만들기</h2>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                Mac mini 미디어 워커가 사람별 <code className="font-mono text-zinc-300">mic.wav</code> ·{' '}
+                <code className="font-mono text-zinc-300">cam.mp4</code> ·{' '}
+                <code className="font-mono text-zinc-300">manifest.json</code>을 0초 싱크에 맞춰 합칩니다.
+                {assemble ? ` 완성본은 ${assemble.retentionDays}일간 보관됩니다.` : ''}
+              </p>
+            </div>
+
+            {take.stoppedAtMs !== null && (!job || job.state === 'failed') && (
+              <button
+                type="button"
+                data-testid="request-assemble"
+                disabled={requestingAssemble}
+                onClick={() => void handleRequestAssemble(take.id)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#F4F4F6] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
+              >
+                {requestingAssemble ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : job?.state === 'failed' ? (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                <span>{job?.state === 'failed' ? '다시 합치기' : '결과 만들기'}</span>
+              </button>
+            )}
+          </div>
+
+          {assembleError && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+              <span>{assembleError}</span>
+            </div>
+          )}
+
+          {take.stoppedAtMs === null && (
+            <p className="mt-4 text-xs text-zinc-500">녹화가 끝난 뒤에 결과 만들기를 시작할 수 있습니다.</p>
+          )}
+
+          {job && (job.state === 'queued' || job.state === 'running') && (
+            <div
+              data-testid="assemble-status"
+              className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#09090B] px-4 py-3.5"
+            >
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-300" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium text-zinc-100">
+                  {job.state === 'queued'
+                    ? assemble && assemble.queuePosition > 0
+                      ? `대기 중 · 앞에 ${assemble.queuePosition}건 처리 중`
+                      : '대기 중 · 워커 시작을 기다리고 있습니다'
+                    : job.progressText || 'ffmpeg로 합치는 중…'}
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                  job {job.id} · 시도 {job.attempt}회
+                </div>
+              </div>
+            </div>
+          )}
+
+          {job && job.state === 'failed' && job.error && (
+            <div className="mt-4 rounded-xl border border-red-500/25 bg-red-500/8 px-4 py-3 text-xs text-red-200">
+              마지막 합치기 실패: {job.error}
+            </div>
+          )}
+
+          {job && job.state === 'succeeded' && readyFiles.length > 0 && (
+            <div data-testid="assemble-done" className="mt-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>
+                    합치기 완료 · 파일 {readyFiles.length}개 ({fmtBytes(readyFiles.reduce((s, f) => s + f.size, 0))})
+                  </span>
+                </div>
+                {canDirDownload && (
+                  <button
+                    type="button"
+                    data-testid="save-folder"
+                    disabled={savingFolder}
+                    onClick={() => void handleSaveFolder(`${status.episode.name}-${take.id}`)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F4F4F6] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
+                  >
+                    {savingFolder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderDown className="h-3.5 w-3.5" />}
+                    <span>{savingFolder ? '저장 중…' : '결과 폴더로 저장'}</span>
+                  </button>
+                )}
+              </div>
+
+              {saveProgress && savingFolder && (
+                <div className="rounded-xl border border-white/[0.08] bg-[#09090B] px-4 py-2.5 text-xs text-zinc-300">
+                  저장 중 ({saveProgress.completedFiles}/{saveProgress.totalFiles}):{' '}
+                  <span className="font-mono text-zinc-100">{saveProgress.currentPath}</span> ·{' '}
+                  {fmtBytes(saveProgress.receivedBytes)} / {fmtBytes(saveProgress.totalBytes)}
+                </div>
+              )}
+              {saveMessage && <p className="text-xs text-emerald-300">{saveMessage}</p>}
+
+              <div
+                data-testid="result-file-list"
+                className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-[#09090B]"
+              >
+                {readyFiles.map((file) => (
+                  <div key={file.key} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate font-mono text-zinc-200">{file.path}</div>
+                      <div className="font-mono text-[11px] text-zinc-500">{fmtBytes(file.size)}</div>
+                    </div>
+                    {file.downloadUrl && (
+                      <a
+                        href={file.downloadUrl}
+                        download={file.path.split('/').pop()}
+                        data-testid="result-file-link"
+                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-white/[0.2] hover:bg-white/[0.09]"
+                      >
+                        <Download className="h-3 w-3" />
+                        <span>다운로드</span>
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* 참가자 × 트랙 테이블 */}
@@ -398,23 +613,19 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
           )}
         </section>
 
-        {/* 결과 폴더 받기 (CLI 터미널 카드) */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-            <Terminal className="h-4 w-4 text-zinc-400" />
-            <h2>결과 폴더 받기</h2>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-            이 레포 폴더에서 실행하면 <code className="font-mono text-zinc-300">./out-episodes</code> 아래에 시각을 맞춘 원본 트랙과{' '}
-            <code className="font-mono text-zinc-300">manifest.json</code>이 생성됩니다.
-          </p>
+        {/* CLI 수동 fallback */}
+        <details className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-200">
+            <Terminal className="h-3.5 w-3.5 text-zinc-500" />
+            <span>운영자 로컬 CLI로 직접 받기 (비상 fallback)</span>
+          </summary>
           <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/[0.09] bg-[#09090B] py-2 pr-2 pl-3.5">
             <span className="select-none font-mono text-sm text-zinc-600" aria-hidden="true">
               $
             </span>
             <code
               data-testid="pull-command"
-              className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[13.5px] text-zinc-100 select-all"
+              className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[13px] text-zinc-100 select-all"
             >
               {command}
             </code>
@@ -431,7 +642,7 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
               <span>{copied ? '복사됨' : '복사'}</span>
             </button>
           </div>
-        </section>
+        </details>
       </main>
     </div>
   );
