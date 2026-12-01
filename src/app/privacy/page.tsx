@@ -5,9 +5,9 @@ import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
 export const metadata: Metadata = {
-  title: '개인정보처리방침 — podroom.now',
+  title: '개인정보처리방침 — PodRoom',
   description:
-    'podroom.now의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord), 보관 기간 및 삭제 절차 안내.',
+    'PodRoom의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord), 보관 기간 및 삭제 절차 안내.',
 };
 
 const PROCESSORS = [
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
       <TopBar
-        title="podroom.now"
+        title="PodRoom"
         subtitle="개인정보처리방침"
         homeHref="/"
         right={
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
             개인정보처리방침
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">
-            <strong className="font-medium text-zinc-200">podroom.now</strong>(이하 &ldquo;서비스&rdquo;)는 원격 팟캐스트
+            <strong className="font-medium text-zinc-200">PodRoom</strong>(이하 &ldquo;서비스&rdquo;)는 원격 팟캐스트
             분리 녹화 오픈베타 서비스를 운영하며 이용자의 개인정보를 소중히 보호합니다. 본 방침은 서비스가 어떤
             정보를 수집·이용하고, 어떤 외부 인프라에 처리를 위탁하며, 언제 어떻게 파기하는지를 투명하게 안내합니다.
           </p>
@@ -233,7 +233,7 @@ export default function PrivacyPage() {
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-300 break-keep">
               이용자(진행자 및 게스트 참가자 포함)는 언제든지 본인의 개인정보에 대해 열람, 정정, 처리 정지, 계정 탈퇴
               및 녹화 파일 즉시 삭제를 요청할 수 있습니다. 또한 Google 계정 보안 설정에서 언제든지{' '}
-              <span className="font-mono text-zinc-200">podroom.now</span>의 Google 로그인 연동을 해제할 수 있습니다.
+              <span className="font-mono text-zinc-200">PodRoom</span>의 Google 로그인 연동을 해제할 수 있습니다.
             </p>
             <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0B0B0E] p-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-3">
@@ -260,7 +260,7 @@ export default function PrivacyPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">podroom.now · 개인정보처리방침 v1.0</span>
+          <span className="font-mono text-zinc-400">PodRoom · 개인정보처리방침 v1.0</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈

@@ -161,7 +161,7 @@ export function AdminScreen(): React.ReactNode {
 
   const top = (
     <TopBar
-      title="podroom.now"
+      title="PodRoom"
       subtitle="운영자 어드민"
       homeHref="/dashboard"
       right={

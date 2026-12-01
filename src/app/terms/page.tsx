@@ -5,16 +5,16 @@ import { ArrowLeft, Mail, Scale } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
 export const metadata: Metadata = {
-  title: '이용약관 — podroom.now',
+  title: '이용약관 — PodRoom',
   description:
-    'podroom.now 오픈베타 서비스 이용약관 — 승인제 이용 한도, 참가자 녹화 동의 의무, 금지 행위, 보관 만료 및 백업 책임 안내.',
+    'PodRoom 오픈베타 서비스 이용약관 — 승인제 이용 한도, 참가자 녹화 동의 의무, 금지 행위, 보관 만료 및 백업 책임 안내.',
 };
 
 export default function TermsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
       <TopBar
-        title="podroom.now"
+        title="PodRoom"
         subtitle="이용약관"
         homeHref="/"
         right={
@@ -45,7 +45,7 @@ export default function TermsPage() {
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">이용약관</h1>
           <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">
-            본 약관은 <strong className="font-medium text-zinc-200">podroom.now</strong>(이하 &ldquo;서비스&rdquo;)가
+            본 약관은 <strong className="font-medium text-zinc-200">PodRoom</strong>(이하 &ldquo;서비스&rdquo;)가
             제공하는 원격 팟캐스트 분리 녹화 오픈베타 서비스의 이용 조건, 진행자 및 참가자의 의무, 파일 보관 기간 및
             책임 범위를 규정합니다. 서비스에 로그인하거나 녹화실에 입장하여 이용하는 경우 본 약관에 동의한 것으로
             봅니다.
@@ -209,7 +209,7 @@ export default function TermsPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">podroom.now · 이용약관 v1.0</span>
+          <span className="font-mono text-zinc-400">PodRoom · 이용약관 v1.0</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈
