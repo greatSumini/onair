@@ -1,12 +1,36 @@
-// 서버·CLI가 읽는 환경값. 개발 기본값(로컬 LiveKit 서버 + 로컬 폴더 저장소)이 여기 있어 .env 없이도 돈다.
+// 서버·워커·CLI가 읽는 환경값. 개발 기본값이 여기 있어 .env 없이도 돈다.
+// 프로덕션에서는 R2와 D1 Gateway 설정이 없으면 로컬로 떨어지지 않고 즉시 실패(fail-closed)한다.
 
 export interface Env {
   linkSecret: string;
   adminKey: string;
+  sessionSecret: string;
+  appOrigin: string;
   livekit: { url: string; apiKey: string; apiSecret: string };
   storage:
     | { kind: 'local'; dir: string }
     | { kind: 'r2'; accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
+  db:
+    | { kind: 'sqlite'; file: string }
+    | { kind: 'd1-gateway'; url: string; token: string };
+  google: {
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+  };
+  adminGoogleSubs: string[];
+  adminEmails: string[];
+  discordWebhookUrl: string | null;
+  devLogin: {
+    enabled: boolean;
+    secret: string | null;
+  };
+  beta: {
+    monthlyEpisodeLimit: number;
+    maxParticipants: number;
+    livekitTokenTtl: string;
+    resultRetentionDays: number;
+  };
 }
 
 function required(name: string): string {
@@ -15,26 +39,82 @@ function required(name: string): string {
   return value;
 }
 
+function csv(name: string): string[] {
+  return (process.env[name] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function positiveInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
 export function loadEnv(): Env {
-  const isR2 = process.env.STORAGE === 'r2';
   const production = process.env.NODE_ENV === 'production' && !process.env.ALLOW_DEV_DEFAULTS;
-  const secret = (name: string, devDefault: string) => (production ? required(name) : (process.env[name] ?? devDefault));
+  const onVercel = process.env.VERCEL === '1';
+  const secret = (name: string, devDefault: string) =>
+    production ? required(name) : (process.env[name] ?? devDefault);
+
+  const storageKind = process.env.STORAGE ?? (production ? 'r2' : 'local');
+  if (production && storageKind !== 'r2') {
+    throw new Error('프로덕션에서는 STORAGE=r2가 필수입니다(로컬 저장소 fail-open 차단)');
+  }
+
+  const dbKind = process.env.DB ?? (production ? 'd1-gateway' : 'sqlite');
+  if (production && dbKind !== 'd1-gateway') {
+    throw new Error('프로덕션에서는 DB=d1-gateway가 필수입니다');
+  }
+
+  const appOrigin = (process.env.APP_ORIGIN ?? (production ? 'https://podroom.now' : 'http://localhost:3210')).replace(/\/$/, '');
+
   return {
     linkSecret: secret('LINK_SECRET', 'dev-link-secret'),
     adminKey: secret('ADMIN_KEY', 'dev'),
+    sessionSecret: secret('SESSION_SECRET', 'dev-session-secret-change-in-production-32bytes'),
+    appOrigin,
     livekit: {
       url: secret('LIVEKIT_URL', 'ws://127.0.0.1:7880'),
       apiKey: secret('LIVEKIT_API_KEY', 'devkey'),
       apiSecret: secret('LIVEKIT_API_SECRET', 'secret'),
     },
-    storage: isR2
-      ? {
-          kind: 'r2',
-          accountId: required('R2_ACCOUNT_ID'),
-          accessKeyId: required('R2_ACCESS_KEY_ID'),
-          secretAccessKey: required('R2_SECRET_ACCESS_KEY'),
-          bucket: required('R2_BUCKET'),
-        }
-      : { kind: 'local', dir: process.env.LOCAL_STORAGE_DIR ?? '.data' },
+    storage:
+      storageKind === 'r2'
+        ? {
+            kind: 'r2',
+            accountId: required('R2_ACCOUNT_ID'),
+            accessKeyId: required('R2_ACCESS_KEY_ID'),
+            secretAccessKey: required('R2_SECRET_ACCESS_KEY'),
+            bucket: required('R2_BUCKET'),
+          }
+        : { kind: 'local', dir: process.env.LOCAL_STORAGE_DIR ?? '.data' },
+    db:
+      dbKind === 'd1-gateway'
+        ? {
+            kind: 'd1-gateway',
+            url: required('D1_GATEWAY_URL').replace(/\/$/, ''),
+            token: required('D1_GATEWAY_TOKEN'),
+          }
+        : { kind: 'sqlite', file: process.env.LOCAL_DB_FILE ?? '.data/podroom.sqlite' },
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID ?? '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+      redirectUri: process.env.GOOGLE_REDIRECT_URI ?? `${appOrigin}/api/auth/google/callback`,
+    },
+    adminGoogleSubs: csv('ADMIN_GOOGLE_SUBS'),
+    adminEmails: csv('ADMIN_EMAILS').map((e) => e.toLowerCase()),
+    discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL?.trim() || null,
+    devLogin: {
+      // Vercel 환경에서는 환경값과 무관하게 무조건 비활성(fail-closed)
+      enabled: !onVercel && (!production || process.env.DEV_LOGIN_ENABLED === 'true'),
+      secret: process.env.DEV_LOGIN_SECRET?.trim() || null,
+    },
+    beta: {
+      monthlyEpisodeLimit: positiveInt('BETA_MONTHLY_EPISODE_LIMIT', 10),
+      maxParticipants: positiveInt('BETA_MAX_PARTICIPANTS', 4),
+      livekitTokenTtl: process.env.LIVEKIT_TOKEN_TTL ?? '3h',
+      resultRetentionDays: positiveInt('RESULT_RETENTION_DAYS', 14),
+    },
   };
 }

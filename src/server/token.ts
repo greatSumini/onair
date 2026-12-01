@@ -1,6 +1,6 @@
-// 회차 링크에 붙는 서명 토큰. 링크가 곧 권한이다(진행자 링크는 녹화 시작·정지 가능). 서버에서만 만들고 검증한다.
+// 회차 초대 링크 · 참가자 업로드 바인딩 · 로컬 업/다운로드 서명 토큰. 서버에서만 만들고 검증한다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { LinkClaims, Role } from '@/shared/types';
+import type { GuestInviteClaims, LinkClaims, ParticipantClaims, Role } from '@/shared/types';
 import { loadEnv } from './env';
 
 function sign(body: string): string {
@@ -34,3 +34,29 @@ export const episodePath = (episodeId: string, role: Role) =>
 
 /** 로컬 폴더 저장소의 업로드 주소 서명 */
 export const signDevUpload = (key: string) => sign(`dev-upload:${key}`);
+
+/** 로컬 폴더 저장소의 다운로드 주소 서명 */
+export const signDevDownload = (key: string) => sign(`dev-download:${key}`);
+
+/** 게스트 전용 초대 토큰 서명(만료 시각 · 초대 버전 포함) */
+export function signGuestInviteToken(_claims: Omit<GuestInviteClaims, 'role'>): string {
+  throw new Error('미구현');
+}
+
+/** 게스트 초대 토큰 검증(만료 포함). 실패 시 null */
+export function verifyGuestInviteToken(_token: string | null | undefined, _nowMs?: number): GuestInviteClaims | null {
+  throw new Error('미구현');
+}
+
+export const guestInvitePath = (episodeId: string, inviteVersion: number, expMs: number) =>
+  `/${episodeId}?t=${signGuestInviteToken({ episodeId, inviteVersion, expMs })}`;
+
+/** join 성공 시 서버가 발급하는 참가자 업로드 바인딩 토큰 */
+export function signParticipantToken(_claims: ParticipantClaims): string {
+  throw new Error('미구현');
+}
+
+/** 참가자 토큰 검증(만료 포함). 실패 시 null */
+export function verifyParticipantToken(_token: string | null | undefined, _nowMs?: number): ParticipantClaims | null {
+  throw new Error('미구현');
+}

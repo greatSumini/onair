@@ -1,0 +1,93 @@
+{
+ "nodes": [
+  {
+   "name": "Web",
+   "note": "(랜딩 · 녹화실 · 어드민)\npodroom.now",
+   "zone": "client",
+   "stack": "Next.js, OPFS",
+   "deploy": "Vercel",
+   "to": [
+    "Server",
+    "Google",
+    "LiveKit Cloud",
+    "Storage"
+   ]
+  },
+  {
+   "name": "Server",
+   "note": "(API · 인증 · 토큰 · URL)\npodroom.now/api",
+   "zone": "server",
+   "stack": "Next.js",
+   "deploy": "Vercel",
+   "to": [
+    "D1 Gateway",
+    "Google",
+    "Storage",
+    "Discord"
+   ],
+   "risks": [
+    "어드민 API가 같은 서버에 있음"
+   ]
+  },
+  {
+   "name": "D1 Gateway",
+   "note": "(내부 DB API · D1 바인딩)",
+   "zone": "server",
+   "stack": "Cloudflare Worker",
+   "deploy": "Cloudflare",
+   "to": [
+    "Database"
+   ]
+  },
+  {
+   "name": "Media Worker",
+   "note": "(작업 큐 폴링 · ffmpeg 합치기)",
+   "zone": "server",
+   "stack": "Node.js, ffmpeg",
+   "deploy": "Mac mini",
+   "to": [
+    "D1 Gateway",
+    "Storage"
+   ],
+   "risks": [
+    "전원 · 인터넷 끊김 시 합치기 지연"
+   ]
+  },
+  {
+   "name": "Google",
+   "note": "(진행자 로그인)",
+   "zone": "external",
+   "direct": true,
+   "deploy": "OAuth"
+  },
+  {
+   "name": "LiveKit Cloud",
+   "note": "(통화 · 화면 공유 · 녹화 신호)",
+   "zone": "external",
+   "direct": true,
+   "deploy": "LiveKit Cloud"
+  },
+  {
+   "name": "Storage",
+   "note": "(조각 · 완성본 · 회차 JSON)",
+   "zone": "external",
+   "direct": true,
+   "deploy": "Cloudflare R2",
+   "risks": [
+    "CORS(PUT·GET) 미설정 시 전송 실패"
+   ]
+  },
+  {
+   "name": "Discord",
+   "note": "(베타 신청 알림)",
+   "zone": "external",
+   "deploy": "Webhook"
+  },
+  {
+   "name": "Database",
+   "note": "(유저 · 신청서 · 권한 · 작업 큐)",
+   "zone": "external",
+   "deploy": "Cloudflare D1"
+  }
+ ]
+}

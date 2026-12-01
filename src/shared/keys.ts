@@ -51,6 +51,13 @@ export const trackIdOf = (kind: TrackKind, index: number): TrackId => `${kind}-$
 export const kindOfTrackId = (trackId: TrackId): TrackKind => trackId.split('-')[0] as TrackKind;
 export const takeIdOf = (index: number) => `t${String(index).padStart(2, '0')}`;
 
+/** 합치기 완성본 저장 경로(raw 녹화 prefix `episodes/`와 완전 분리해 clean 오삭제와 lifecycle 충돌을 막는다) */
+export const resultsPrefix = (episodeId: string, takeId: string, jobId: string) =>
+  `results/${episodeId}/${takeId}/${jobId}/`;
+export const resultFileKey = (episodeId: string, takeId: string, jobId: string, relPath: string) =>
+  `${resultsPrefix(episodeId, takeId, jobId)}${relPath.replace(/^\/+/, '')}`;
+export const isResultKey = (key: string) => key.startsWith('results/');
+
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** 경로에 넣어도 되는 id인지. API가 받은 participantId·takeId·trackId를 이걸로 거른다 */
 export const isSafeId = (value: unknown): value is string => typeof value === 'string' && SAFE_ID.test(value);

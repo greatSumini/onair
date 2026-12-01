@@ -31,6 +31,12 @@ export interface Storage {
   list(prefix: string): Promise<StoredObject[]>;
   /** 브라우저가 본문을 PUT 할 주소. 로컬 저장소는 `/api/dev-upload?…` 상대 경로를 준다 */
   presignPut(key: string): Promise<string>;
+  /** 브라우저가 완성 파일을 GET 할 주소. 로컬 저장소는 `/api/dev-download?…` 상대 경로를 준다 */
+  presignGet(key: string, downloadFilename?: string): Promise<string>;
+  /** 대용량 파일을 메모리 적재 없이 스트리밍(R2는 멀티파트)으로 올리고 업로드된 바이트 수를 돌려준다 */
+  uploadFile(filePath: string, key: string, contentType?: string): Promise<number>;
+  /** 객체 존재 여부와 크기만 확인한다(없으면 null) */
+  head(key: string): Promise<{ size: number } | null>;
   /** 객체를 파일로 받는다. 폴더는 만들어 준다 */
   downloadTo(key: string, filePath: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
@@ -73,6 +79,15 @@ function localStorage(dir: string): Storage {
     },
     async presignPut(key) {
       return `/api/dev-upload?key=${encodeURIComponent(key)}&sig=${signDevUpload(key)}`;
+    },
+    async presignGet(_key, _downloadFilename) {
+      throw new Error('미구현');
+    },
+    async uploadFile(_filePath, _key, _contentType) {
+      throw new Error('미구현');
+    },
+    async head(_key) {
+      throw new Error('미구현');
     },
     async downloadTo(key, filePath) {
       const bytes = await storage.getBytes(key);
@@ -128,6 +143,15 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
       return out;
     },
     presignPut: (key) => getSignedUrl(client, new PutObjectCommand({ Bucket, Key: key }), { expiresIn: 3600 }),
+    presignGet: async (_key, _downloadFilename) => {
+      throw new Error('미구현');
+    },
+    uploadFile: async (_filePath, _key, _contentType) => {
+      throw new Error('미구현');
+    },
+    head: async (_key) => {
+      throw new Error('미구현');
+    },
     async downloadTo(key, filePath) {
       const res = await client.send(new GetObjectCommand({ Bucket, Key: key }));
       if (!res.Body) throw new Error(`없는 객체: ${key}`);

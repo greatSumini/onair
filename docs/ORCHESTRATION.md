@@ -1,104 +1,146 @@
-# 구현 진행 계획 (임시 — 구현이 끝나면 지운다)
+# 구현 계획 v2 — Codex 적대적 검증 반영판 (임시 — 구현이 끝나면 지운다)
 
-기획은 [`PLAN.md`](PLAN.md). 이 파일은 구현 순서·담당·진행 상태만 적는다. 대화가 요약돼도 여기서 이어간다.
+인프라 기준: [`docs/infra-map.json`](infra-map.json). 기본 녹화/통화 기획: [`docs/PLAN.md`](PLAN.md).
+기존 v1 계획에 대한 Codex CLI 적대적 검증(`/tmp/codex-adversarial-review.md`)의 P0~P2 결함을 반영해 **트랙 분리 · 보안 계약 우선 · R2/D1 경계 분리 · 워커 내결함성 계약 · Negative 테스트 게이트**로 재설계했다.
 
-## 끝 상태
+---
 
-배포 주소에서 진행자가 회차를 만들고, 링크로 들어온 Chrome 3개가 통화하면서 녹화 시작 → 정지를 하면 각자의 마이크·카메라·화면 공유 조각이 R2에 올라간다. 맥에서 `pnpm cli pull <회차>`를 돌리면 PLAN의 결과 폴더(`manifest.json` + 사람별 `mic.wav`·`cam.mp4`·`screen-NN.mp4`)가 나온다.
+## 핵심 변경점 (v1 → v2)
 
-증거: `pnpm cli selftest` — 가짜 카메라·마이크를 단 Chrome 3개로 위 흐름을 사람 없이 한 번 돌리고, 결과 폴더의 파일 목록·길이·화면 캡처를 남긴다.
+1. **12/6 실전 녹화 경로와 SaaS 전환을 트랙으로 분리**: 한꺼번에 갈아엎지 않고 **Track 0(실전 보호) → Track 1(보안 계약 + SaaS 가입/베타/랜딩) → Track 2(Mac mini 워커 + 스트리밍 다운로드)** 순으로 나눈다. 기존 `pnpm cli pull/assemble/clean`은 삭제하지 않고 운영 fallback으로 영구 유지한다.
+2. **R2 JSON과 D1의 역할 분리 (이중 원본 방지)**:
+   - **D1(또는 선택 DB)**: `users`, `beta_applications`, `episode_access`(회차 소유자·초대 버전·한도), `assemble_jobs`만 담당한다.
+   - **R2 JSON**: 기존 `episode.json`, `participants/`, `takes/`를 단일 원본으로 유지해 녹화실·`cli/pull.ts` 호환성을 깨지 않는다.
+3. **공개 베타 전 필수 보안 계약(P0-2, P0-3) 선반영**:
+   - `join` 시 서버가 `participantId`와 서명된 `participantToken`을 발급하고, `/api/upload-url`은 클라이언트 입력 대신 토큰의 `participantId`만 신뢰한다(타인 트랙 덮어쓰기 차단).
+   - 진행자 권한은 무기한 `host` 링크에서 **로그인 세션 + 최신 `users.status === 'approved'` + 회차 소유권**으로 전환하고, 초대 링크는 **guest 전용 + 만료(`exp`)**로 축소한다.
+   - LiveKit `take-start/stop` 신호는 서버가 내려준 `hostIdentity` 발신만 수락한다.
+   - 프로덕션 `STORAGE` 미설정 시 `.data`로 떨어지는 fail-open 차단, `dev-login`은 `VERCEL=1` 무조건 404 + 전용 시크릿 요구.
+4. **D1 직접 REST 호출 제거 (결정 필요)**: Cloudflare 공식 권장대로 D1을 유지하면 **내부 Cloudflare Worker(`D1 Gateway`, D1 binding)**를 두거나, 외부 앱용 DB(**Neon Postgres / Turso**)로 교체한다.
+5. **워커 큐 & 대용량 스트리밍 계약 명시(P0-5, P0-6)**:
+   - Job state machine: `(episode_id, take_id, generation)` unique, `lease_owner`, `lease_expires_at`, `heartbeat_at`, `attempt`, 조건부 원자적 claim, SIGTERM 시 ffmpeg 정리.
+   - 결과 저장: `results/{episodeId}/{takeId}/{jobId}/` 네임스페이스 분리(`clean` 충돌 방지), **`Storage.uploadFile()` S3 Multipart 스트리밍 업로드**(메모리 `putBytes` 금지), 모든 파일 검증 후 **`manifest.json` 마지막 업로드 → `succeeded` 전환**.
+   - 브라우저 다운로드: Presigned GET → `response.body` 스트리밍(`arrayBuffer()` 금지).
+   - Mac mini 전용이므로 `cli/assemble.ts`의 Linux `libx264` 분기는 범위에서 제거.
+6. **검증 게이트 확장**: happy-path 1개뿐 아니라 보안 negative test + 워커 동시성/장애 복구 test + 실제 환경 smoke test를 완료 조건에 포함한다.
 
-## 구성 (2026-12-01 확정)
+---
 
-- 화면·API: Next.js + TypeScript, Vercel (짧은 요청만)
-- 통화·녹화 신호: LiveKit Cloud (개발은 로컬 `livekit-server --dev`)
-- 보관: Cloudflare R2 (S3 호환, 브라우저가 서명된 주소로 직접 올림. 개발은 로컬 폴더 저장소)
-- 회차 정보: DB 없음. R2의 회차별 JSON + 서명된 링크 토큰
-- 합치기: 같은 레포의 Node CLI + ffmpeg, 최수민 맥에서 실행. 웹 다운로드 버튼 없음
+## 끝 상태 (트랙별 게이트)
+
+- **Track 0 (12/6 실전 보호)**: 현재 녹화 경로가 태그로 동결되고, 프로덕션 `STORAGE` fail-open이 차단되며, 운영 R2에서 3인 녹화 → `pnpm cli pull` fallback이 통과한다.
+- **Track 1 (SaaS 베타 · 보안 · 랜딩)**: 로컬 E2E에서 `랜딩(/) → 로그인 → 베타 신청(Discord 페이로드·allowed_mentions 차단·중복 멱등) → /admin 승인 → /dashboard 회차 생성 → 진행자(세션) + 게스트(무로그인 링크, 서버 발급 participantToken) 3인 녹화`가 통과하고, **보안 negative test**(타인 `participantId` 업로드 403 · guest의 take 시작 403 · 승인 취소 세션 거부 · OAuth `state`/`nonce` 위조 거부 · `dev-login` 차단)가 전부 통과한다.
+- **Track 2 (Mac mini 워커 · 웹 다운로드)**: `결과 화면 [결과 만들기] → pnpm worker --once (lease/heartbeat/multipart/manifest-last) → 웹 스트리밍 다운로드 200 OK`가 통과하고, **워커 장애 test**(동시 claim 1개만 성공 · 강제 종료 후 lease 만료 재회수 · 중복 요청 멱등 · 부분 업로드 비노출)가 전부 통과한다.
+
+---
 
 ## 미룬 것 (나중에 할 순서)
 
-1. 시작 시각 어긋남 40ms 측정 (selftest에 신호음 비교 추가) — 구조는 지금: 조각 메타에 서버 시각 기준 시작 시각을 적는다
-2. 탭 죽이기 → 재입장 복구 시험 — 구조는 지금: 조각을 OPFS에 먼저 쓰고 올린다
-3. 1시간 버팀 시험 (selftest `--minutes 60`)
-4. 실제 2인 10분 통화: 반향 제거 (12/3)
-5. 3인 리허설: 노트북 부하·업로드 속도 (12/5)
-6. `clean` 명령의 실제 삭제 실행 (명령은 만들되 운영 버킷에서는 돌리지 않는다)
-7. `pull --watch` (녹화 중 미리 받기) — `pull`은 처음부터 "빠진 조각만 받기"로 만든다
+1. **R2 Lifecycle Rule 자동 만료 적용** — `takes/` 원본과 `results/` 완성본의 보존 기간을 분리해 버킷 대시보드에서 적용(워커 재시도 중 원본 조기 삭제 방지)
+2. **Discord outbox 재시도 워커 & 워커 장애 알림** — Track 1에서는 DB 커밋 후 비동기 fire-and-forget + 실패 로깅까지
+3. **1시간 실제 장비 녹화 · 반향 제거 · 싱크 40ms 정밀 실측 · 탭 강제 종료 복구** — Track 0/별도 실기기 리허설 트랙
+4. **이메일 승인 알림 · 유료 결제 · 고급 사용량 대시보드** — `users.status`와 월 회차/참가자 상수 한도 구조만 지금 반영
+5. **회차 메타데이터(`episode.json`)의 R2 → DB 완전 이관** — 녹화 안정화 후 별도 마이그레이션
+6. **맥미니 `launchd` 실제 상시 등록** — plist 템플릿만 생성, 배포 시 등록
 
-## 사람이 준비할 것
+---
 
-개발·selftest는 로컬 LiveKit 서버와 로컬 폴더 저장소로 끝까지 간다. 배포 단계에서만 아래가 필요하다.
+## 내가 준비할 것 (착수 전 결정 + 배포 시 준비)
 
-- LiveKit Cloud 가입: Google SSO로 직접 시도. 막히면 그때 요청
-- Cloudflare 개인 계정(cursormatfia@gmail.com) 로그인: 브라우저 SSO로 직접 시도. 막히면 로그인 등록 링크 요청
-- Vercel: 이 맥에 `greatsumini`로 로그인돼 있음. 준비할 것 없음
+### 착수 전 아키텍처 결정 (2건)
+1. **실행 우선순위**: Track 0(12/6 실전 보호·R2 배포)부터 끝낼지, 새 브랜치에서 Track 1(SaaS 기반) 코드를 먼저 진행할지
+2. **DB 경로(P0-4)**:
+   - (A) **Cloudflare D1 + 얇은 `D1 Gateway` Cloudflare Worker** 추가 (인프라 맵에 서버 노드 1개 추가)
+   - (B) **외부 앱용 DB로 교체** (Neon Postgres 또는 Turso — 추가 Worker 없이 Vercel + Mac mini에서 직접 연결)
 
-## Graph WBS
+### 운영(`podroom.now`) 배포 시 필요한 키·설정 (로컬은 우회로 검증)
+1. **Google OAuth 2.0 클라이언트** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, 콜백 `https://podroom.now/api/auth/google/callback`, 프로덕션 게시)
+2. **Cloudflare R2** (버킷 `podcast-room`, CORS `PUT`/`GET`, `R2_*`) + **선택한 DB**(`D1 Gateway URL + Token` 또는 `DATABASE_URL`)
+3. **Discord Webhook URL** (`DISCORD_WEBHOOK_URL`)
+4. **운영자 식별자 & 세션 비밀키** (`ADMIN_GOOGLE_SUBS` 또는 초기 부트스트랩 이메일, `SESSION_SECRET`)
+5. **Vercel 도메인 연결** (`podroom.now`)
+
+---
+
+## Graph WBS (트랙 분리 + 얇은 계약 허브)
 
 ```mermaid
 flowchart TD
-  S1[1 스캐폴딩·스텁<br/>typecheck 통과] --> S2[2 import 그래프 분류]
-  S1 -.동시.-> R[R 조사 트랙<br/>docs/research/]
-  S2 --> S3[3 허브 구현·시그니처 고정]
-  S3 --> L1[4a 잎 묶음 1<br/>A 녹화 · B 업로드 · C 통화 · D API · E CLI합치기 · F 화면1·2]
-  S3 --> AS[5 조립<br/>녹화실 화면 · CLI 진입점 · selftest]
-  L1 --> L2[4b 잎 묶음 2<br/>G 화면4·5 · H clean·점검 부품]
-  R -.녹화 형식·LiveKit API.-> L1
-  L1 --> V[6 검증: typecheck + selftest 로컬]
-  L2 --> V
-  AS --> V
-  V -->|실패| FX[담당 에이전트에게 이어서 수정]
-  FX --> V
-  FX -->|같은 파일 2회 실패| HUB[허브 시그니처 점검] --> S3
-  V -->|통과| D[7 배포: LiveKit Cloud · R2 · Vercel]
-  D -->|계정 막힘| W[로컬 구성으로 12/3 시험, 계정만 요청]
-  D --> E[끝 상태: 배포 주소에서 selftest]
+  T0["Track 0 · 12/6 실전 보호<br/>태그 동결 · STORAGE fail-open 차단 · R2/CLI 검증"]
+
+  R["R 독립 조사<br/>Next 16 Auth · OIDC 검증 · S3 Multipart · FS API<br/>(docs/research/saas-notes.md)"]
+
+  subgraph T1["Track 1 · 보안 계약 + SaaS 베타 (기존 R2 JSON·CLI 호환 유지)"]
+    S1["1-S1 스캐폴딩·스텁 + DB migration SQL<br/>typecheck 통과 · 커밋"]
+    S2["1-S2 import 그래프 분류"]
+    C1["1-H 얇은 계약 허브<br/>DB 스키마 · Auth/권한 · Participant 토큰"]
+    LA["잎 A · OAuth(OIDC) · 세션 · dev-login(fail-closed)"]
+    LB["잎 B · Beta 신청(rate limit·Discord) · Admin API"]
+    LC["잎 C · 참여자 업로드 바인딩 · Host 세션 전환<br/>(token·join·take·upload-url·session.ts)"]
+    LD["잎 D · 랜딩 · 법적 페이지(필수 고지 포함)"]
+    LE["잎 E · 대시보드 · 베타 신청 · 어드민 화면"]
+    V1["1-V Track 1 검증<br/>typecheck + build + Happy & Security Negative Tests"]
+
+    S1 --> S2 --> C1
+    R -.스펙.-> C1
+    C1 --> LA & LB & LC & LD & LE
+    LA & LB & LC & LD & LE --> V1
+  end
+
+  subgraph T2["Track 2 · Mac mini Media Worker + 스트리밍 결과 전달"]
+    C2["2-H 워커·스토리지 계약 허브<br/>Job State Machine(lease/heartbeat) · Storage.uploadFile(Multipart) · results/ 키"]
+    LF["잎 F · Assemble API · dev-download · clean 네임스페이스 보호"]
+    LG["잎 G · 워커 멀티파트 업로드(manifest-last) · 폴더 스트리밍 저장"]
+    AS2["2-AS 조립 · worker/index.ts(claim/heartbeat/SIGTERM) · ResultScreen"]
+    V2["2-V Track 2 검증<br/>Happy + 동시 claim · kill/lease 회수 · partial 비노출 테스트"]
+
+    C2 --> LF & LG & AS2
+    LF & LG & AS2 --> V2
+  end
+
+  T0 --> S1
+  V1 -->|실패| FX1["담당 에이전트 이어서 수정"] --> V1
+  V1 -->|통과| C2
+  V2 -->|실패| FX2["담당 에이전트 이어서 수정"] --> V2
+  V2 -->|통과| LIVE["실환경 Smoke<br/>R2 · DB · Google OAuth · Mac mini 상시 확인"]
 ```
+
+---
 
 ## 작업 표
 
-담당 "메인" = 오케스트레이터(이 세션). 잎 담당 = 서브에이전트(opus 5.5 high), 맡은 파일만 고친다.
-
-| ID | 작업 | 파일 | 담당 | 완료 기준 |
+### Track 0 — 12/6 실전 녹화 보호
+| ID | 작업 | 대상 파일 | 담당 | 완료 기준 |
 |---|---|---|---|---|
-| S1 | 스캐폴딩·모든 파일 스텁 | 전체 | 메인 | `pnpm typecheck` 0 오류, 커밋 |
-| S2 | import 그래프·분류표 | `scripts/import-graph.mjs` | 메인 | 허브·조립·잎 표 보고 |
-| R | 조사: LiveKit 클라이언트·서버 SDK 현재 API, Chrome 녹화 형식(mp4 직접 가능 여부), 4초 조각 이어붙이기 조건 | `docs/research/` | 조사 에이전트 | 잎 A·C가 그대로 쓸 수 있는 코드 예시 포함 |
-| H1 | 타입·계약 | `src/shared/types.ts` `keys.ts` `signals.ts` | 메인 | 시그니처 고정 커밋 |
-| H2 | 링크 토큰·환경값 | `src/shared/token.ts` `src/server/env.ts` | 메인 | 〃 |
-| H3 | 저장소(R2·로컬 폴더 공통 인터페이스) | `src/server/storage.ts` | 메인 | 〃 |
-| A | 녹화: 장치, 트랙별 녹화기, OPFS 조각 저장, 시각 차이 | `src/client/devices.ts` `recorder.ts` `chunk-store.ts` `clock.ts` | 잎 A | 맡은 파일 타입 오류 0 |
-| B | 업로드 큐(재시도·이어 올리기·밀림 초 계산) | `src/client/uploader.ts` `upload-status.ts` | 잎 B | 〃 |
-| C | 통화: LiveKit 연결, 신호 송수신, 화면 공유, 말하는 사람 | `src/client/call.ts` `screen-share.ts` | 잎 C | 〃 |
-| D | API: 회차 만들기·목록, 입장권, 업로드 주소, 서버 시각, 회차 상태 | `src/app/api/**/route.ts` | 잎 D | 〃 |
-| E | CLI 합치기: 조각 받기, ffmpeg 합치기·0초 맞추기, manifest | `cli/pull.ts` `assemble.ts` `manifest.ts` | 잎 E | 〃 |
-| F | 화면 1 회차 만들기 · 2 입장 전 점검 | `src/app/page.tsx` `src/app/[episode]/check/*` | 잎 F | 〃 + 시안과 같은 구성 |
-| G | 화면 4 녹화 끝 · 5 회차 결과 | `src/app/[episode]/done/*` `result/*` | 잎 G | 〃 |
-| H | `clean` 명령, 점검 부품(입력 막대·5초 듣기·디스크 여유) | `cli/clean.ts` `src/components/check/*` | 잎 H | 〃 |
-| AS1 | 녹화실 화면(통화+녹화+업로드를 묶는 곳) | `src/app/[episode]/room/*` `src/client/session.ts` | 메인 | selftest에서 녹화 시작·정지 동작 |
-| AS2 | CLI 진입점·selftest | `cli/index.ts` `cli/selftest.ts` | 메인 | 로컬에서 결과 폴더 생성 |
-| V | 검증 | — | 메인 | typecheck 0 + selftest 증거(폴더 목록·길이·캡처) |
-| DP | 배포 | Vercel·LiveKit Cloud·R2 | 메인 | 배포 주소에서 selftest 통과 |
+| T0 | 녹화 경로 동결 · fail-open 차단 | `src/server/env.ts` · git tag | 메인 | 프로덕션 `STORAGE !== 'r2'` 시 즉시 throw, 기존 `pnpm cli selftest` 통과 |
+
+### Track 1 — 보안 계약 + SaaS 오픈베타 기반
+| ID | 작업 | 대상 파일 | 담당 | 완료 기준 |
+|---|---|---|---|---|
+| R | 외부 스펙 조사 (OIDC ID token 검증/`jose`, S3 Multipart `@aws-sdk/lib-storage`, Next 16 쿠키·Origin, FS API 스트리밍) | `docs/research/saas-notes.md` | 조사 에이전트 | 계약 허브·잎이 참조할 검증 스펙 정리 |
+| 1-S1 | Track 1 스텁 + DB migration SQL | 신규 파일 + `db/migrations/0001_saas.sql` | 메인 | `pnpm typecheck` 0 오류, 커밋 |
+| 1-S2 | import 그래프 분류 | `scripts/import-graph.mjs` | 메인 | 허브·조립·잎 표 보고 |
+| 1-H | 얇은 계약 허브 구현 | `src/shared/{types,keys}.ts` · `src/server/{env,db,auth,token,http,discord}.ts` · `src/client/api.ts` | 메인 | `pnpm typecheck` 0 오류, 계약 고정 커밋 |
+| A | Google OAuth(PKCE+state+nonce+ID token 검증) · 세션 · dev-login(fail-closed) | `src/app/api/auth/{google,google/callback,me,logout,dev-login}/route.ts` | 잎 A | 맡은 파일 `typecheck` 0 + `VERCEL=1` 404 보장 |
+| B | 베타 신청(중복 멱등·길이/rate limit·Discord `allowed_mentions:[]`) · 어드민 API | `src/app/api/beta/apply/route.ts` · `src/app/api/admin/applications{,/[userId]}/route.ts` | 잎 B | 맡은 파일 `typecheck` 0 + Origin/세션 검증 |
+| C | 보안 권한 전환(서버 발급 `participantId`+토큰 바인딩, host 세션 권한, guest 초대 만료, LiveKit hostIdentity 검증) | `src/app/api/episodes/route.ts` · `src/app/api/episodes/[id]/{route,join/route,take/route}.ts` · `src/app/api/upload-url/route.ts` · `src/client/session.ts` · `src/screens/EpisodeFlow.tsx` | 잎 C | 맡은 파일 `typecheck` 0 + 기존 녹화실 동작 유지 |
+| D | 랜딩 · 개인정보처리방침 · 이용약관 (수집항목·외부제공처·보관기간·삭제절차·녹화동의·연락처·버전 포함) | `src/screens/LandingScreen.tsx` · `src/app/{page,privacy/page,terms/page}.tsx` | 잎 D | 맡은 파일 `typecheck` 0 + 법적 필수 항목 체크 |
+| E | 대시보드 · 베타 신청서 · 어드민 화면 | `src/screens/{BetaApplyScreen,DashboardScreen,AdminScreen}.tsx` · `src/app/{dashboard,admin}/page.tsx` | 잎 E | 맡은 파일 `typecheck` 0 + 모노크롬 스튜디오 스타일 |
+| 1-V | Track 1 검증 (Happy + Security Negative Tests) | `cli/selftest.ts` + 보안 테스트 스크립트 | 메인 | 타인 upload 403 · guest take 403 · 승인취소 거부 · state/nonce 거부 · 전체 E2E 통과 |
+
+### Track 2 — Mac mini Media Worker + 웹 스트리밍 다운로드
+| ID | 작업 | 대상 파일 | 담당 | 완료 기준 |
+|---|---|---|---|---|
+| 2-H | Job State Machine(lease/heartbeat/idempotency) · `Storage.uploadFile`(S3 Multipart) · `results/` 키 | `src/shared/keys.ts` · `src/server/{storage,jobs}.ts` · `db/migrations/0002_jobs.sql` | 메인 | `pnpm typecheck` 0 오류, 계약 고정 커밋 |
+| F | Assemble API(readiness·멱등·presigned GET) · dev-download · `clean` 결과 경로 보호 | `src/app/api/episodes/[id]/assemble/route.ts` · `src/app/api/dev-download/route.ts` · `cli/clean.ts` | 잎 F | 맡은 파일 `typecheck` 0 + `clean`이 `results/` 오삭제 안 함 |
+| G | 워커 멀티파트 업로드(manifest-last) · 브라우저 스트리밍 폴더 저장 · launchd 예시 | `worker/upload-result.ts` · `src/client/folder-download.ts` · `scripts/com.podroom.worker.plist.example` | 잎 G | 맡은 파일 `typecheck` 0 + `arrayBuffer()`/`putBytes()` 미사용 |
+| 2-AS | 조립: `worker/index.ts`(원자적 claim·heartbeat·SIGTERM·캐시 정리) · `ResultScreen` · E2E | `worker/index.ts` · `src/screens/ResultScreen.tsx` · `src/app/[episode]/result/page.tsx` · `package.json` · `cli/selftest.ts` | 메인 | `typecheck` 0 + `build` 통과 |
+| 2-V | Track 2 검증 (Happy + 장애/동시성 테스트) | 워커 장애 테스트 + 전체 E2E | 메인 | 동시 claim 1개만 성공 · kill 후 lease 재회수 · 중복 retry 1건 · partial 비노출 · 200 다운로드 통과 |
+
+---
 
 ## 실패 시 경로
 
-- Chrome이 mp4로 바로 못 녹화 → WebM으로 받아 CLI에서 mp4로 바꾼다(기본값이 이쪽)
-- 조각을 이어 붙인 파일이 깨짐 → 조각 단위 대신 트랙당 연속 스트림 하나를 잘라 올리는 방식으로 `recorder.ts`만 바꾼다(계약: "조각을 순서대로 이으면 재생 가능한 파일")
-- 반향 제거가 나쁨(12/3) → 이어폰 착용 안내로 돌린다. 코드 변경 없음
-- 12/5 리허설에서 못 고칠 문제 → 12/6은 Zoom + 이어폰
-
-## 진행 상태 (2026-12-01 저녁)
-
-- [x] S1 스텁 · [x] S2 그래프 · [x] R 조사(`docs/research/notes.md`) · [x] H1–H3 허브 · [x] A–H 잎 전부 · [x] AS1–AS2 조립
-- [x] V 로컬 검증: `pnpm cli selftest` 3인 통과 (로컬 저장소 + 로컬 LiveKit, 로컬 저장소 + LiveKit Cloud 둘 다)
-- [ ] DP 배포 — LiveKit Cloud 프로젝트·키 완료(greatsumini Google 계정, 값은 `.env.cli`와 Vercel production env). Vercel 프로젝트 `podcast-room` 연결·env 등록 완료.
-  **남은 것: R2.** Cloudflare 개인 계정(cursormatfia@gmail.com)에 로그인할 수단이 없어 멈춤(SSO 버튼 없음, 금고에 login.cloudflare 없음).
-  로그인되면: R2 버킷 `podcast-room` 생성 → CORS(PUT, 배포 origin) → S3 API 토큰 → `.env.cli`·Vercel env에 STORAGE=r2, R2_* 추가 → `vercel --prod` → `pnpm cli selftest --url <배포 주소> --admin-key <ADMIN_KEY>`
-- [ ] 끝나면 이 파일을 지우고 PLAN.md의 "미검증" 절을 갱신한다
-
-## 구현하며 정한 것
-
-- 녹화 형식: mic `audio/webm;codecs=opus`, cam·screen은 WebM 그릇의 H.264(Chrome은 `video/x-matroska;codecs=avc1`로 보고). MP4는 조각이 키프레임에만 나와 4초 조각이 안 지켜져서 뺐다
-- LiveKit adaptiveStream은 끔 — 상대 영상을 srcObject로 붙이는데, 켜면 attach() 안 한 영상이 멈춘다
-- 녹화기 실제 시작은 take 0초보다 60~340ms 늦다(selftest 실측). CLI가 그만큼 앞을 무음·검은 화면으로 채워 맞춘다. 채운 뒤의 실제 어긋남은 아직 재지 않았다(미룬 것 1)
+- **잎 실패**: 담당 표의 기존 에이전트에게 실패 로그·원인 추정·확인 명령을 보내 이어서 수정(새 에이전트 금지).
+- **같은 파일 2회 실패**: 오케스트레이터가 계약 허브(`1-H` 또는 `2-H`) 문제부터 재점검.
+- **실환경 미검증 명시**: 로컬 우회 테스트 통과로 배포 완료를 선언하지 않고, 실제 R2 · DB · Google OAuth · Mac mini 상시 워커 smoke test를 별도 최종 게이트로 분리한다.

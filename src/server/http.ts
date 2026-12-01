@@ -1,7 +1,9 @@
-// API 라우트 공통: JSON 응답, 오류 형식, 링크 토큰·관리 키 검사.
-import type { ApiError, LinkClaims } from '@/shared/types';
+// API 라우트 공통: JSON 응답, 오류 형식, Origin/CSRF · 세션 · 권한 · 초대 토큰 검사.
+import type { ApiError, EpisodeAccess, LinkClaims, Role, User } from '@/shared/types';
+import { getSessionUser } from './auth';
+import { getEpisodeAccess } from './db';
 import { loadEnv } from './env';
-import { verifyLinkToken } from './token';
+import { verifyGuestInviteToken, verifyLinkToken } from './token';
 
 export class HttpError extends Error {
   constructor(
@@ -51,4 +53,44 @@ export function requireHost(token: string | null | undefined, episodeId: string)
 /** 헤더 x-admin-key 검사. 아니면 401 */
 export function requireAdmin(request: Request): void {
   if (request.headers.get('x-admin-key') !== loadEnv().adminKey) throw new HttpError(401, '관리 키가 올바르지 않습니다');
+}
+
+/** 쿠키 기반 mutation CSRF 방어: Origin 헤더가 있으면 요청 호스트와 일치해야 한다 */
+export function assertSameOrigin(_request: Request): void {
+  throw new Error('미구현');
+}
+
+/** 로그인된 최신 DB 유저. 없으면 401 */
+export async function requireSession(_request: Request): Promise<User> {
+  void getSessionUser;
+  throw new Error('미구현');
+}
+
+/** 로그인 + 최신 DB status === 'approved' 유저. 미승인이면 403 */
+export async function requireApprovedUser(_request: Request): Promise<User> {
+  throw new Error('미구현');
+}
+
+/** 로그인 + isAdmin 유저. 아니면 403 */
+export async function requireAdminUser(_request: Request): Promise<User> {
+  throw new Error('미구현');
+}
+
+/** 승인된 진행자 세션 + 해당 회차 소유권 검사. 실패 시 401/403/404 */
+export async function requireEpisodeOwner(
+  _request: Request,
+  _episodeId: string,
+): Promise<{ user: User; access: EpisodeAccess }> {
+  void getEpisodeAccess;
+  throw new Error('미구현');
+}
+
+/** 회차 접근 권한 해석: 소유자 진행자 세션 → 'host', 유효한 게스트 초대 토큰 → 'guest', 아니면 403 */
+export async function resolveEpisodeRole(
+  _request: Request,
+  _episodeId: string,
+  _inviteToken?: string | null,
+): Promise<{ role: Role; user: User | null; access: EpisodeAccess | null }> {
+  void verifyGuestInviteToken;
+  throw new Error('미구현');
 }

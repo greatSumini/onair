@@ -13,6 +13,7 @@ const walk = (dir) => {
 };
 walk(join(root, 'src'));
 walk(join(root, 'cli'));
+if (existsSync(join(root, 'worker'))) walk(join(root, 'worker'));
 
 const resolveImport = (from, spec) => {
   const base = spec.startsWith('@/') ? join(root, 'src', spec.slice(2)) : spec.startsWith('.') ? resolve(root, dirname(from), spec) : null;

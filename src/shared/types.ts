@@ -56,6 +56,89 @@ export interface LinkClaims {
   role: Role;
 }
 
+/** 게스트 전용 초대 링크 토큰 (만료·초대 버전 포함) */
+export interface GuestInviteClaims {
+  episodeId: string;
+  role: 'guest';
+  inviteVersion: number;
+  expMs: number;
+}
+
+/** join 시 서버가 발급해 참가자 신원·업로드 권한을 묶는 토큰 */
+export interface ParticipantClaims {
+  episodeId: string;
+  participantId: string;
+  role: Role;
+  expMs: number;
+}
+
+// ── SaaS 유저 · 베타 신청 · 회차 소유권 · 합치기 작업 ─────────
+
+export type UserStatus = 'pending' | 'approved' | 'rejected';
+
+export interface User {
+  id: string;
+  googleSub: string;
+  email: string;
+  name: string;
+  picture: string | null;
+  status: UserStatus;
+  isAdmin: boolean;
+  createdAtMs: number;
+  approvedAtMs: number | null;
+}
+
+export interface BetaApplication {
+  userId: string;
+  channelName: string;
+  peopleCount: number;
+  frequency: string;
+  note: string;
+  createdAtMs: number;
+}
+
+export interface EpisodeAccess {
+  episodeId: string;
+  ownerId: string;
+  inviteVersion: number;
+  maxParticipants: number;
+  createdAtMs: number;
+}
+
+export type AssembleJobState = 'queued' | 'running' | 'succeeded' | 'failed';
+
+export interface AssembleResultFile {
+  /** 결과 폴더 기준 상대 경로 (`manifest.json`, `진행자/mic.wav` 등) */
+  path: string;
+  /** 저장소 객체 키 (`results/{ep}/{take}/{jobId}/...`) */
+  key: string;
+  size: number;
+  sha256: string;
+  /** GET /api/episodes/[id]/assemble 응답에서 서버가 채우는 Presigned GET URL */
+  downloadUrl?: string;
+}
+
+export interface AssembleJob {
+  id: string;
+  episodeId: string;
+  takeId: string;
+  ownerId: string;
+  generation: number;
+  idempotencyKey: string;
+  state: AssembleJobState;
+  attempt: number;
+  leaseOwner: string | null;
+  leaseExpiresAtMs: number | null;
+  heartbeatAtMs: number | null;
+  progressText: string;
+  resultPrefix: string | null;
+  files: AssembleResultFile[];
+  error: string | null;
+  createdAtMs: number;
+  startedAtMs: number | null;
+  finishedAtMs: number | null;
+}
+
 // ── 업로드 진행 ─────────────────────────────────────────────
 
 export type UploadState = 'ok' | 'lagging' | 'offline';
@@ -91,37 +174,51 @@ export interface ApiError {
   error: string;
 }
 
-/** POST /api/episodes  (헤더 x-admin-key) */
+/** POST /api/episodes  (승인된 진행자 세션) */
 export interface CreateEpisodeRequest {
   name: string;
 }
 export interface EpisodeWithLinks {
   episode: Episode;
-  /** 경로만 (`/261201-k3f9?t=…`). 화면이 origin을 붙인다 */
+  /** 진행자 입장 경로 (`/{id}` — 세션 쿠키로 인증) */
   hostPath: string;
+  /** 게스트 초대 경로 (`/{id}?t=…` — 만료·버전 포함 guest 토큰) */
   guestPath: string;
 }
-/** GET /api/episodes  (헤더 x-admin-key) */
+/** GET /api/episodes  (승인된 진행자 세션) */
 export interface ListEpisodesResponse {
   episodes: EpisodeWithLinks[];
+  quota?: {
+    usedThisMonth: number;
+    monthlyLimit: number;
+    maxParticipants: number;
+  };
 }
 
 /** POST /api/episodes/[id]/join */
 export interface JoinRequest {
-  token: string;
-  participantId: string;
+  /** 게스트 초대 토큰. 로그인된 회차 소유자는 생략 가능 */
+  token?: string;
+  /** 이전 방문에서 서버가 발급한 참가자 토큰(재입장 시 같은 seat·id 복구용) */
+  participantToken?: string;
+  /** 하위 호환용(서버가 participantId를 발급하며 클라이언트가 임의 타인 id로 덮어쓸 수 없다) */
+  participantId?: string;
   displayName: string;
 }
 export interface JoinResponse {
   role: Role;
   episode: Episode;
+  /** 서버가 확정·발급한 참가자 id (LiveKit identity 및 업로드 경로와 동일) */
+  participantId: string;
+  /** 서버 발급 참가자 업로드 토큰 — /api/upload-url은 이 토큰의 participantId만 신뢰한다 */
+  participantToken: string;
   livekitUrl: string;
   livekitToken: string;
 }
 
-/** POST /api/episodes/[id]/take  (진행자 토큰만) */
+/** POST /api/episodes/[id]/take  (승인된 회차 소유자 세션만) */
 export interface TakeRequest {
-  token: string;
+  token?: string;
   action: 'start' | 'stop';
 }
 export interface TakeResponse {
@@ -131,8 +228,11 @@ export interface TakeResponse {
 
 /** POST /api/upload-url */
 export interface UploadUrlRequest {
-  token: string;
-  participantId: string;
+  /** 서버가 join 시 발급한 participantToken (서버에서 필수 검증) */
+  participantToken?: string;
+  /** 하위 호환 필드 — 서버는 보안상 무시하고 participantToken의 값만 쓴다 */
+  token?: string;
+  participantId?: string;
   takeId: string;
   trackId: TrackId;
   items: UploadItem[];
@@ -140,6 +240,77 @@ export interface UploadUrlRequest {
 export interface UploadUrlResponse {
   /** items와 같은 순서. 이 주소에 본문을 PUT 한다 */
   urls: { item: UploadItem; url: string }[];
+}
+
+/** GET /api/auth/me */
+export interface MeResponse {
+  user: User | null;
+  application: BetaApplication | null;
+  quota: {
+    usedThisMonth: number;
+    monthlyLimit: number;
+    maxParticipants: number;
+  } | null;
+  devLoginEnabled: boolean;
+}
+
+/** POST /api/auth/dev-login (비프로덕션·비Vercel 전용) */
+export interface DevLoginRequest {
+  email: string;
+  name?: string;
+  googleSub?: string;
+  asAdmin?: boolean;
+  approved?: boolean;
+}
+export interface DevLoginResponse {
+  user: User;
+}
+
+/** POST /api/beta/apply */
+export interface BetaApplyRequest {
+  channelName: string;
+  peopleCount: number;
+  frequency: string;
+  note?: string;
+  /** 봇 차단용 숨김 필드 (비어 있어야 정상) */
+  website?: string;
+}
+export interface BetaApplyResponse {
+  application: BetaApplication;
+  alreadySubmitted: boolean;
+}
+
+/** GET /api/admin/applications */
+export interface AdminApplicationRow {
+  user: User;
+  application: BetaApplication | null;
+}
+export interface AdminApplicationsResponse {
+  applications: AdminApplicationRow[];
+  recentJobs: AssembleJob[];
+}
+
+/** POST /api/admin/applications/[userId] */
+export interface AdminDecisionRequest {
+  action: 'approve' | 'reject';
+}
+export interface AdminDecisionResponse {
+  user: User;
+}
+
+/** POST /api/episodes/[id]/assemble */
+export interface AssembleRequest {
+  takeId: string;
+  idempotencyKey?: string;
+}
+/** GET & POST /api/episodes/[id]/assemble */
+export interface AssembleStatusResponse {
+  job: AssembleJob | null;
+  /** queued일 때 내 앞에 대기 중인 작업 수 (0이면 다음 차례) */
+  queuePosition: number;
+  /** succeeded일 때 Presigned GET URL이 채워진 완성 파일 목록 */
+  files: AssembleResultFile[];
+  retentionDays: number;
 }
 
 /** GET /api/time */

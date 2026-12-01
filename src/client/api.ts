@@ -1,12 +1,22 @@
 // 브라우저에서 API 라우트를 부르는 함수 모음. 화면·녹화 코드는 fetch를 직접 쓰지 않고 이것만 쓴다.
 import type {
+  AdminApplicationsResponse,
+  AdminDecisionRequest,
+  AdminDecisionResponse,
   ApiError,
+  AssembleRequest,
+  AssembleStatusResponse,
+  BetaApplyRequest,
+  BetaApplyResponse,
   CreateEpisodeRequest,
+  DevLoginRequest,
+  DevLoginResponse,
   EpisodeStatus,
   EpisodeWithLinks,
   JoinRequest,
   JoinResponse,
   ListEpisodesResponse,
+  MeResponse,
   TakeRequest,
   TakeResponse,
   TimeResponse,
@@ -36,17 +46,45 @@ const post = <T>(path: string, body: unknown, headers: Record<string, string> = 
   call<T>(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 
 export const api = {
-  createEpisode: (adminKey: string, body: CreateEpisodeRequest) =>
-    post<EpisodeWithLinks>('/api/episodes', body, { 'x-admin-key': adminKey }),
-  listEpisodes: (adminKey: string) =>
-    call<ListEpisodesResponse>('/api/episodes', { headers: { 'x-admin-key': adminKey } }),
-  episodeStatus: (episodeId: string, token: string) =>
-    call<EpisodeStatus>(`/api/episodes/${episodeId}?t=${encodeURIComponent(token)}`),
+  // ── 인증 · 베타 · 어드민 ──
+  me: () => call<MeResponse>('/api/auth/me'),
+  logout: () => post<{ ok: true }>('/api/auth/logout', {}),
+  devLogin: (body: DevLoginRequest, secret?: string) =>
+    post<DevLoginResponse>('/api/auth/dev-login', body, secret ? { 'x-dev-login-secret': secret } : {}),
+  applyBeta: (body: BetaApplyRequest) => post<BetaApplyResponse>('/api/beta/apply', body),
+  listAdminApplications: () => call<AdminApplicationsResponse>('/api/admin/applications'),
+  decideApplication: (userId: string, body: AdminDecisionRequest) =>
+    post<AdminDecisionResponse>(`/api/admin/applications/${encodeURIComponent(userId)}`, body),
+
+  // ── 회차 · 녹화 · 합치기 ──
+  createEpisode: (adminKeyOrBody: string | CreateEpisodeRequest, maybeBody?: CreateEpisodeRequest) => {
+    if (typeof adminKeyOrBody === 'string') {
+      return post<EpisodeWithLinks>('/api/episodes', maybeBody!, { 'x-admin-key': adminKeyOrBody });
+    }
+    return post<EpisodeWithLinks>('/api/episodes', adminKeyOrBody);
+  },
+  listEpisodes: (adminKey?: string) =>
+    call<ListEpisodesResponse>('/api/episodes', adminKey ? { headers: { 'x-admin-key': adminKey } } : undefined),
+  episodeStatus: (episodeId: string, token?: string) =>
+    call<EpisodeStatus>(`/api/episodes/${episodeId}${token ? `?t=${encodeURIComponent(token)}` : ''}`),
   join: (episodeId: string, body: JoinRequest) => post<JoinResponse>(`/api/episodes/${episodeId}/join`, body),
   take: (episodeId: string, body: TakeRequest) => post<TakeResponse>(`/api/episodes/${episodeId}/take`, body),
   uploadUrls: (body: UploadUrlRequest) => post<UploadUrlResponse>('/api/upload-url', body),
+  requestAssemble: (episodeId: string, body: AssembleRequest) =>
+    post<AssembleStatusResponse>(`/api/episodes/${episodeId}/assemble`, body),
+  assembleStatus: (episodeId: string, takeId: string) =>
+    call<AssembleStatusResponse>(`/api/episodes/${episodeId}/assemble?takeId=${encodeURIComponent(takeId)}`),
   time: () => call<TimeResponse>('/api/time'),
 };
+
+/** 이 브라우저의 서버 발급 참가자 토큰 보관(재입장 시 같은 seat 복구용) */
+export function getSavedParticipantToken(episodeId: string): string | null {
+  return localStorage.getItem(`podcast-room:ptok:${episodeId}`);
+}
+
+export function saveParticipantToken(episodeId: string, participantToken: string): void {
+  localStorage.setItem(`podcast-room:ptok:${episodeId}`, participantToken);
+}
 
 /** 이 브라우저의 참가자 id. 회차마다 하나, 다시 들어와도 같다 */
 export function getParticipantId(episodeId: string): string {
