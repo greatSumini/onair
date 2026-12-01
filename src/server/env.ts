@@ -3,7 +3,6 @@
 
 export interface Env {
   linkSecret: string;
-  adminKey: string;
   sessionSecret: string;
   appOrigin: string;
   livekit: { url: string; apiKey: string; apiSecret: string };
@@ -52,7 +51,7 @@ function positiveInt(name: string, fallback: number): number {
 }
 
 export function loadEnv(): Env {
-  const production = process.env.NODE_ENV === 'production' && !process.env.ALLOW_DEV_DEFAULTS;
+  const production = process.env.NODE_ENV === 'production';
   const onVercel = process.env.VERCEL === '1';
   const secret = (name: string, devDefault: string) =>
     production ? required(name) : (process.env[name] ?? devDefault);
@@ -71,7 +70,6 @@ export function loadEnv(): Env {
 
   return {
     linkSecret: secret('LINK_SECRET', 'dev-link-secret'),
-    adminKey: secret('ADMIN_KEY', 'dev'),
     sessionSecret: secret('SESSION_SECRET', 'dev-session-secret-change-in-production-32bytes'),
     appOrigin,
     livekit: {
@@ -106,8 +104,8 @@ export function loadEnv(): Env {
     adminEmails: csv('ADMIN_EMAILS').map((e) => e.toLowerCase()),
     discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL?.trim() || null,
     devLogin: {
-      // Vercel 환경에서는 환경값과 무관하게 무조건 비활성(fail-closed)
-      enabled: !onVercel && (!production || process.env.DEV_LOGIN_ENABLED === 'true'),
+      // 프로덕션 및 Vercel 환경에서는 무조건 비활성(fail-closed)
+      enabled: !onVercel && !production,
       secret: process.env.DEV_LOGIN_SECRET?.trim() || null,
     },
     beta: {

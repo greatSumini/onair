@@ -17,6 +17,7 @@ import {
 import { api } from '@/client/api';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
+import { formatDateTime } from '@/shared/summary';
 import type { BetaApplication, User } from '@/shared/types';
 
 export interface BetaApplyScreenProps {
@@ -29,16 +30,6 @@ export interface BetaApplyScreenProps {
 
 const PEOPLE_OPTIONS = [2, 3, 4, 5, 6] as const;
 const FREQUENCY_OPTIONS = ['주 1회', '격주', '월 1~2회', '수시'] as const;
-
-function formatDateTime(ms: number): string {
-  const d = new Date(ms);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${yyyy}.${mm}.${dd} ${hh}:${mi}`;
-}
 
 export function BetaApplyScreen({
   user,

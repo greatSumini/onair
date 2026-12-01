@@ -2,7 +2,6 @@
 import type { ApiError, EpisodeAccess, LinkClaims, Role, User } from '@/shared/types';
 import { getSessionUser } from './auth';
 import { getEpisodeAccess } from './db';
-import { loadEnv } from './env';
 import { verifyGuestInviteToken, verifyLinkToken } from './token';
 
 export class HttpError extends Error {
@@ -55,11 +54,6 @@ export function requireHost(token: string | null | undefined, episodeId: string)
   const claims = requireLink(token, episodeId);
   if (claims.role !== 'host') throw new HttpError(403, '진행자만 할 수 있습니다');
   return claims;
-}
-
-/** 헤더 x-admin-key 검사. 아니면 401 */
-export function requireAdmin(request: Request): void {
-  if (request.headers.get('x-admin-key') !== loadEnv().adminKey) throw new HttpError(401, '관리 키가 올바르지 않습니다');
 }
 
 /** 쿠키 기반 mutation CSRF 방어: Origin 헤더가 있으면 요청 호스트와 일치해야 한다 */

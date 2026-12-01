@@ -37,6 +37,21 @@ function resolveRedirectUri(origin: string): string {
   return `${cleanOrigin || loadEnv().appOrigin}/api/auth/google/callback`;
 }
 
+/** OAuth 시작·콜백 공통 origin 결정: APP_ORIGIN 설정 또는 프로덕션이면 env.appOrigin, 개발에서는 요청 origin 허용 */
+export function resolveOrigin(request: Request): string {
+  const env = loadEnv();
+  if (process.env.APP_ORIGIN || process.env.NODE_ENV === 'production') {
+    return env.appOrigin;
+  }
+  try {
+    const reqOrigin = new URL(request.url).origin;
+    if (reqOrigin && reqOrigin !== 'null') return reqOrigin;
+  } catch {
+    // fallback to configured appOrigin
+  }
+  return env.appOrigin;
+}
+
 export function sanitizeNextPath(next: string | null | undefined): string {
   if (!next || typeof next !== 'string') return '/dashboard';
   const trimmed = next.trim();

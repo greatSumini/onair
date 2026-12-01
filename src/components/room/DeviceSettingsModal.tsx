@@ -1,6 +1,6 @@
 'use client';
 // 회의 중 마이크·카메라 교체 및 실시간 프리뷰·입력 레벨·5초 녹음 테스트 모달.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   ChevronDown,
@@ -18,6 +18,7 @@ import type { Session } from '@/client/session';
 import { LevelMeter } from '@/components/check/LevelMeter';
 import { MicTest } from '@/components/check/MicTest';
 import { Avatar } from '@/components/ui/Avatar';
+import { useTrackVideo } from '@/components/ui/useTrackVideo';
 
 export interface DeviceSettingsModalProps {
   session: Session;
@@ -32,7 +33,7 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
   const [switchingMic, setSwitchingMic] = useState(false);
   const [switchingCam, setSwitchingCam] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRef = useTrackVideo(state.camTrack, !state.camOff);
 
   const refreshList = useCallback(async () => {
     setLoadingList(true);
@@ -60,21 +61,6 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
-
-  // 실시간 카메라 프리뷰 연결
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (state.camTrack && !state.camOff) {
-      video.srcObject = new MediaStream([state.camTrack]);
-      void video.play().catch(() => undefined);
-    } else {
-      video.srcObject = null;
-    }
-    return () => {
-      video.srcObject = null;
-    };
-  }, [state.camTrack, state.camOff]);
 
   const handleMicChange = async (deviceId: string) => {
     if (!deviceId || switchingMic) return;

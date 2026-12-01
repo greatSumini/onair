@@ -98,22 +98,32 @@ function localStorage(dir: string): Storage {
       if (downloadFilename) params.set('name', downloadFilename);
       return `/api/dev-download?${params.toString()}`;
     },
-    async uploadFile(filePath, key) {
+    async uploadFile(filePath, key, _contentType, options) {
+      if (options?.signal?.aborted) throw options.signal.reason ?? new Error('업로드가 중단되었습니다');
       const dest = pathOf(key);
       await mkdir(dirname(dest), { recursive: true });
-      await pipeline(createReadStream(filePath), createWriteStream(dest));
+      await pipeline(
+        createReadStream(filePath),
+        createWriteStream(dest),
+        options?.signal ? { signal: options.signal } : {},
+      );
       return (await stat(dest)).size;
     },
     async head(key) {
       const info = await stat(pathOf(key)).catch(() => null);
       return info && info.isFile() ? { size: info.size } : null;
     },
-    async downloadTo(key, filePath) {
+    async downloadTo(key, filePath, options) {
+      if (options?.signal?.aborted) throw options.signal.reason ?? new Error('다운로드가 중단되었습니다');
       const src = pathOf(key);
       const info = await stat(src).catch(() => null);
       if (!info || !info.isFile()) throw new Error(`없는 객체: ${key}`);
       await mkdir(dirname(filePath), { recursive: true });
-      await pipeline(createReadStream(src), createWriteStream(filePath));
+      await pipeline(
+        createReadStream(src),
+        createWriteStream(filePath),
+        options?.signal ? { signal: options.signal } : {},
+      );
     },
     async deleteMany(keys) {
       for (const key of keys) await rm(pathOf(key), { force: true });
@@ -123,8 +133,9 @@ function localStorage(dir: string): Storage {
 }
 
 export function contentDisposition(filename: string): string {
-  const ascii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  const clean = filename.replace(/[\r\n/\\]/g, '_');
+  const ascii = clean.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
 export function contentTypeOf(filePath: string): string {
@@ -133,6 +144,9 @@ export function contentTypeOf(filePath: string): string {
   if (lower.endsWith('.wav')) return 'audio/wav';
   if (lower.endsWith('.mp4')) return 'video/mp4';
   if (lower.endsWith('.webm')) return 'video/webm';
+  if (lower.endsWith('.m4a')) return 'audio/mp4';
+  if (lower.endsWith('.mp3')) return 'audio/mpeg';
+  if (lower.endsWith('.txt')) return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
 
@@ -179,7 +193,22 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
       } while (token);
       return out;
     },
-    presignPut: (key) => getSignedUrl(client, new PutObjectCommand({ Bucket, Key: key }), { expiresIn: 3600 }),
+    presignPut: (key, options) => {
+      const signLength =
+        process.env.R2_SIGN_CONTENT_LENGTH === 'true' &&
+        options?.contentLength !== undefined &&
+        Number.isSafeInteger(options.contentLength) &&
+        options.contentLength >= 0;
+      return getSignedUrl(
+        client,
+        new PutObjectCommand({
+          Bucket,
+          Key: key,
+          ...(signLength ? { ContentLength: options.contentLength } : {}),
+        }),
+        { expiresIn: 3600 },
+      );
+    },
     presignGet: (key, downloadFilename, expiresInSec = 3600) =>
       getSignedUrl(
         client,
@@ -190,10 +219,15 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
         }),
         { expiresIn: expiresInSec },
       ),
-    async uploadFile(filePath, key, contentType) {
+    async uploadFile(filePath, key, contentType, options) {
+      if (options?.signal?.aborted) throw options.signal.reason ?? new Error('업로드가 중단되었습니다');
       const { size } = await stat(filePath);
       const stream = createReadStream(filePath);
+      const abortController = new AbortController();
+      const onAbort = () => abortController.abort(options?.signal?.reason);
+      options?.signal?.addEventListener('abort', onAbort, { once: true });
       try {
+        if (options?.signal?.aborted) abortController.abort(options.signal.reason);
         const upload = new Upload({
           client,
           params: {
@@ -205,10 +239,12 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
           partSize: 16 * 1024 * 1024,
           queueSize: 4,
           leavePartsOnError: false,
+          abortController,
         });
         await upload.done();
         return size;
       } finally {
+        options?.signal?.removeEventListener('abort', onAbort);
         stream.destroy();
       }
     },
@@ -221,11 +257,19 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
         throw error;
       }
     },
-    async downloadTo(key, filePath) {
-      const res = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+    async downloadTo(key, filePath, options) {
+      if (options?.signal?.aborted) throw options.signal.reason ?? new Error('다운로드가 중단되었습니다');
+      const res = await client.send(
+        new GetObjectCommand({ Bucket, Key: key }),
+        options?.signal ? { abortSignal: options.signal } : undefined,
+      );
       if (!res.Body) throw new Error(`없는 객체: ${key}`);
       await mkdir(dirname(filePath), { recursive: true });
-      await pipeline(res.Body as Readable, createWriteStream(filePath));
+      await pipeline(
+        res.Body as Readable,
+        createWriteStream(filePath),
+        options?.signal ? { signal: options.signal } : {},
+      );
     },
     async deleteMany(keys) {
       for (let i = 0; i < keys.length; i += 1000) {

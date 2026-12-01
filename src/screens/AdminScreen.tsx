@@ -17,16 +17,8 @@ import {
 import { ApiCallError, api } from '@/client/api';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
+import { formatDateTime } from '@/shared/summary';
 import type { AdminApplicationsResponse, AssembleJobState, UserStatus } from '@/shared/types';
-
-function formatShortDateTime(ms: number): string {
-  const d = new Date(ms);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${mm}/${dd} ${hh}:${mi}`;
-}
 
 function UserStatusBadge({ status }: { status: UserStatus }) {
   if (status === 'approved') {
@@ -340,7 +332,7 @@ export function AdminScreen(): React.ReactNode {
                             </div>
                             <div className="mt-0.5 font-mono text-xs text-zinc-400">{row.user.email}</div>
                             <div className="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">
-                              가입 {formatShortDateTime(row.user.createdAtMs)}
+                              가입 {formatDateTime(row.user.createdAtMs)}
                             </div>
                           </td>
                           <td className="px-4 py-4">
@@ -348,7 +340,7 @@ export function AdminScreen(): React.ReactNode {
                               <div>
                                 <div className="font-medium text-zinc-200">{row.application.channelName}</div>
                                 <div className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
-                                  신청 {formatShortDateTime(row.application.createdAtMs)}
+                                  신청 {formatDateTime(row.application.createdAtMs)}
                                 </div>
                               </div>
                             ) : (
@@ -454,7 +446,7 @@ export function AdminScreen(): React.ReactNode {
                             {job.id}
                           </div>
                           <div className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
-                            {formatShortDateTime(job.createdAtMs)}
+                            {formatDateTime(job.createdAtMs)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 font-mono whitespace-nowrap">

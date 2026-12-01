@@ -23,9 +23,7 @@ async function runUnitChecks(): Promise<void> {
   const savedEnv = { ...process.env };
   try {
     (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
-    delete process.env.ALLOW_DEV_DEFAULTS;
     process.env.LINK_SECRET = 'x';
-    process.env.ADMIN_KEY = 'x';
     process.env.SESSION_SECRET = 'x'.repeat(32);
     process.env.LIVEKIT_URL = 'wss://x';
     process.env.LIVEKIT_API_KEY = 'x';
@@ -41,8 +39,9 @@ async function runUnitChecks(): Promise<void> {
     process.env.DB = 'd1-gateway';
     process.env.D1_GATEWAY_URL = 'https://gw.example';
     process.env.D1_GATEWAY_TOKEN = 'tok';
+    delete process.env.VERCEL;
+    assert.equal(loadEnv().devLogin.enabled, false, '프로덕션에서는 VERCEL 여부와 무관하게 devLogin이 비활성이어야 한다');
     process.env.VERCEL = '1';
-    process.env.DEV_LOGIN_ENABLED = 'true';
     assert.equal(loadEnv().devLogin.enabled, false, 'VERCEL=1에서는 devLogin이 무조건 비활성이어야 한다');
   } finally {
     for (const k of Object.keys(process.env)) {
@@ -191,6 +190,78 @@ async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
   });
   assert.equal(noPartTokRes.status, 403, 'participantToken 없는 업로드는 403이어야 한다');
   console.log('✓ [http] P0-2 타인 트랙 덮어쓰기 및 participantToken 누락 차단 (403)');
+
+  // 6-b) M2 S4: 잘못된 trackId(400), 크기 상한 초과(413/400), 미래 조각 번호(409) 차단
+  const badTrackRes = await fetch(`${baseUrl}/api/upload-url`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      participantToken: joinA.participantToken,
+      takeId: take.id,
+      trackId: 'evil-track',
+      items: [0],
+    }),
+  });
+  assert.equal(badTrackRes.status, 400, '잘못된 trackId 형식은 400이어야 한다');
+
+  const oversizeRes = await fetch(`${baseUrl}/api/upload-url`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      participantToken: joinA.participantToken,
+      takeId: take.id,
+      trackId: 'mic-01',
+      items: [0],
+      sizes: { '0': 64 * 1024 * 1024 },
+    }),
+  });
+  assert.ok(oversizeRes.status === 413 || oversizeRes.status === 400, '크기 상한 초과는 413/400이어야 한다');
+
+  const futureSeqRes = await fetch(`${baseUrl}/api/upload-url`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      participantToken: joinA.participantToken,
+      takeId: take.id,
+      trackId: 'mic-01',
+      items: [99999],
+    }),
+  });
+  assert.equal(futureSeqRes.status, 409, '경과 시간 대비 과도한 조각 번호는 409여야 한다');
+  console.log('✓ [http] M2 S4 trackId(400) · 크기 상한(413/400) · 조각 번호 상한(409) 차단');
+
+  // 6-c) M2 S6: 게스트 초대 링크 재발급 권한(401/403) 및 구 링크 즉시 무효화(403)
+  const guestRotateRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/invite/rotate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.ok(guestRotateRes.status === 401 || guestRotateRes.status === 403, '비로그인/게스트 링크 재발급은 거부되어야 한다');
+
+  const rotateRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/invite/rotate`, {
+    method: 'POST',
+    headers: { cookie: hostCookie, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(rotateRes.status, 200, '진행자 초대 링크 재발급은 200이어야 한다');
+  const rotated = (await rotateRes.json()) as { guestPath: string; inviteVersion: number };
+  assert.equal(rotated.inviteVersion, 2);
+
+  const oldGuestJoinRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/join`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: guestToken, displayName: '옛링크게스트' }),
+  });
+  assert.equal(oldGuestJoinRes.status, 403, '재발급 후 옛 게스트 링크는 403이어야 한다');
+
+  const newGuestToken = new URL(`${baseUrl}${rotated.guestPath}`).searchParams.get('t')!;
+  const newGuestJoinRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/join`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: newGuestToken, displayName: '새링크게스트' }),
+  });
+  assert.equal(newGuestJoinRes.status, 200, '재발급된 새 게스트 링크는 200이어야 한다');
+  console.log('✓ [http] M2 S6 게스트 초대 링크 재발급 및 구 링크 즉시 무효화 (403)');
 
   // 7) P0-3: 게스트가 take 정지 시도 → 401/403
   const guestTakeRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/take`, {

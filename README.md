@@ -20,5 +20,5 @@
 
 ## 로컬 실행 · 검증 지름길
 
-- 개발 서버·워커·검증은 `package.json` 스크립트(`dev`, `livekit`, `worker`, `cli`, `verify:saas`)를 쓴다.
+- 개발 서버·워커·검증은 `package.json` 스크립트(`dev`, `livekit`, `worker`, `cli`, `check`, `verify:saas`)를 쓴다.
 - `.env.local`/`.env.cli`가 있는 환경에서 로컬 E2E(`pnpm cli selftest`, `pnpm verify:saas`)를 격리 실행할 때는 커맨드라인에 `STORAGE=local DB=sqlite LOCAL_STORAGE_DIR=... LOCAL_DB_FILE=...`를 명시해야 운영/로컬 데이터를 오염시키지 않는다.

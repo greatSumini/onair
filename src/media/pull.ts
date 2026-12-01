@@ -31,7 +31,13 @@ export interface PullOptions {
   takeId?: string;
   /** 조각을 둘 폴더. 그 아래 {episodeId}/{takeId}/{participantId}/{trackId}/000000.bin */
   cacheDir: string;
+  signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  throw signal.reason instanceof Error ? signal.reason : new Error(`조각 다운로드가 중단되었습니다 (${String(signal.reason ?? 'aborted')})`);
 }
 
 const CONCURRENCY = 8;
@@ -50,6 +56,8 @@ interface Job {
  * - meta가 없는 트랙은 tracks에 넣지 않고 warnings에 적는다. 참가자 기록이 없으면 displayName을 participantId로 한 임시 정보를 쓴다.
  */
 export async function pullTake(storage: Storage, episodeId: string, options: PullOptions): Promise<PulledTake> {
+  const { signal } = options;
+  throwIfAborted(signal);
   const episode = await getEpisode(storage, episodeId);
   if (!episode) throw new Error(`회차를 찾을 수 없습니다: ${episodeId}`);
   if (episode.takes.length === 0) throw new Error(`「${episode.name}」 회차에는 아직 녹화(take)가 없습니다.`);
@@ -67,6 +75,7 @@ export async function pullTake(storage: Storage, episodeId: string, options: Pul
   const jobs: Job[] = [];
 
   for (const status of statuses) {
+    throwIfAborted(signal);
     const { meta } = status;
     const who = byId.get(status.participantId)?.displayName ?? status.participantId;
     if (!meta) {
@@ -124,15 +133,18 @@ export async function pullTake(storage: Storage, episodeId: string, options: Pul
   let next = 0;
   const worker = async () => {
     while (next < jobs.length) {
+      throwIfAborted(signal);
       const job = jobs[next++];
       const cached = await stat(job.file).catch(() => null);
       if (!cached || cached.size !== job.size) {
         const part = `${job.file}.part`;
         try {
-          await storage.downloadTo(job.key, part);
+          await storage.downloadTo(job.key, part, { signal });
+          throwIfAborted(signal);
           await rename(part, job.file);
         } catch (error) {
           await rm(part, { force: true });
+          if (signal?.aborted) throwIfAborted(signal);
           throw new Error(`조각을 받지 못했습니다 (${job.key}): ${(error as Error).message}`);
         }
       }

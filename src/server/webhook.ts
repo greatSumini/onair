@@ -44,7 +44,7 @@ export interface ValidatedWebhookTarget {
 }
 
 function isProductionMode(): boolean {
-  return process.env.NODE_ENV === 'production' && !process.env.ALLOW_DEV_DEFAULTS;
+  return process.env.NODE_ENV === 'production';
 }
 
 function stripIpv6Brackets(hostname: string): string {

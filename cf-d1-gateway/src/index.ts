@@ -9,9 +9,6 @@ interface D1PreparedStatement {
 
 interface D1Database {
   prepare(sql: string): D1PreparedStatement;
-  batch<T = Record<string, unknown>>(
-    statements: D1PreparedStatement[],
-  ): Promise<{ results: T[]; meta?: { changes?: number } }[]>;
 }
 
 export interface Env {
@@ -55,17 +52,6 @@ export default {
         if (typeof sql !== 'string' || !sql.trim()) return json({ error: 'invalid sql' }, 400);
         const res = await env.DB.prepare(sql).bind(...params).all();
         return json({ results: res.results ?? [], changes: res.meta?.changes ?? 0 });
-      }
-      if (url.pathname === '/batch') {
-        const { statements = [] } = (await request.json()) as {
-          statements: { sql: string; params?: unknown[] }[];
-        };
-        if (!Array.isArray(statements) || statements.length === 0) return json({ error: 'invalid batch' }, 400);
-        const prepared = statements.map((s) => env.DB.prepare(s.sql).bind(...(s.params ?? [])));
-        const results = await env.DB.batch(prepared);
-        return json({
-          results: results.map((r) => ({ results: r.results ?? [], changes: r.meta?.changes ?? 0 })),
-        });
       }
       return json({ error: 'not found' }, 404);
     } catch (error) {

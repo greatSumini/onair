@@ -50,11 +50,18 @@ function Live({
       <DoneScreen
         episodeName={state.episode.name}
         tracks={tracks}
-        allDone={tracks.every((track) => track.done) && state.upload.pendingCount === 0}
+        allDone={
+          tracks.every((track) => track.done) &&
+          state.upload.pendingCount === 0 &&
+          state.failedUploads === 0 &&
+          !state.authExpired
+        }
         uploadState={deriveUploadStatus(state.upload).state}
         resultPath={resultPath}
         hasLeft={hasLeft}
         storageDegraded={state.storageDegraded}
+        failedUploads={state.failedUploads}
+        authExpired={state.authExpired}
         onBack={() => setStage('room')}
       />
     );

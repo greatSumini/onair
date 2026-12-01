@@ -1,4 +1,4 @@
-// 회차·take·참가자 기록을 저장소에서 읽고 쓴다(DB 없음). API 라우트와 CLI가 함께 쓴다.
+// 회차·take·참가자 메타는 저장소(R2/로컬) JSON, 유저·소유권·작업 큐·웹훅은 D1/SQLite로 분리해 관리한다. API 라우트와 워커·CLI가 함께 쓴다.
 import { randomBytes } from 'node:crypto';
 import {
   episodeIndexKey,
@@ -35,6 +35,11 @@ export async function createEpisode(storage: Storage, name: string): Promise<Epi
   await storage.putJson(episodeKey(episode.id), episode);
   await storage.putJson(episodeIndexKey(episode.id), { id: episode.id });
   return episode;
+}
+
+/** 회차 생성 중 DB 저장 실패 시 저장소의 고아 회차 메타·인덱스를 보상 삭제한다 */
+export async function deleteEpisodeMeta(storage: Storage, episodeId: string): Promise<void> {
+  await storage.deleteMany([episodeKey(episodeId), episodeIndexKey(episodeId)]);
 }
 
 export function getEpisode(storage: Storage, episodeId: string): Promise<Episode | null> {

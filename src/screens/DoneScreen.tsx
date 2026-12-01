@@ -30,6 +30,10 @@ export interface DoneScreenProps {
   hasLeft?: boolean;
   /** OPFS를 쓸 수 없어 메모리에 임시 보관 중이면 true */
   storageDegraded?: boolean;
+  /** 영구 4xx 오류로 재시도를 멈춘 업로드 항목 수 */
+  failedUploads?: number;
+  /** 참가자 업로드 인증(participantToken) 만료·무효로 업로드가 중단됐으면 true */
+  authExpired?: boolean;
   /** [녹화실로 돌아가기] — 통화는 계속 이어져 있다 */
   onBack: () => void;
 }
@@ -49,9 +53,6 @@ function trackLabel(track: TrackProgress): string {
   if (track.kind === 'screen') return `${name} ${n}`;
   return n === 1 ? name : `${name} ${n}`;
 }
-
-/** formatBytes는 0도 1KB로 적으므로 0은 따로 적는다 */
-const bytes = (n: number) => (n > 0 ? formatBytes(n) : '0KB');
 
 function percent(uploaded: number, total: number): number {
   if (total <= 0) return 0;
@@ -73,22 +74,26 @@ export function DoneScreen({
   resultPath,
   hasLeft = false,
   storageDegraded = false,
+  failedUploads = 0,
+  authExpired = false,
   onBack,
 }: DoneScreenProps): React.ReactNode {
+  const done = allDone && !authExpired && failedUploads === 0;
+
   // 업로드가 남아 있으면 창 닫기 전에 확인을 띄운다
   useEffect(() => {
-    if (allDone) return;
+    if (done) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [allDone]);
+  }, [done]);
 
   const handleReenter = () => {
     if (
-      !allDone &&
+      !done &&
       !window.confirm(
         '아직 업로드가 끝나지 않았습니다. 페이지를 새로고침해 다시 입장할까요? (브라우저 저장소가 정상이면 다시 들어온 뒤 이어 올립니다)',
       )
@@ -101,7 +106,7 @@ export function DoneScreen({
   const multiTake = new Set(tracks.map((t) => t.takeId)).size > 1;
   const totalBytes = tracks.reduce((sum, t) => sum + t.totalBytes, 0);
   const uploadedBytes = tracks.reduce((sum, t) => sum + (t.done ? t.totalBytes : t.uploadedBytes), 0);
-  const overall = allDone ? 100 : percent(uploadedBytes, totalBytes);
+  const overall = done ? 100 : percent(uploadedBytes, totalBytes);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -110,7 +115,7 @@ export function DoneScreen({
       <main className="mx-auto flex w-full max-w-[580px] flex-1 flex-col justify-center px-6 py-12">
         {/* 상태 히어로 */}
         <div className="text-center">
-          {allDone ? (
+          {done ? (
             <>
               <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/12 text-emerald-400 shadow-[0_0_32px_rgba(16,185,129,0.16)]">
                 <CheckCircle2 className="h-7 w-7" />
@@ -133,22 +138,50 @@ export function DoneScreen({
               <p className="mt-2 text-sm leading-relaxed text-zinc-400">
                 남은 녹화 조각을 올리는 중입니다. 완료되기 전에 창을 닫으면 녹화가 유실될 수 있습니다.
               </p>
-              {uploadState === 'offline' && (
-                <div className="mt-5 inline-flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-left text-xs font-medium text-amber-200">
-                  <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-                  <span>인터넷 연결이 끊겼습니다. 창을 그대로 두시면 연결 복구 시 자동으로 이어서 올립니다.</span>
-                </div>
-              )}
-              {storageDegraded && (
-                <div
-                  data-testid="storage-degraded-banner"
-                  role="alert"
-                  className="mt-4 inline-flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/12 px-4 py-3 text-left text-xs font-medium leading-relaxed text-red-200"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-                  <span>
-                    브라우저 저장소를 쓸 수 없어 메모리에 임시 보관 중입니다. 업로드 완료 전 창을 닫거나 이동하면 녹화분이 사라집니다.
-                  </span>
+              {(uploadState === 'offline' || authExpired || failedUploads > 0 || storageDegraded) && (
+                <div className="mt-5 flex flex-col items-center gap-3">
+                  {uploadState === 'offline' && (
+                    <div className="inline-flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-left text-xs font-medium text-amber-200">
+                      <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
+                      <span>인터넷 연결이 끊겼습니다. 창을 그대로 두시면 연결 복구 시 자동으로 이어서 올립니다.</span>
+                    </div>
+                  )}
+                  {authExpired && (
+                    <div
+                      data-testid="auth-expired-banner"
+                      role="alert"
+                      className="inline-flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/12 px-4 py-3 text-left text-xs font-medium leading-relaxed text-red-200"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                      <span>
+                        업로드 인증이 만료되어 전송이 중단되었습니다. 원본 녹화 조각은 브라우저에 안전하게 보관되어 있으니 새로고침해 다시 입장하면 이어서 올라갑니다.
+                      </span>
+                    </div>
+                  )}
+                  {failedUploads > 0 && (
+                    <div
+                      data-testid="failed-uploads-banner"
+                      role="alert"
+                      className="inline-flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/12 px-4 py-3 text-left text-xs font-medium leading-relaxed text-red-200"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                      <span>
+                        일부 녹화 조각({failedUploads}건)을 업로드하지 못했습니다. 원본 조각은 브라우저 저장소에 보존되어 있으니 창을 닫지 말고 진행자에게 알려 주세요.
+                      </span>
+                    </div>
+                  )}
+                  {storageDegraded && (
+                    <div
+                      data-testid="storage-degraded-banner"
+                      role="alert"
+                      className="inline-flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/12 px-4 py-3 text-left text-xs font-medium leading-relaxed text-red-200"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                      <span>
+                        브라우저 저장소를 쓸 수 없어 메모리에 임시 보관 중입니다. 업로드 완료 전 창을 닫거나 이동하면 녹화분이 사라집니다.
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -162,10 +195,10 @@ export function DoneScreen({
               <div className="mb-2.5 flex items-baseline justify-between gap-4">
                 <span className="text-sm font-medium text-zinc-200">전체 업로드</span>
                 <span className="font-mono text-xs tabular-nums text-zinc-300">
-                  <span className={allDone ? 'font-semibold text-emerald-400' : 'font-semibold text-zinc-100'}>{overall}%</span>
+                  <span className={done ? 'font-semibold text-emerald-400' : 'font-semibold text-zinc-100'}>{overall}%</span>
                   <span className="mx-1.5 text-zinc-600">·</span>
                   <span>
-                    {bytes(allDone ? totalBytes : uploadedBytes)} / {bytes(totalBytes)}
+                    {formatBytes(done ? totalBytes : uploadedBytes)} / {formatBytes(totalBytes)}
                   </span>
                 </span>
               </div>
@@ -173,11 +206,11 @@ export function DoneScreen({
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                 <div
                   className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
-                    allDone ? 'bg-emerald-400' : 'bg-zinc-100'
+                    done ? 'bg-emerald-400' : 'bg-zinc-100'
                   }`}
                   style={{ width: `${overall}%` }}
                 >
-                  {!allDone && (
+                  {!done && (
                     <span className="animate-upload-shimmer absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent" />
                   )}
                 </div>
@@ -211,7 +244,7 @@ export function DoneScreen({
                       </div>
                       {track.done ? (
                         <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-xs tabular-nums text-zinc-500">{bytes(track.totalBytes)}</span>
+                          <span className="font-mono text-xs tabular-nums text-zinc-500">{formatBytes(track.totalBytes)}</span>
                           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
                             <Check className="h-3 w-3" />
                             완료
@@ -219,7 +252,7 @@ export function DoneScreen({
                         </div>
                       ) : (
                         <span className="font-mono text-xs tabular-nums text-zinc-300">
-                          {p}% · {bytes(track.uploadedBytes)} / {bytes(track.totalBytes)}
+                          {p}% · {formatBytes(track.uploadedBytes)} / {formatBytes(track.totalBytes)}
                         </span>
                       )}
                     </div>

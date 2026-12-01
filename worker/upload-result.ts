@@ -2,8 +2,8 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { extname, join, relative, resolve, sep } from 'node:path';
-import type { Storage } from '@/server/storage';
+import { join, relative, resolve, sep } from 'node:path';
+import { contentTypeOf, type Storage } from '@/server/storage';
 import { resultFileKey, resultsPrefix } from '@/shared/keys';
 import type { AssembleResultFile } from '@/shared/types';
 
@@ -13,6 +13,7 @@ export interface UploadResultOptions {
   takeId: string;
   jobId: string;
   outDir: string;
+  signal?: AbortSignal;
   onProgress?: (uploadedCount: number, totalCount: number, currentPath: string) => void;
 }
 
@@ -26,17 +27,9 @@ interface CollectedFile {
   fullPath: string;
 }
 
-function contentTypeOf(relPath: string): string {
-  switch (extname(relPath).toLowerCase()) {
-    case '.wav':
-      return 'audio/wav';
-    case '.mp4':
-      return 'video/mp4';
-    case '.json':
-      return 'application/json';
-    default:
-      return 'application/octet-stream';
-  }
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  throw signal.reason instanceof Error ? signal.reason : new Error(`업로드가 중단되었습니다 (${String(signal.reason ?? 'aborted')})`);
 }
 
 async function collectFiles(root: string, dir: string, out: CollectedFile[]): Promise<void> {
@@ -53,11 +46,13 @@ async function collectFiles(root: string, dir: string, out: CollectedFile[]): Pr
 }
 
 /** 대용량 파일을 메모리에 올리지 않고 스트림으로 SHA-256 해시를 계산한다 */
-async function sha256File(filePath: string): Promise<string> {
+async function sha256File(filePath: string, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
   const hash = createHash('sha256');
   const stream = createReadStream(filePath);
   try {
     for await (const chunk of stream) {
+      throwIfAborted(signal);
       hash.update(chunk as Uint8Array);
     }
     return hash.digest('hex');
@@ -75,7 +70,8 @@ function compareManifestLast(a: CollectedFile, b: CollectedFile): number {
 }
 
 export async function uploadAssembledResult(options: UploadResultOptions): Promise<UploadResultOutput> {
-  const { storage, episodeId, takeId, jobId, outDir, onProgress } = options;
+  const { storage, episodeId, takeId, jobId, outDir, signal, onProgress } = options;
+  throwIfAborted(signal);
   const root = resolve(outDir);
   const collected: CollectedFile[] = [];
   await collectFiles(root, root, collected);
@@ -84,11 +80,13 @@ export async function uploadAssembledResult(options: UploadResultOptions): Promi
   const files: AssembleResultFile[] = [];
 
   for (let i = 0; i < ordered.length; i += 1) {
+    throwIfAborted(signal);
     const { relPath, fullPath } = ordered[i];
-    const sha256 = await sha256File(fullPath);
+    const sha256 = await sha256File(fullPath, signal);
     const contentType = contentTypeOf(relPath);
     const key = resultFileKey(episodeId, takeId, jobId, relPath);
-    const size = await storage.uploadFile(fullPath, key, contentType);
+    const size = await storage.uploadFile(fullPath, key, contentType, { signal });
+    throwIfAborted(signal);
     const head = await storage.head(key);
     if (!head || head.size !== size) {
       throw new Error(

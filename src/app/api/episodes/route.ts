@@ -1,18 +1,13 @@
 // POST /api/episodes — 승인된 진행자의 회차 생성(월간 한도 적용), GET /api/episodes — 내 회차 목록과 한도 조회.
-import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess } from '@/server/db';
+import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess, monthStartMs } from '@/server/db';
 import { loadEnv } from '@/server/env';
-import { createEpisode, getEpisode } from '@/server/episodes';
+import { createEpisode, deleteEpisodeMeta, getEpisode } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireApprovedUser } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { guestInvitePath } from '@/server/token';
 import type { CreateEpisodeRequest, EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
-
-function currentMonthStartUtcMs(): number {
-  const now = new Date();
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-}
 
 /** 승인된 진행자 세션으로 회차를 만든다. 월간 한도 초과 시 429, 이름이 1~80자가 아니면 400 */
 export async function POST(request: Request): Promise<Response> {
@@ -21,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
     const user = await requireApprovedUser(request);
     const env = loadEnv();
 
-    const usedThisMonth = await countOwnerEpisodesSince(user.id, currentMonthStartUtcMs());
+    const usedThisMonth = await countOwnerEpisodesSince(user.id, monthStartMs());
     if (!user.isAdmin && usedThisMonth >= env.beta.monthlyEpisodeLimit) {
       throw new HttpError(429, `이번 달 회차 생성 한도(${env.beta.monthlyEpisodeLimit}개)에 도달했습니다`);
     }
@@ -30,12 +25,19 @@ export async function POST(request: Request): Promise<Response> {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 80) throw new HttpError(400, '회차 이름은 1~80자로 적어 주세요');
 
-    const episode = await createEpisode(getStorage(), name);
-    const access = await createEpisodeAccess({
-      episodeId: episode.id,
-      ownerId: user.id,
-      maxParticipants: env.beta.maxParticipants,
-    });
+    const storage = getStorage();
+    const episode = await createEpisode(storage, name);
+    let access;
+    try {
+      access = await createEpisodeAccess({
+        episodeId: episode.id,
+        ownerId: user.id,
+        maxParticipants: env.beta.maxParticipants,
+      });
+    } catch (error) {
+      await deleteEpisodeMeta(storage, episode.id).catch(() => undefined);
+      throw error;
+    }
 
     return json<EpisodeWithLinks>({
       episode,
@@ -54,7 +56,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const [accesses, usedThisMonth] = await Promise.all([
       listOwnerEpisodeAccess(user.id),
-      countOwnerEpisodesSince(user.id, currentMonthStartUtcMs()),
+      countOwnerEpisodesSince(user.id, monthStartMs()),
     ]);
 
     const loaded = await Promise.all(

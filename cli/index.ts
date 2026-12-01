@@ -65,7 +65,7 @@ const HELP = `사용법
   pnpm cli list                              회차 목록
   pnpm cli pull <회차 id> [--take t01] [--out 폴더]   조각을 받아 결과 폴더를 만든다
   pnpm cli clean <회차 id> [--yes] [--all]    저장소의 조각을 지운다(--yes 없으면 목록만)
-  pnpm cli selftest [--url 주소] [--people 3] [--seconds 20] [--scenario default|device-loss] [--admin-key 키] [--headed]
+  pnpm cli selftest [--url 주소] [--people 3] [--seconds 20] [--scenario default|device-loss] [--headed]
 
 저장소 설정은 .env.cli(없으면 .env.local)에서 읽는다. 없으면 로컬 폴더(.data)를 쓴다.`;
 
@@ -87,7 +87,6 @@ async function main(): Promise<void> {
       people: { type: 'string', default: '3' },
       seconds: { type: 'string', default: '20' },
       scenario: { type: 'string', default: 'default' },
-      'admin-key': { type: 'string', default: process.env.ADMIN_KEY ?? 'dev' },
       headed: { type: 'boolean', default: false },
     },
   });
@@ -113,7 +112,6 @@ async function main(): Promise<void> {
     const { runSelftest } = await import('./selftest');
     await runSelftest({
       baseUrl: values.url,
-      adminKey: values['admin-key'],
       people: scenario === 'device-loss' ? Math.min(Number(values.people), 2) : Number(values.people),
       seconds: Number(values.seconds),
       scenario,

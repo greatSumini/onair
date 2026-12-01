@@ -28,6 +28,7 @@ import { MicTest } from '@/components/check/MicTest';
 import { ScreenShareTest } from '@/components/check/ScreenShareTest';
 import { Avatar } from '@/components/ui/Avatar';
 import { TopBar } from '@/components/ui/TopBar';
+import { useTrackVideo } from '@/components/ui/useTrackVideo';
 import type { Role } from '@/shared/types';
 
 export interface CheckScreenProps {
@@ -44,18 +45,6 @@ const NAME_MAX = 40;
 function pick(list: DeviceOption[], want: string | null): string | null {
   if (want && list.some((d) => d.deviceId === want)) return want;
   return list[0]?.deviceId ?? null;
-}
-
-function describe(err: unknown, what: string): string {
-  if (err instanceof DOMException) {
-    if (err.name === 'NotAllowedError' || err.name === 'SecurityError')
-      return `${what} 권한이 막혀 있습니다. 주소창 왼쪽 아이콘에서 허용한 뒤 다시 시도해 주세요.`;
-    if (err.name === 'NotFoundError' || err.name === 'OverconstrainedError') return `${what}를 찾지 못했습니다. 연결을 확인해 주세요.`;
-    if (err.name === 'NotReadableError' || err.name === 'AbortError')
-      return `${what}를 열지 못했습니다. 다른 앱(Zoom 등)이 쓰고 있으면 닫고 다시 시도해 주세요.`;
-  }
-  if (err instanceof Error && err.message) return err.message;
-  return `${what}를 열지 못했습니다.`;
 }
 
 export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): React.ReactNode {
@@ -75,7 +64,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
   const [attempt, setAttempt] = useState(0);
   /** onReady로 넘긴 뒤에는 트랙이 녹화실 소유라 정리 때 stop 하지 않는다 */
   const handedOff = useRef(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRef = useTrackVideo(cam, chrome === true);
 
   useEffect(() => {
     setChrome(isDesktopChrome());
@@ -91,7 +80,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
       setCamId((prev) => pick(list.cams, prev ?? localStorage.getItem(CAM_KEY)));
       setListError(null);
     } catch (err) {
-      setListError(describe(err, '마이크·카메라'));
+      setListError(err instanceof Error && err.message ? err.message : '마이크·카메라를 열지 못했습니다.');
     } finally {
       setLoaded(true);
     }
@@ -123,7 +112,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
         setMic(track);
       },
       (err: unknown) => {
-        if (!cancelled) setMicError(describe(err, '마이크'));
+        if (!cancelled) setMicError(err instanceof Error && err.message ? err.message : '마이크를 열지 못했습니다.');
       },
     );
     return () => {
@@ -149,7 +138,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
         setCam(track);
       },
       (err: unknown) => {
-        if (!cancelled) setCamError(describe(err, '카메라'));
+        if (!cancelled) setCamError(err instanceof Error && err.message ? err.message : '카메라를 열지 못했습니다.');
       },
     );
     return () => {
@@ -158,16 +147,6 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
       setCam(null);
     };
   }, [camId, attempt]);
-
-  // 카메라 미리보기
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.srcObject = cam ? new MediaStream([cam]) : null;
-    return () => {
-      video.srcObject = null;
-    };
-  }, [cam]);
 
   const changeName = (value: string) => {
     setName(value);

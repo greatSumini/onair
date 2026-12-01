@@ -19,8 +19,19 @@ export interface AssembleOptions {
   folders: Map<string, string>;
   /** 조각을 이어 붙인 중간 파일을 둘 폴더 */
   workDir: string;
+  signal?: AbortSignal;
   onLog?: (line: string) => void;
 }
+
+export interface RunProcessOptions {
+  signal?: AbortSignal;
+  stallTimeoutMs?: number;
+  hardTimeoutMs?: number;
+}
+
+export const DEFAULT_STALL_TIMEOUT_MS = 3 * 60_000;
+export const DEFAULT_HARD_TIMEOUT_MS = 45 * 60_000;
+const KILL_GRACE_MS = 2_000;
 
 const FPS = 30;
 const RATE = 48000;
@@ -30,34 +41,225 @@ const MAX_BITRATE = 40_000_000;
 
 // ── 프로세스 실행 ───────────────────────────────────────────
 
-/** 인자를 배열로 넘겨 실행한다(셸을 거치지 않는다). 실패하면 stderr 끝부분을 넣어 throw */
-function run(cmd: string, args: string[]): Promise<void> {
+function abortErrorOf(signal: AbortSignal, cmd: string): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  return new Error(`${cmd} 실행이 중단되었습니다 (${String(signal.reason ?? 'aborted')})`);
+}
+
+function throwIfAborted(signal: AbortSignal | undefined, label: string): void {
+  if (signal?.aborted) throw abortErrorOf(signal, label);
+}
+
+/**
+ * 인자를 배열로 넘겨 실행한다(셸을 거치지 않는다).
+ * - stdout 데이터가 들어올 때마다 stall 타이머를 리셋한다(ffmpeg는 `-progress pipe:1 -nostats` 사용).
+ * - stallTimeoutMs(기본 3분) / hardTimeoutMs(기본 45분) / signal abort 시 SIGTERM → 2초 후 SIGKILL 전송 후 reject.
+ */
+export function runProcess(cmd: string, args: string[], options?: RunProcessOptions): Promise<void> {
+  const signal = options?.signal;
+  const stallTimeoutMs = options?.stallTimeoutMs ?? DEFAULT_STALL_TIMEOUT_MS;
+  const hardTimeoutMs = options?.hardTimeoutMs ?? DEFAULT_HARD_TIMEOUT_MS;
+
+  if (signal?.aborted) {
+    return Promise.reject(abortErrorOf(signal, cmd));
+  }
+
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let tail = '';
+    let settled = false;
+    let killedReason: Error | null = null;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    let hardTimer: ReturnType<typeof setTimeout> | null = null;
+    let killTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      if (killTimer) clearTimeout(killTimer);
+      stallTimer = null;
+      hardTimer = null;
+      killTimer = null;
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const finish = (err?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (err) reject(err);
+      else resolve();
+    };
+
+    const terminate = (reason: Error) => {
+      if (killedReason || settled) return;
+      killedReason = reason;
+      if (stallTimer) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+      if (hardTimer) {
+        clearTimeout(hardTimer);
+        hardTimer = null;
+      }
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // 프로세스가 이미 종료됐을 수 있다
+      }
+      killTimer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // 이미 종료됨
+        }
+      }, KILL_GRACE_MS);
+      killTimer.unref?.();
+    };
+
+    const armStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      if (killedReason || settled) return;
+      if (stallTimeoutMs > 0 && Number.isFinite(stallTimeoutMs)) {
+        stallTimer = setTimeout(() => {
+          terminate(new Error(`${cmd} 진행 출력이 ${stallTimeoutMs}ms 동안 멈춰 중단했습니다`));
+        }, stallTimeoutMs);
+      }
+    };
+
+    const onAbort = () => {
+      if (signal) terminate(abortErrorOf(signal, cmd));
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (hardTimeoutMs > 0 && Number.isFinite(hardTimeoutMs)) {
+      hardTimer = setTimeout(() => {
+        terminate(new Error(`${cmd} 실행이 최대 제한 시간(${hardTimeoutMs}ms)을 초과해 중단했습니다`));
+      }, hardTimeoutMs);
+    }
+    armStallTimer();
+
+    child.stdout.on('data', () => {
+      armStallTimer();
+    });
     child.stderr.on('data', (data: Buffer) => {
       tail = (tail + data.toString()).slice(-4000);
     });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${tail.trim()}`));
+    child.on('error', (err) => finish(killedReason ?? err));
+    child.on('close', (code, exitSignal) => {
+      if (killedReason) {
+        finish(killedReason);
+        return;
+      }
+      if (code === 0) {
+        finish();
+      } else if (code !== null) {
+        finish(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${tail.trim()}`));
+      } else {
+        finish(new Error(`${cmd}가 시그널 ${exitSignal ?? 'unknown'}로 종료되었습니다.\n${tail.trim()}`));
+      }
     });
   });
 }
 
 /** stdout 전체를 문자열로 (작은 출력만) */
-function capture(cmd: string, args: string[]): Promise<string> {
+function capture(cmd: string, args: string[], options?: RunProcessOptions): Promise<string> {
+  const signal = options?.signal;
+  const stallTimeoutMs = options?.stallTimeoutMs ?? DEFAULT_STALL_TIMEOUT_MS;
+  const hardTimeoutMs = options?.hardTimeoutMs ?? DEFAULT_HARD_TIMEOUT_MS;
+
+  if (signal?.aborted) {
+    return Promise.reject(abortErrorOf(signal, cmd));
+  }
+
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
-    child.stdout.on('data', (d: Buffer) => (out += d.toString()));
-    child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-4000)));
-    child.on('error', reject);
+    let settled = false;
+    let killedReason: Error | null = null;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    let hardTimer: ReturnType<typeof setTimeout> | null = null;
+    let killTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      if (killTimer) clearTimeout(killTimer);
+      stallTimer = null;
+      hardTimer = null;
+      killTimer = null;
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve(out);
+    };
+
+    const terminate = (reason: Error) => {
+      if (killedReason || settled) return;
+      killedReason = reason;
+      if (stallTimer) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+      if (hardTimer) {
+        clearTimeout(hardTimer);
+        hardTimer = null;
+      }
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // already exited
+      }
+      killTimer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // already exited
+        }
+      }, KILL_GRACE_MS);
+      killTimer.unref?.();
+    };
+
+    const armStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      if (killedReason || settled) return;
+      if (stallTimeoutMs > 0 && Number.isFinite(stallTimeoutMs)) {
+        stallTimer = setTimeout(() => {
+          terminate(new Error(`${cmd} 진행 출력이 ${stallTimeoutMs}ms 동안 멈춰 중단했습니다`));
+        }, stallTimeoutMs);
+      }
+    };
+
+    const onAbort = () => {
+      if (signal) terminate(abortErrorOf(signal, cmd));
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (hardTimeoutMs > 0 && Number.isFinite(hardTimeoutMs)) {
+      hardTimer = setTimeout(() => {
+        terminate(new Error(`${cmd} 실행이 최대 제한 시간(${hardTimeoutMs}ms)을 초과해 중단했습니다`));
+      }, hardTimeoutMs);
+    }
+    armStallTimer();
+
+    child.stdout.on('data', (d: Buffer) => {
+      out += d.toString();
+      armStallTimer();
+    });
+    child.stderr.on('data', (d: Buffer) => {
+      err = (err + d.toString()).slice(-4000);
+    });
+    child.on('error', (spawnErr) => finish(killedReason ?? spawnErr));
     child.on('close', (code) => {
-      if (code === 0) resolve(out);
-      else reject(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${err.trim()}`));
+      if (killedReason) finish(killedReason);
+      else if (code === 0) finish();
+      else finish(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${err.trim()}`));
     });
   });
 }
@@ -93,9 +295,14 @@ interface Probe {
  * MediaRecorder WebM은 헤더에 길이가 없어서(duration N/A) 패킷을 끝까지 읽어 잰다.
  * 줄 단위로 흘려 읽으므로 한 시간짜리도 메모리를 거의 쓰지 않는다.
  */
-async function probeSource(file: string): Promise<Probe> {
+async function probeSource(file: string, signal?: AbortSignal): Promise<Probe> {
+  throwIfAborted(signal, 'ffprobe');
   const streams = JSON.parse(
-    await capture('ffprobe', ['-v', 'error', '-show_entries', 'stream=index,codec_type,width,height', '-of', 'json', file]),
+    await capture(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'stream=index,codec_type,width,height', '-of', 'json', file],
+      { signal },
+    ),
   ) as { streams?: { index: number; codec_type: string; width?: number; height?: number }[] };
   const types = new Map<number, string>();
   let video: Probe['video'] = null;
@@ -104,40 +311,95 @@ async function probeSource(file: string): Promise<Probe> {
     if (s.codec_type === 'video' && !video && s.width && s.height) video = { width: s.width, height: s.height };
   }
 
+  throwIfAborted(signal, 'ffprobe');
   const child = spawn(
     'ffprobe',
     ['-v', 'error', '-show_entries', 'packet=stream_index,pts_time,duration_time', '-of', 'csv=p=0', file],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   let err = '';
+  let killedReason: Error | null = null;
+  let stallTimer: ReturnType<typeof setTimeout> | null = null;
+  let hardTimer: ReturnType<typeof setTimeout> | null = null;
+  let killTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const terminate = (reason: Error) => {
+    if (killedReason) return;
+    killedReason = reason;
+    if (stallTimer) clearTimeout(stallTimer);
+    if (hardTimer) clearTimeout(hardTimer);
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // already exited
+    }
+    killTimer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // already exited
+      }
+    }, KILL_GRACE_MS);
+    killTimer.unref?.();
+  };
+
+  const armStall = () => {
+    if (stallTimer) clearTimeout(stallTimer);
+    if (killedReason) return;
+    stallTimer = setTimeout(() => {
+      terminate(new Error(`ffprobe 진행 출력이 ${DEFAULT_STALL_TIMEOUT_MS}ms 동안 멈춰 중단했습니다`));
+    }, DEFAULT_STALL_TIMEOUT_MS);
+  };
+
+  const onAbort = () => {
+    if (signal) terminate(abortErrorOf(signal, 'ffprobe'));
+  };
+
+  signal?.addEventListener('abort', onAbort, { once: true });
+  hardTimer = setTimeout(() => {
+    terminate(new Error(`ffprobe 실행이 최대 제한 시간(${DEFAULT_HARD_TIMEOUT_MS}ms)을 초과해 중단했습니다`));
+  }, DEFAULT_HARD_TIMEOUT_MS);
+  armStall();
+
   child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-4000)));
   const closed = once(child, 'close');
   let start = Infinity;
   let end = -Infinity;
   let hasAudio = false;
-  for await (const line of createInterface({ input: child.stdout })) {
-    const [idx, ptsText, durText] = line.split(',');
-    const pts = Number(ptsText);
-    if (!Number.isFinite(pts)) continue;
-    const type = types.get(Number(idx));
-    if (type === 'audio') hasAudio = true;
-    let dur = Number(durText);
-    // WebM 영상 패킷의 길이 값은 1ms 같은 엉터리가 많아 한 프레임으로 본다
-    if (type === 'video' && !(dur > 0.002 && dur < 1)) dur = 1 / FPS;
-    if (!Number.isFinite(dur) || dur < 0) dur = 0;
-    start = Math.min(start, pts);
-    end = Math.max(end, pts + dur);
+  try {
+    for await (const line of createInterface({ input: child.stdout })) {
+      armStall();
+      const [idx, ptsText, durText] = line.split(',');
+      const pts = Number(ptsText);
+      if (!Number.isFinite(pts)) continue;
+      const type = types.get(Number(idx));
+      if (type === 'audio') hasAudio = true;
+      let dur = Number(durText);
+      // WebM 영상 패킷의 길이 값은 1ms 같은 엉터리가 많아 한 프레임으로 본다
+      if (type === 'video' && !(dur > 0.002 && dur < 1)) dur = 1 / FPS;
+      if (!Number.isFinite(dur) || dur < 0) dur = 0;
+      start = Math.min(start, pts);
+      end = Math.max(end, pts + dur);
+    }
+    const [code] = (await closed) as [number | null];
+    if (killedReason) throw killedReason;
+    if (code !== 0) throw new Error(`ffprobe가 ${file}을 읽지 못했습니다.\n${err.trim()}`);
+  } finally {
+    if (stallTimer) clearTimeout(stallTimer);
+    if (hardTimer) clearTimeout(hardTimer);
+    if (killTimer) clearTimeout(killTimer);
+    signal?.removeEventListener('abort', onAbort);
   }
-  const [code] = (await closed) as [number | null];
-  if (code !== 0) throw new Error(`ffprobe가 ${file}을 읽지 못했습니다.\n${err.trim()}`);
   if (!Number.isFinite(start)) return { startSec: 0, lengthMs: 0, video, hasAudio };
   return { startSec: start, lengthMs: (end - start) * 1000, video, hasAudio };
 }
 
-async function probeDurationMs(file: string): Promise<number> {
-  const out = await capture('ffprobe', [
-    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file,
-  ]);
+async function probeDurationMs(file: string, signal?: AbortSignal): Promise<number> {
+  const out = await capture(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file],
+    { signal },
+  );
   const sec = Number(out.trim());
   return Number.isFinite(sec) ? Math.round(sec * 1000) : 0;
 }
@@ -145,12 +407,15 @@ async function probeDurationMs(file: string): Promise<number> {
 // ── 조각 잇기 ───────────────────────────────────────────────
 
 /** 조각을 바이트 그대로 순서대로 이어 붙인다. 스트림으로 흘려 메모리에 다 올리지 않는다 */
-async function concatChunks(chunkFiles: string[], outFile: string): Promise<number> {
+async function concatChunks(chunkFiles: string[], outFile: string, signal?: AbortSignal): Promise<number> {
+  throwIfAborted(signal, 'concat');
   const out = createWriteStream(outFile);
   const closed = once(out, 'close');
   try {
     for (const file of chunkFiles) {
+      throwIfAborted(signal, 'concat');
       for await (const buf of createReadStream(file)) {
+        throwIfAborted(signal, 'concat');
         if (!out.write(buf as Buffer)) await once(out, 'drain');
       }
     }
@@ -236,12 +501,15 @@ function trackWarnings(track: PulledTrack): string[] {
  */
 export async function assembleTake(pulled: PulledTake, options: AssembleOptions): Promise<AssembledFile[]> {
   const log = options.onLog ?? (() => {});
+  const { signal } = options;
   const { take } = pulled;
   const takeLengthMs = take.stoppedAtMs !== null ? take.stoppedAtMs - take.startAtMs : null;
+  throwIfAborted(signal, 'assemble');
   await mkdir(options.workDir, { recursive: true });
 
   const results: AssembledFile[] = [];
   for (const participant of pulled.participants) {
+    throwIfAborted(signal, 'assemble');
     const own = pulled.tracks
       .filter((t) => t.participant.id === participant.id)
       .sort((a, b) => a.meta.startedAtMs - b.meta.startedAtMs);
@@ -252,6 +520,7 @@ export async function assembleTake(pulled: PulledTake, options: AssembleOptions)
     // 조각 잇기 + 재기
     const byKind = new Map<TrackKind, Source[]>();
     for (const track of own) {
+      throwIfAborted(signal, 'assemble');
       if (track.chunkFiles.length === 0) {
         log(`${name}의 ${track.meta.trackId}: 받은 조각이 없어 건너뜁니다.`);
         continue;
@@ -261,8 +530,8 @@ export async function assembleTake(pulled: PulledTake, options: AssembleOptions)
         `${take.id}-${participant.id}-${track.meta.trackId}.${extensionOf(track.meta.mimeType)}`,
       );
       log(`${name}의 ${track.meta.trackId}: 조각 ${track.chunkFiles.length}개 잇는 중`);
-      const bytes = await concatChunks(track.chunkFiles, file);
-      const probe = await probeSource(file);
+      const bytes = await concatChunks(track.chunkFiles, file, signal);
+      const probe = await probeSource(file, signal);
       if (Math.abs(probe.startSec) > 0.001) {
         log(`${name}의 ${track.meta.trackId}: 원본 시각이 ${probe.startSec.toFixed(3)}초에서 시작해 0초로 당겨 씁니다.`);
       }
@@ -276,17 +545,18 @@ export async function assembleTake(pulled: PulledTake, options: AssembleOptions)
 
     const mic = byKind.get('mic');
     if (mic) {
-      const file = await buildMic(mic, takeLengthMs, join(options.outDir, folder, 'mic.wav'), log, name);
+      const file = await buildMic(mic, takeLengthMs, join(options.outDir, folder, 'mic.wav'), log, name, signal);
       if (file) results.push({ ...file, participantId: participant.id, path: `${folder}/mic.wav` });
     }
     const cam = byKind.get('cam');
     if (cam) {
-      const file = await buildCam(cam, takeLengthMs, join(options.outDir, folder, 'cam.mp4'), log, name);
+      const file = await buildCam(cam, takeLengthMs, join(options.outDir, folder, 'cam.mp4'), log, name, signal);
       if (file) results.push({ ...file, participantId: participant.id, path: `${folder}/cam.mp4` });
     }
     const screens = byKind.get('screen') ?? [];
     let nn = 0;
     for (const source of screens) {
+      throwIfAborted(signal, 'assemble');
       if (!source.probe.video) {
         log(`${name}의 ${source.track.meta.trackId}: 영상이 없어 건너뜁니다.`);
         continue;
@@ -295,13 +565,13 @@ export async function assembleTake(pulled: PulledTake, options: AssembleOptions)
       const base = `screen-${String(nn).padStart(2, '0')}.mp4`;
       log(`${name}: ${base} 만드는 중`);
       const out = join(options.outDir, folder, base);
-      await buildScreen(source, out);
+      await buildScreen(source, out, signal);
       results.push({
         participantId: participant.id,
         path: `${folder}/${base}`,
         kind: 'screen',
         startOffsetMs: source.offsetMs,
-        durationMs: await probeDurationMs(out),
+        durationMs: await probeDurationMs(out, signal),
         recordedSkewMs: source.offsetMs,
         warnings: trackWarnings(source.track),
         sourceTrackIds: [source.track.meta.trackId],
@@ -334,6 +604,7 @@ async function buildMic(
   out: string,
   log: (line: string) => void,
   name: string,
+  signal?: AbortSignal,
 ): Promise<Built | null> {
   const warnings: string[] = [];
   const usable = usableSources(
@@ -351,7 +622,7 @@ async function buildMic(
   }
   log(`${name}: mic.wav 만드는 중 (트랙 ${usable.length}개)`);
 
-  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error'];
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-progress', 'pipe:1', '-nostats'];
   const parts: string[] = [];
   usable.forEach((s, i) => {
     args.push('-i', s.file);
@@ -380,12 +651,12 @@ async function buildMic(
     parts.push(`[${last}]anull[aout]`);
   }
   args.push('-filter_complex', parts.join(';'), '-map', '[aout]', '-c:a', 'pcm_s16le', '-ar', String(RATE), '-ac', '1', out);
-  await run('ffmpeg', args);
+  await runProcess('ffmpeg', args, { signal });
 
   return {
     kind: 'mic',
     startOffsetMs: 0,
-    durationMs: await probeDurationMs(out),
+    durationMs: await probeDurationMs(out, signal),
     recordedSkewMs: sources[0].offsetMs,
     warnings,
     sourceTrackIds: usable.map((s) => s.track.meta.trackId),
@@ -398,6 +669,7 @@ async function buildCam(
   out: string,
   log: (line: string) => void,
   name: string,
+  signal?: AbortSignal,
 ): Promise<Built | null> {
   const warnings: string[] = [];
   const usable = usableSources(
@@ -435,7 +707,7 @@ async function buildCam(
   const H = even(big.probe.video!.height);
   const fit = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p`;
 
-  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error'];
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-progress', 'pipe:1', '-nostats'];
   const parts: string[] = [];
   const segs: string[] = [];
   let inputs = 0;
@@ -483,25 +755,25 @@ async function buildCam(
     '-r', String(FPS), '-fps_mode', 'cfr', '-tag:v', 'avc1',
     out,
   );
-  await run('ffmpeg', args);
+  await runProcess('ffmpeg', args, { signal });
 
   return {
     kind: 'cam',
     startOffsetMs: 0,
-    durationMs: await probeDurationMs(out),
+    durationMs: await probeDurationMs(out, signal),
     recordedSkewMs: sources[0].offsetMs,
     warnings,
     sourceTrackIds: usable.map((s) => s.track.meta.trackId),
   };
 }
 
-async function buildScreen(source: Source, out: string): Promise<void> {
+async function buildScreen(source: Source, out: string, signal?: AbortSignal): Promise<void> {
   const { probe } = source;
   const parts = [
     `[0:v:0]fps=${FPS}:start_time=0,` +
       `scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p[vout]`,
   ];
-  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-i', source.file];
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-progress', 'pipe:1', '-nostats', '-i', source.file];
   const maps = ['-map', '[vout]'];
   if (probe.hasAudio) {
     parts.push(`[0:a:0]aresample=${RATE}:async=1:first_pts=0[aout]`);
@@ -514,5 +786,5 @@ async function buildScreen(source: Source, out: string): Promise<void> {
     '-r', String(FPS), '-fps_mode', 'cfr', '-tag:v', 'avc1',
     out,
   );
-  await run('ffmpeg', args);
+  await runProcess('ffmpeg', args, { signal });
 }

@@ -14,7 +14,6 @@ import { runPull } from './index';
 
 export interface SelftestOptions {
   baseUrl: string;
-  adminKey: string;
   people: number;
   seconds: number;
   scenario?: 'default' | 'device-loss';

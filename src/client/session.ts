@@ -409,21 +409,23 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   if (openTake) beginTake(openTake);
 
   const statusTimer = setInterval(() => {
-    const mine = deriveUploadStatus(uploader.snapshot());
+    const upload = uploader.snapshot();
+    const mine = deriveUploadStatus(upload);
     void call.sendSignal({ type: 'upload-status', state: mine.state, lagSec: mine.lagSec }).catch(() => undefined);
     // 재시도 대기 중에는 업로드 큐가 알림을 드물게 주므로 여기서 다시 읽는다(밀린 초가 계속 갱신되게)
-    set({ upload: uploader.snapshot(), peerUpload: refreshPeerUpload() });
+    set({
+      upload,
+      failedUploads: upload.failedCount,
+      authExpired: upload.authExpired,
+      peerUpload: refreshPeerUpload(),
+    });
   }, STATUS_INTERVAL_MS);
 
-  const reconcileUrl = token
-    ? `/api/episodes/${episodeId}?t=${encodeURIComponent(token)}&light=1`
-    : `/api/episodes/${episodeId}?light=1`;
   // 신호를 놓쳤을 때를 대비해 서버 기록과 맞춘다(episode.json이 원본)
   const reconcileTimer = setInterval(async () => {
     try {
-      const status = await fetch(reconcileUrl, { cache: 'no-store' });
-      if (!status.ok) return;
-      const { episode } = (await status.json()) as { episode: Episode };
+      const { episode } = await api.episodeStatus(episodeId, token || undefined, { light: true });
+      if (left) return;
       set({ episode });
       const open = episode.takes.find((t) => t.stoppedAtMs === null);
       if (open) beginTake(open);

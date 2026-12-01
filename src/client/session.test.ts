@@ -313,4 +313,69 @@ describe('startSession', () => {
       await session.leave();
     }
   });
+
+  it('업로더의 failedCount·authExpired 변화가 session 상태에 반영된다', async () => {
+    const { call } = makeFakeCall();
+    let capturedOnChange: ((snapshot: UploadSnapshot) => void) | undefined;
+    let currentSnapshot: UploadSnapshot = {
+      tracks: [],
+      pendingCount: 0,
+      pendingBytes: 0,
+      oldestPendingAgeMs: 0,
+      online: true,
+      failedCount: 0,
+      authExpired: false,
+    };
+    const uploader: Uploader = {
+      async enqueue() {},
+      markTrackEnded() {},
+      async resumePending() {
+        return 0;
+      },
+      snapshot: () => currentSnapshot,
+      dispose() {},
+    };
+
+    const session = await startSession({
+      episodeId: 'ep-test',
+      token: '',
+      check: {
+        displayName: '진행자',
+        mic: makeFakeTrack('audio', 'mic-1'),
+        cam: makeFakeTrack('video', 'cam-1'),
+      },
+      deps: baseDeps({
+        createUploader: (opts) => {
+          capturedOnChange = opts.onChange;
+          return uploader;
+        },
+        connectCall: async () => call,
+      }),
+    });
+
+    try {
+      assert.equal(session.getState().failedUploads, 0);
+      assert.equal(session.getState().authExpired, false);
+      assert.ok(capturedOnChange);
+
+      let notified = 0;
+      const unsubscribe = session.subscribe(() => {
+        notified += 1;
+      });
+
+      currentSnapshot = { ...currentSnapshot, failedCount: 2 };
+      capturedOnChange(currentSnapshot);
+      assert.equal(session.getState().failedUploads, 2);
+      assert.equal(session.getState().authExpired, false);
+
+      currentSnapshot = { ...currentSnapshot, authExpired: true };
+      capturedOnChange(currentSnapshot);
+      assert.equal(session.getState().failedUploads, 2);
+      assert.equal(session.getState().authExpired, true);
+      assert.equal(notified, 2);
+      unsubscribe();
+    } finally {
+      await session.leave();
+    }
+  });
 });

@@ -25,7 +25,6 @@ export interface Db {
   readonly kind: 'sqlite' | 'd1-gateway';
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<DbQueryResult<T>>;
   execute(sql: string, params?: unknown[]): Promise<number>;
-  batch(statements: { sql: string; params?: unknown[] }[]): Promise<DbQueryResult[]>;
 }
 
 const RETURNS_ROWS = /(?:^\s*(?:SELECT|WITH|PRAGMA)\b|\bRETURNING\b)/i;
@@ -76,17 +75,6 @@ function sqliteDb(file: string): Db {
     async execute(sql: string, params: unknown[] = []) {
       return runOne(sql, params).changes;
     },
-    async batch(statements) {
-      conn.exec('BEGIN');
-      try {
-        const out = statements.map((s) => runOne(s.sql, s.params ?? []));
-        conn.exec('COMMIT');
-        return out;
-      } catch (error) {
-        conn.exec('ROLLBACK');
-        throw error;
-      }
-    },
   };
 }
 
@@ -116,15 +104,6 @@ function d1GatewayDb(config: Extract<Env['db'], { kind: 'd1-gateway' }>): Db {
     async execute(sql: string, params: unknown[] = []) {
       const res = await post<DbQueryResult>('/query', { sql, params: params.map((v) => (v === undefined ? null : v)) });
       return res.changes ?? 0;
-    },
-    async batch(statements) {
-      const res = await post<{ results: DbQueryResult[] }>('/batch', {
-        statements: statements.map((s) => ({
-          sql: s.sql,
-          params: (s.params ?? []).map((v) => (v === undefined ? null : v)),
-        })),
-      });
-      return res.results;
     },
   };
 }
@@ -365,6 +344,11 @@ export async function listOwnerEpisodeAccess(ownerId: string): Promise<EpisodeAc
     [ownerId],
   );
   return results.map(toEpisodeAccess);
+}
+
+/** UTC 기준 해당 월 1일 00:00:00.000 시각(ms) */
+export function monthStartMs(now = new Date()): number {
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0);
 }
 
 export async function countOwnerEpisodesSince(ownerId: string, sinceMs: number): Promise<number> {

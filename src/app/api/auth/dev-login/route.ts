@@ -1,19 +1,12 @@
 // POST /api/auth/dev-login — 로컬 개발·E2E 전용 우회 로그인. Vercel 환경에서는 무조건 404 fail-closed.
-import { timingSafeEqual } from 'node:crypto';
 import { SESSION_COOKIE_NAME, buildSetCookieHeader, signSessionToken } from '@/server/auth';
 import { upsertGoogleUser } from '@/server/db';
 import { loadEnv } from '@/server/env';
 import { HttpError, handle, json, readJson } from '@/server/http';
+import { safeEqual } from '@/server/token';
 import type { DevLoginRequest, DevLoginResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
-
-function safeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
 
 export async function POST(request: Request): Promise<Response> {
   return handle(async () => {

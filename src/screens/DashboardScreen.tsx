@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   Check,
@@ -14,22 +15,20 @@ import {
   LogOut,
   Plus,
   Radio,
+  RefreshCw,
   Shield,
   Users,
+  X,
 } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
+import { formatDateTime } from '@/shared/summary';
 import type { BetaApplication, EpisodeWithLinks, MeResponse } from '@/shared/types';
 import { BetaApplyScreen } from './BetaApplyScreen';
 
 type QuotaInfo = NonNullable<MeResponse['quota']>;
-
-function shortDate(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
 
 export function DashboardScreen(): React.ReactNode {
   const [origin, setOrigin] = useState('');
@@ -45,6 +44,10 @@ export function DashboardScreen(): React.ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [rotateTarget, setRotateTarget] = useState<{ id: string; name: string } | null>(null);
+  const [rotating, setRotating] = useState(false);
+  const [rotateError, setRotateError] = useState<string | null>(null);
+  const [rotateNotice, setRotateNotice] = useState<string | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -53,6 +56,15 @@ export function DashboardScreen(): React.ReactNode {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!rotateTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !rotating) setRotateTarget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rotateTarget, rotating]);
 
   const loadMe = useCallback(async () => {
     setMeError(null);
@@ -118,6 +130,9 @@ export function DashboardScreen(): React.ReactNode {
       setCreated(null);
       setError(null);
       setQuota(null);
+      setRotateTarget(null);
+      setRotateError(null);
+      setRotateNotice(null);
       setMe((prev) =>
         prev
           ? { ...prev, user: null, application: null, quota: null }
@@ -163,6 +178,37 @@ export function DashboardScreen(): React.ReactNode {
       copiedTimer.current = setTimeout(() => setCopied(null), 1800);
     } catch {
       setError('복사하지 못했습니다. 주소를 직접 선택해 복사해 주세요.');
+    }
+  };
+
+  const openRotateModal = (id: string, episodeName: string) => {
+    setRotateError(null);
+    setRotateTarget({ id, name: episodeName });
+  };
+
+  const handleConfirmRotate = async () => {
+    if (!rotateTarget || rotating) return;
+    const target = rotateTarget;
+    setRotating(true);
+    setRotateError(null);
+    try {
+      const res = await api.rotateInvite(target.id);
+      setEpisodes((prev) =>
+        prev ? prev.map((item) => (item.episode.id === target.id ? { ...item, guestPath: res.guestPath } : item)) : prev,
+      );
+      setCreated((prev) => (prev && prev.episode.id === target.id ? { ...prev, guestPath: res.guestPath } : prev));
+      setCopied((prev) => (prev === `guest-${target.id}` || prev === 'new-guest' ? null : prev));
+      setRotateTarget(null);
+      setRotateNotice(`"${target.name}" 회차의 게스트 링크를 재발급했습니다. 새 링크를 공유해 주세요.`);
+    } catch (err) {
+      if (err instanceof ApiCallError && err.status === 401) {
+        setRotateTarget(null);
+        handleApiError(err);
+        return;
+      }
+      setRotateError(err instanceof Error ? err.message : '게스트 링크를 재발급하지 못했습니다.');
+    } finally {
+      setRotating(false);
     }
   };
 
@@ -416,18 +462,29 @@ export function DashboardScreen(): React.ReactNode {
                     {full(created.guestPath)}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void copy('new-guest', full(created.guestPath))}
-                  className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:self-end ${
-                    copied === 'new-guest'
-                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/[0.14] bg-[#1C1C22] text-zinc-100 hover:bg-[#26262E]'
-                  }`}
-                >
-                  {copied === 'new-guest' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copied === 'new-guest' ? '복사됨' : '복사'}</span>
-                </button>
+                <div className="flex shrink-0 items-center gap-2 sm:self-end">
+                  <button
+                    type="button"
+                    onClick={() => void copy('new-guest', full(created.guestPath))}
+                    className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+                      copied === 'new-guest'
+                        ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                        : 'border-white/[0.14] bg-[#1C1C22] text-zinc-100 hover:bg-[#26262E]'
+                    }`}
+                  >
+                    {copied === 'new-guest' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copied === 'new-guest' ? '복사됨' : '복사'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rotate-invite-created"
+                    onClick={() => openRotateModal(created.episode.id, created.episode.name)}
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-transparent px-3 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-zinc-100"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>게스트 링크 재발급</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -445,6 +502,26 @@ export function DashboardScreen(): React.ReactNode {
               )}
             </div>
           </div>
+
+          {rotateNotice && (
+            <div
+              data-testid="rotate-invite-notice"
+              className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200"
+            >
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>{rotateNotice}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="알림 닫기"
+                onClick={() => setRotateNotice(null)}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-emerald-300/80 transition-colors hover:bg-emerald-500/20 hover:text-emerald-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141418]">
             {episodes === null ? (
@@ -481,8 +558,8 @@ export function DashboardScreen(): React.ReactNode {
                             <div className="font-medium text-zinc-100">{episode.name}</div>
                             <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{episode.id}</div>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-zinc-400">
-                            {shortDate(episode.createdAtMs)}
+                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums whitespace-nowrap text-zinc-400">
+                            {formatDateTime(episode.createdAtMs)}
                           </td>
                           <td className="px-4 py-3.5">
                             {hasTakes ? (
@@ -516,6 +593,15 @@ export function DashboardScreen(): React.ReactNode {
                                 {isCopied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
                                 <span>{isCopied ? '복사됨' : '게스트 링크 복사'}</span>
                               </button>
+                              <button
+                                type="button"
+                                data-testid={`rotate-invite-${episode.id}`}
+                                onClick={() => openRotateModal(episode.id, episode.name)}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-100"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                                <span>게스트 링크 재발급</span>
+                              </button>
                               <a
                                 href={`/${episode.id}/result`}
                                 className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
@@ -542,6 +628,86 @@ export function DashboardScreen(): React.ReactNode {
         {/* 완료 웹훅 (AI 에이전트 연동) */}
         <WebhookSettingsCard />
       </main>
+
+      {/* 게스트 초대 링크 재발급 확인 모달 */}
+      {rotateTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rotate-invite-title"
+          data-testid="rotate-invite-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !rotating) setRotateTarget(null);
+          }}
+        >
+          <div className="w-full max-w-[440px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141418] shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <h2 id="rotate-invite-title" className="text-sm font-semibold text-zinc-100">
+                  게스트 링크를 재발급할까요?
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="닫기"
+                disabled={rotating}
+                onClick={() => setRotateTarget(null)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 disabled:opacity-40"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0B0B0E] px-3.5 py-2.5 text-xs">
+                <div className="font-medium text-zinc-100">{rotateTarget.name}</div>
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{rotateTarget.id}</div>
+              </div>
+
+              <div className="space-y-2 text-xs leading-relaxed text-zinc-400">
+                <p>
+                  재발급하면 <strong className="font-medium text-zinc-200">기존 게스트 초대 링크는 즉시 무효화</strong>
+                  되어 더 이상 새 게스트가 입장할 수 없습니다.
+                </p>
+                <p>
+                  단, <strong className="font-medium text-zinc-200">이미 입장해 녹화 중인 참가자의 세션</strong>은
+                  만료 전까지 유지됩니다. 재발급 후 새 링크를 게스트에게 다시 전달해 주세요.
+                </p>
+              </div>
+
+              {rotateError && (
+                <div className="flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{rotateError}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={rotating}
+                  onClick={() => setRotateTarget(null)}
+                  className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:opacity-45"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-rotate-invite"
+                  disabled={rotating}
+                  onClick={() => void handleConfirmRotate()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4F4F6] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
+                >
+                  {rotating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  <span>{rotating ? '재발급 중…' : '게스트 링크 재발급'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
