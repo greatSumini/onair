@@ -16,7 +16,7 @@ export function ProblemStorySection() {
             <div>
               <p className="font-mono text-xs tracking-[0.14em] text-amber-400/90">WHY PODROOM</p>
               <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
-                Zoom 녹화는 쉽지만,
+                아무렇게나 녹화하면,
                 <br />
                 편집에서 두 배로 고생합니다.
               </h2>
