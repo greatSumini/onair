@@ -1,26 +1,40 @@
 'use client';
-// 마이크 입력 크기를 막대로 보여 준다(입장 전 점검). 시안 2-check.html의 입력 막대.
+// 마이크 입력 크기를 24세그먼트 방송용 LED VU 미터로 표시한다(입장 전 점검).
 import { useEffect, useRef } from 'react';
 
 export interface LevelMeterProps {
-  /** 없으면 빈 막대 */
+  /** 없으면 꺼진 LED 막대 */
   track: MediaStreamTrack | null;
 }
 
-/** 이 dB 이하는 빈 막대, 0dB가 꽉 찬 막대 */
-const FLOOR_DB = -60;
-/** 막대가 내려갈 때 프레임마다 남기는 비율(올라갈 때는 바로 따라간다) */
-const FALL = 0.85;
+const SEGMENTS = 24;
+/** 이 dB 이하는 0, 0dB가 최대 */
+const FLOOR_DB = -58;
+/** 내려갈 때 프레임마다 남기는 비율 */
+const FALL = 0.84;
 
-/** AudioContext + AnalyserNode로 RMS를 재서 requestAnimationFrame마다 막대 너비를 바꾼다. 언마운트 때 컨텍스트를 닫는다. 트랙은 stop 하지 않는다 */
-export function LevelMeter(props: LevelMeterProps): React.ReactNode {
-  const { track } = props;
-  const barRef = useRef<HTMLElement | null>(null);
+function activeColor(index: number): string {
+  if (index >= 21) return '#ef4444'; // 피크 레드
+  if (index >= 16) return '#f59e0b'; // 주의 앰버
+  return '#34d399'; // 적정 에메랄드
+}
+
+const DIM_COLOR = 'rgba(255, 255, 255, 0.08)';
+
+export function LevelMeter({ track }: LevelMeterProps): React.ReactNode {
+  const segRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    bar.style.width = '0%';
+    const paint = (ratio: number) => {
+      const lit = Math.round(ratio * SEGMENTS);
+      for (let i = 0; i < SEGMENTS; i++) {
+        const el = segRefs.current[i];
+        if (!el) continue;
+        el.style.backgroundColor = i < lit ? activeColor(i) : DIM_COLOR;
+      }
+    };
+
+    paint(0);
     if (!track || track.readyState === 'ended') return;
 
     const context = new AudioContext();
@@ -30,7 +44,7 @@ export function LevelMeter(props: LevelMeterProps): React.ReactNode {
     source.connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
 
-    // 사용자 동작 전에 만든 컨텍스트는 멈춰 있을 수 있어 첫 클릭·키 입력에서 다시 깨운다
+    // 사용자 동작 전에 만든 컨텍스트는 멈춰 있을 수 있어 첫 클릭·키 입력에서 깨운다
     const resume = () => void context.resume().catch(() => {});
     if (context.state === 'suspended') {
       resume();
@@ -50,7 +64,7 @@ export function LevelMeter(props: LevelMeterProps): React.ReactNode {
         target = Math.min(1, Math.max(0, (db - FLOOR_DB) / -FLOOR_DB));
       }
       level = target > level ? target : level * FALL + target * (1 - FALL);
-      bar.style.width = `${(level * 100).toFixed(1)}%`;
+      paint(level);
       frame = requestAnimationFrame(tick);
     });
 
@@ -60,13 +74,25 @@ export function LevelMeter(props: LevelMeterProps): React.ReactNode {
       window.removeEventListener('keydown', resume);
       source.disconnect();
       void context.close().catch(() => {});
-      bar.style.width = '0%';
+      paint(0);
     };
   }, [track]);
 
   return (
-    <div className="meter" title="마이크 입력 크기" aria-hidden="true">
-      <i ref={barRef} style={{ width: '0%' }} />
+    <div className="flex items-center gap-2.5" title="마이크 입력 크기" aria-hidden="true">
+      <div className="grid flex-1 grid-cols-24 gap-[3px]">
+        {Array.from({ length: SEGMENTS }, (_, i) => (
+          <span
+            key={i}
+            ref={(el) => {
+              segRefs.current[i] = el;
+            }}
+            className="h-2 rounded-[2px] transition-colors duration-75"
+            style={{ backgroundColor: DIM_COLOR }}
+          />
+        ))}
+      </div>
+      <span className="shrink-0 text-[11px] text-zinc-500">{track ? '입력 감지' : '대기'}</span>
     </div>
   );
 }

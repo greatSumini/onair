@@ -1,6 +1,7 @@
 'use client';
 // 화면 공유 시험 — 입장 전에 창 하나를 골라 보게 해서 맥의 화면 기록 권한을 미리 받는다.
 import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, MonitorUp } from 'lucide-react';
 import { pickScreen, type PickedScreen } from '@/client/screen-share';
 
 const PREVIEW_MS = 3000;
@@ -12,10 +13,6 @@ type Phase =
   | { kind: 'ok' }
   | { kind: 'warn'; message: string };
 
-/**
- * 버튼 [화면 공유 시험] → pickScreen() → 성공하면 작은 미리보기를 3초 보여 주고 stop, "화면 공유 가능" 표시.
- * null이면 "창이나 탭을 골라 주세요", throw면 그 메시지를 그대로 보여 준다. 선택 사항이라 실패해도 입장을 막지 않는다.
- */
 export function ScreenShareTest(): React.ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const pickedRef = useRef<PickedScreen | null>(null);
@@ -38,7 +35,6 @@ export function ScreenShareTest(): React.ReactNode {
     };
   }, []);
 
-  // 미리보기 영상 연결
   useEffect(() => {
     const video = videoRef.current;
     const picked = pickedRef.current;
@@ -78,52 +74,65 @@ export function ScreenShareTest(): React.ReactNode {
     setPhase({ kind: 'preview' });
   };
 
-  let dot = 'dot';
-  let right: React.ReactNode = null;
-  let sub: React.ReactNode = <span className="muted small">선택 사항입니다. 미리 해 두면 녹화 중에 권한을 묻지 않습니다</span>;
-  if (phase.kind === 'picking') {
-    sub = <span className="muted small">공유할 창이나 탭을 골라 주세요</span>;
-  } else if (phase.kind === 'preview') {
-    dot = 'dot ok';
-    sub = (
-      <video
-        ref={videoRef}
-        autoPlay
-        muted
-        playsInline
-        style={{ display: 'block', marginTop: 6, width: 160, height: 90, objectFit: 'contain', background: '#000', borderRadius: 6 }}
-      />
-    );
-  } else if (phase.kind === 'ok') {
-    dot = 'dot ok';
-    sub = null;
-    right = <span className="ok small">OK</span>;
-  } else if (phase.kind === 'warn') {
-    dot = 'dot warn';
-    sub = <span className="muted small">{phase.message}</span>;
-  }
+  const iconBox =
+    phase.kind === 'ok' || phase.kind === 'preview'
+      ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-400'
+      : phase.kind === 'warn'
+        ? 'border-amber-500/30 bg-amber-500/12 text-amber-400'
+        : 'border-white/[0.08] bg-white/[0.04] text-zinc-400';
 
   return (
-    <div className="check">
-      <span className={dot} style={dot === 'dot' ? { background: '#3a3c44' } : undefined} />
-      <span className="what">
-        {phase.kind === 'ok' ? '화면 공유 가능' : '화면 공유 시험'}
-        {sub && (
-          <>
-            <br />
-            {sub}
-          </>
+    <div className="flex items-center gap-3 px-4 py-3.5">
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${iconBox}`}>
+        {phase.kind === 'ok' ? (
+          <Check className="h-4 w-4" />
+        ) : phase.kind === 'warn' ? (
+          <AlertTriangle className="h-4 w-4" />
+        ) : (
+          <MonitorUp className="h-4 w-4" />
         )}
-      </span>
-      {right ?? (
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="text-[13.5px] font-medium text-zinc-100">
+          {phase.kind === 'ok' ? '화면 공유 준비됨' : '화면 공유 시험'}
+        </div>
+        {phase.kind === 'preview' ? (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className="mt-2 aspect-video w-36 rounded-lg border border-white/[0.12] bg-black object-contain"
+          />
+        ) : (
+          <div className="mt-0.5 text-xs leading-snug text-zinc-400">
+            {phase.kind === 'picking' ? (
+              '공유할 창이나 탭을 선택해 주세요'
+            ) : phase.kind === 'ok' ? (
+              <span className="text-emerald-400">권한이 정상 확인되었습니다</span>
+            ) : phase.kind === 'warn' ? (
+              <span className="text-amber-300">{phase.message}</span>
+            ) : (
+              '미리 권한을 확인하면 녹화 중 방해가 없습니다'
+            )}
+          </div>
+        )}
+      </div>
+
+      {phase.kind === 'ok' ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+          확인됨
+        </span>
+      ) : (
         <button
           type="button"
-          className="btn"
           data-testid="screen-share-test"
           disabled={phase.kind === 'picking' || phase.kind === 'preview'}
           onClick={() => void start()}
+          className="inline-flex h-8 shrink-0 items-center rounded-lg border border-white/[0.1] bg-[#1A1A20] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-[#24242C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          시험
+          {phase.kind === 'preview' ? '확인 중…' : '시험'}
         </button>
       )}
     </div>

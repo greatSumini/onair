@@ -1,40 +1,131 @@
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; background: #111214; color: #e8e8ea; font-size: 15px; min-height: 100vh; }
-.top { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid #26272b; }
-.top .title { font-weight: 600; }
-.top .right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
-.muted { color: #8b8c92; }
-.small { font-size: 13px; }
-.wrap { max-width: 960px; margin: 48px auto; padding: 0 24px; }
-h1 { font-size: 24px; margin-bottom: 8px; }
-h2 { font-size: 16px; margin: 28px 0 12px; }
-.card { background: #1a1b1e; border: 1px solid #26272b; border-radius: 12px; padding: 20px; }
-.row { display: flex; gap: 12px; align-items: center; }
-.grow { flex: 1; }
-label { display: block; font-size: 13px; color: #8b8c92; margin-bottom: 6px; }
-input, select { width: 100%; background: #111214; border: 1px solid #33343a; border-radius: 8px; padding: 10px 12px; color: #e8e8ea; font-size: 15px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border-radius: 8px; border: 1px solid #33343a; background: #222327; color: #e8e8ea; font-size: 14px; white-space: nowrap; }
-.btn.primary { background: #e8e8ea; color: #111214; border-color: #e8e8ea; font-weight: 600; }
-.btn.danger { background: #d8433a; border-color: #d8433a; color: #fff; font-weight: 600; }
-.btn.lg { padding: 14px 24px; font-size: 16px; }
-.ok { color: #4cc38a; } .warn { color: #f2b13d; } .bad { color: #ff6b5f; }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.dot.ok { background: #4cc38a; } .dot.warn { background: #f2b13d; } .dot.bad { background: #ff6b5f; } .dot.rec { background: #ff3b30; }
-.rec { color: #ff6b5f; font-weight: 600; font-variant-numeric: tabular-nums; }
-.meter { height: 8px; background: #26272b; border-radius: 4px; overflow: hidden; }
-.meter > i { display: block; height: 100%; background: #4cc38a; }
-.bar { height: 10px; background: #26272b; border-radius: 5px; overflow: hidden; }
-.bar > i { display: block; height: 100%; background: #e8e8ea; }
-.video { background: linear-gradient(160deg, #2a2c33, #1c1d22); border-radius: 12px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
-.video .face { width: 96px; height: 96px; border-radius: 50%; background: #3a3c44; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600; color: #b9bac0; }
-.video .name { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; font-size: 13px; }
-.video.speaking { outline: 3px solid #4cc38a; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #26272b; font-size: 14px; }
-th { color: #8b8c92; font-weight: 500; font-size: 13px; }
-td.num { font-variant-numeric: tabular-nums; }
-.check { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #26272b; }
-.check:last-child { border-bottom: 0; }
-.check .what { flex: 1; }
-.note { background: #22262a; border-left: 3px solid #f2b13d; padding: 10px 12px; border-radius: 6px; font-size: 13px; }
-.tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #26272b; color: #b9bac0; }
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, var(--font-geist), -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    letter-spacing: -0.015em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    background-color: #09090b;
+    color: #f4f4f6;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #09090b;
+    color: #f4f4f6;
+  }
+
+  select option {
+    background-color: #141418;
+    color: #f4f4f6;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+/* 스튜디오 미세 애니메이션 */
+@keyframes rec-pulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes upload-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes eq-bounce {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-rec-pulse {
+  animation: rec-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-upload-shimmer {
+  animation: upload-shimmer 1.8s ease-in-out infinite;
+}
+
+.animate-countdown-pop {
+  animation: countdown-pop 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eq-bar-1 {
+  animation: eq-bounce 680ms ease-in-out infinite;
+  transform-origin: bottom;
+}
+.eq-bar-2 {
+  animation: eq-bounce 520ms ease-in-out 140ms infinite;
+  transform-origin: bottom;
+}
+.eq-bar-3 {
+  animation: eq-bounce 620ms ease-in-out 260ms infinite;
+  transform-origin: bottom;
+}
+
+/* 녹화실 16:9 카메라 그리드 — 어떤 창 크기에서도 잘림·세로 늘림 없이 중앙 정렬 */
+.room-tile-1 {
+  width: min(100%, 1040px, calc((100vh - 168px) * 16 / 9));
+}
+.room-tile-2 {
+  width: min(calc((100% - 16px) / 2), calc((100vh - 168px) * 16 / 9));
+}
+.room-tile-pyramid {
+  width: min(calc((100% - 16px) / 2), calc((100vh - 184px) / 2 * 16 / 9));
+}
+.room-tile-dense {
+  width: min(calc((100% - 32px) / 3), calc((100vh - 184px) / 2 * 16 / 9));
+}
+
+/* 커스텀 다크 스크롤바 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

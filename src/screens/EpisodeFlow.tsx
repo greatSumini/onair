@@ -1,9 +1,12 @@
 'use client';
 // 회차 링크로 들어온 사람의 흐름: 입장 전 점검 → 녹화실 → 녹화 끝. 장치·녹화 상태를 잃지 않게 한 페이지 안에서 화면만 바꾼다.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { api } from '@/client/api';
 import { startSession, type Session } from '@/client/session';
 import { deriveUploadStatus } from '@/client/upload-status';
+import { StateMessage } from '@/components/ui/StateMessage';
+import { TopBar } from '@/components/ui/TopBar';
 import type { EpisodeStatus } from '@/shared/types';
 import { CheckScreen, type CheckResult } from './CheckScreen';
 import { DoneScreen } from './DoneScreen';
@@ -16,16 +19,17 @@ export interface EpisodeFlowProps {
 
 type Stage = 'loading' | 'check' | 'joining' | 'room' | 'done';
 
-function Message({ title, body }: { title: string; body?: string }) {
-  return (
-    <div className="wrap" style={{ paddingTop: 120, textAlign: 'center' }}>
-      <h1>{title}</h1>
-      {body && <p className="muted" style={{ marginTop: 12 }}>{body}</p>}
-    </div>
-  );
-}
-
-function Live({ session, stage, setStage, resultPath }: { session: Session; stage: Stage; setStage: (s: Stage) => void; resultPath: string | null }) {
+function Live({
+  session,
+  stage,
+  setStage,
+  resultPath,
+}: {
+  session: Session;
+  stage: Stage;
+  setStage: (s: Stage) => void;
+  resultPath: string | null;
+}) {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const shownTakeId = useRef<string | null>(null);
 
@@ -97,21 +101,43 @@ export function EpisodeFlow({ episodeId, token }: EpisodeFlowProps): React.React
     }
   };
 
-  if (stage === 'loading') return error ? <Message title="들어갈 수 없습니다" body={error} /> : <Message title="불러오는 중" />;
+  if (stage === 'loading') {
+    return (
+      <>
+        <TopBar title="녹화실" />
+        {error ? (
+          <StateMessage kind="error" title="들어갈 수 없습니다" body={error} />
+        ) : (
+          <StateMessage kind="loading" title="회차 정보를 불러오는 중" body="잠시만 기다려 주세요." />
+        )}
+      </>
+    );
+  }
   if (!status) return null;
   if (stage === 'check') {
     return (
       <>
         {error && (
-          <div className="warn" style={{ padding: '12px 24px' }} data-testid="enter-error">
-            {error}
+          <div
+            data-testid="enter-error"
+            className="flex items-center justify-center gap-2 border-b border-red-500/30 bg-red-500/12 px-5 py-2.5 text-xs font-medium text-red-200"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <span>{error}</span>
           </div>
         )}
         <CheckScreen episodeName={status.episode.name} role={status.role} onReady={enter} />
       </>
     );
   }
-  if (stage === 'joining' || !session) return <Message title="입장하는 중" />;
+  if (stage === 'joining' || !session) {
+    return (
+      <>
+        <TopBar title={status.episode.name} subtitle="연결 중" role={status.role} />
+        <StateMessage kind="loading" title="녹화실에 입장하는 중" body="통화 연결과 시각 동기화를 준비하고 있습니다." />
+      </>
+    );
+  }
   return (
     <Live
       session={session}

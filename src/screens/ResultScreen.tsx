@@ -1,7 +1,20 @@
 'use client';
-// 화면 5 — 회차 결과(진행자). 올라온 트랙 현황과 받기 명령을 보여 준다. 시안: mockups/5-result.html
+// 화면 5 — 회차 결과(진행자). KPI 요약 카드 · 참가자×트랙 표 · CLI 받기 명령.
 import { useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Clock,
+  Copy,
+  HardDrive,
+  Terminal,
+} from 'lucide-react';
 import { api } from '@/client/api';
+import { Avatar } from '@/components/ui/Avatar';
+import { StateMessage } from '@/components/ui/StateMessage';
+import { TopBar } from '@/components/ui/TopBar';
 import { deriveTakeSummary, formatBytes, formatDuration } from '@/shared/summary';
 import type { EpisodeStatus, Take, TrackKind, TrackStatus } from '@/shared/types';
 
@@ -16,22 +29,26 @@ const STOP_GRACE_MS = 30_000;
 /** 25fps 1프레임. 이 안이면 시각 맞춤이 정상 */
 const SKEW_OK_MS = 40;
 
-const STYLE = `
-button.btn, a.btn { cursor: pointer; font-family: inherit; text-decoration: none; }
-.res-stat .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.res-tabs { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
-.res-tabs .btn.on { background: #e8e8ea; color: #111214; border-color: #e8e8ea; font-weight: 600; }
-.res-cmd { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; background: #111214; border: 1px solid #33343a; border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-`;
-
 const KINDS: TrackKind[] = ['mic', 'cam', 'screen'];
 const KIND_LABEL: Record<TrackKind, string> = { mic: '마이크', cam: '카메라', screen: '화면 공유' };
 
 type CellState = 'done' | 'uploading' | 'broken';
-const STATE_LABEL: Record<CellState, { text: string; cls: string }> = {
-  done: { text: '완료', cls: 'ok' },
-  uploading: { text: '올리는 중', cls: 'warn' },
-  broken: { text: '끊김', cls: 'bad' },
+const STATE_STYLE: Record<CellState, { text: string; pill: string; dot: string }> = {
+  done: {
+    text: '완료',
+    pill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
+    dot: 'bg-emerald-400',
+  },
+  uploading: {
+    text: '올리는 중',
+    pill: 'border-amber-500/30 bg-amber-500/12 text-amber-300',
+    dot: 'bg-amber-400',
+  },
+  broken: {
+    text: '끊김',
+    pill: 'border-red-500/30 bg-red-500/12 text-red-300',
+    dot: 'bg-red-400',
+  },
 };
 /** 클수록 나쁘다 */
 const STATE_RANK: Record<CellState, number> = { done: 0, uploading: 1, broken: 2 };
@@ -40,7 +57,6 @@ function trackKind(track: TrackStatus): TrackKind {
   return track.meta?.kind ?? (track.trackId.split('-')[0] as TrackKind);
 }
 
-/** 완료: chunkCount와 올라온 조각 수가 같음 / 끊김: take가 멈췄는데 chunkCount가 없음 / 그 밖은 올리는 중 */
 function trackState(track: TrackStatus, take: Take, serverNowMs: number): CellState {
   const chunkCount = track.meta?.chunkCount ?? null;
   if (chunkCount !== null && track.uploadedChunks >= chunkCount) return 'done';
@@ -100,32 +116,13 @@ function buildRows(status: EpisodeStatus, take: Take): Row[] {
 const fmtBytes = (n: number) => (n > 0 ? formatBytes(n) : '0KB');
 const fmtSkew = (ms: number) => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(Math.round(ms))}ms`;
 
-function Stat({ label, value, cls }: { label: string; value: string; cls?: string }) {
-  return (
-    <div className="res-stat">
-      <div className="muted small">{label}</div>
-      <div className={`v ${cls ?? ''}`}>{value}</div>
-    </div>
-  );
-}
-
-/**
- * - api.episodeStatus를 5초마다 다시 불러 갱신한다(진행 중인 업로드가 보이게). role이 host가 아니면 "진행자 링크로 열어 주세요".
- * - take 고르기(여러 개면 탭, 기본은 마지막). 요약 줄: 길이 · 최대 어긋남 · 용량 (deriveTakeSummary).
- * - 사람×트랙 표: 행=참가자(표시 이름), 열=마이크·카메라·화면 공유. 칸에는 조각 수·용량과 상태
- *   (완료: meta.chunkCount와 올라온 조각 수가 같음 / 올리는 중 / 끊김: take가 멈췄는데 chunkCount가 null).
- * - 받기 명령을 코드 블록 + [복사]로: `pnpm cli pull {episodeId}` (take가 여러 개면 `--take {takeId}`).
- *   시안의 "결과 폴더 받기" 버튼 자리다 — 웹 다운로드는 없다.
- */
-export function ResultScreen(props: ResultScreenProps): React.ReactNode {
-  const { episodeId, token } = props;
+export function ResultScreen({ episodeId, token }: ResultScreenProps): React.ReactNode {
   const [status, setStatus] = useState<EpisodeStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedTakeId, setPickedTakeId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 마운트 후에만 불러오고, 5초마다 다시 불러온다
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -154,143 +151,288 @@ export function ResultScreen(props: ResultScreenProps): React.ReactNode {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 1500);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1800);
     } catch {
       setError('복사하지 못했습니다. 명령을 직접 선택해 복사해 주세요.');
     }
   };
 
   const top = (
-    <div className="top">
-      <span className="title">{status?.episode.name ?? '회차 결과'}</span>
-      <span className="muted small">결과 · 진행자</span>
-    </div>
+    <TopBar
+      title={status?.episode.name ?? '회차 결과'}
+      subtitle="결과"
+      role="host"
+      homeHref="/"
+      right={
+        <>
+          {status && status.role === 'host' && (
+            <span className="hidden items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              5초마다 갱신
+            </span>
+          )}
+          <a
+            href="/"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-zinc-100"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>회차 목록</span>
+          </a>
+        </>
+      }
+    />
   );
 
-  const message = (title: string, body?: string) => (
-    <>
-      <style>{STYLE}</style>
-      {top}
-      <div className="wrap" style={{ paddingTop: 72, textAlign: 'center' }}>
-        <h1>{title}</h1>
-        {body && <p className="muted" style={{ marginTop: 12 }}>{body}</p>}
+  if (!status) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        {top}
+        {error ? (
+          <StateMessage kind="error" title="결과를 열 수 없습니다" body={error} />
+        ) : (
+          <StateMessage kind="loading" title="회차 결과를 불러오는 중" body="트랙 업로드 현황을 확인하고 있습니다." />
+        )}
       </div>
-    </>
-  );
+    );
+  }
 
-  if (!status) return error ? message('결과를 열 수 없습니다', error) : message('불러오는 중');
-  if (status.role !== 'host') return message('진행자 링크로 열어 주세요', '회차 결과는 진행자만 볼 수 있습니다.');
+  if (status.role !== 'host') {
+    return (
+      <div className="flex min-h-screen flex-col">
+        {top}
+        <StateMessage kind="error" title="진행자 링크로 열어 주세요" body="회차 결과는 진행자만 볼 수 있습니다." />
+      </div>
+    );
+  }
 
   const takes = status.episode.takes;
-  if (takes.length === 0) return message('아직 녹화가 없습니다', '녹화실에서 녹화를 시작하면 여기에 트랙이 쌓입니다.');
+  if (takes.length === 0) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        {top}
+        <StateMessage
+          kind="empty"
+          title="아직 녹화가 없습니다"
+          body="녹화실에서 녹화를 시작하면 참가자별 원본 트랙이 이곳에 쌓입니다."
+        />
+      </div>
+    );
+  }
 
   const take = takes.find((t) => t.id === pickedTakeId) ?? takes[takes.length - 1];
   const summary = deriveTakeSummary(take, status.tracks);
   const rows = buildRows(status, take);
+  const totalTrackCount = status.tracks.filter((t) => t.takeId === take.id).length;
+  const skewOk = summary.maxSkewMs !== null && summary.maxSkewMs <= SKEW_OK_MS;
   const command = `pnpm cli pull ${episodeId}${takes.length > 1 ? ` --take ${take.id}` : ''}`;
 
   return (
-    <>
-      <style>{STYLE}</style>
+    <div className="flex min-h-screen flex-col">
       {top}
-      <div className="wrap" style={{ maxWidth: 1000 }}>
-        {error && (
-          <p className="note" style={{ marginBottom: 16 }}>
-            새로 불러오지 못했습니다: {error}
-          </p>
-        )}
 
-        {takes.length > 1 && (
-          <div className="res-tabs" style={{ marginTop: 0, marginBottom: 24 }}>
-            {takes.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`btn ${t.id === take.id ? 'on' : ''}`}
-                onClick={() => setPickedTakeId(t.id)}
-              >
-                {i + 1}번째 녹화 <span className="small" style={{ opacity: 0.7 }}>{t.id}</span>
-              </button>
-            ))}
+      <main className="mx-auto w-full max-w-[980px] flex-1 space-y-7 px-6 py-10">
+        {error && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>새로 불러오지 못했습니다: {error}</span>
           </div>
         )}
 
-        <div className="row" style={{ gap: 32 }}>
-          <Stat label="녹화 길이" value={summary.durationMs === null ? '녹화 중' : formatDuration(summary.durationMs)} />
-          <Stat
-            label="시각 맞춤"
-            value={summary.maxSkewMs === null ? '—' : `최대 어긋남 ${Math.round(summary.maxSkewMs)}ms`}
-            cls={summary.maxSkewMs === null ? 'muted' : summary.maxSkewMs <= SKEW_OK_MS ? 'ok' : 'warn'}
-          />
-          <Stat label="전체 용량" value={fmtBytes(summary.totalBytes)} />
-        </div>
+        {/* 멀티 테이크 세그먼트 탭 */}
+        {takes.length > 1 && (
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#111114] p-1">
+            {takes.map((t, i) => {
+              const active = t.id === take.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setPickedTakeId(t.id)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[#F4F4F6] font-semibold text-[#09090B]'
+                      : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                  }`}
+                >
+                  <span>{i + 1}번째 녹화</span>
+                  <span className={`font-mono text-[11px] ${active ? 'text-zinc-600' : 'text-zinc-500'}`}>{t.id}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        <h2>트랙</h2>
-        <div className="card">
+        {/* 3열 KPI 스탯 카드 */}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>녹화 길이</span>
+              <Clock className="h-4 w-4 text-zinc-500" />
+            </div>
+            <div className="mt-3 font-mono text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+              {summary.durationMs === null ? '녹화 중' : formatDuration(summary.durationMs)}
+            </div>
+            <div className="mt-1.5 text-xs text-zinc-500">
+              {summary.durationMs === null ? '현재 녹화가 진행 중입니다' : `테이크 ${take.id} 완료`}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>최대 시작 어긋남</span>
+              <Activity className="h-4 w-4 text-zinc-500" />
+            </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span
+                className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${
+                  summary.maxSkewMs === null
+                    ? 'text-zinc-500'
+                    : skewOk
+                      ? 'text-emerald-400'
+                      : 'text-amber-300'
+                }`}
+              >
+                {summary.maxSkewMs === null ? '—' : `${Math.round(summary.maxSkewMs)}ms`}
+              </span>
+              {summary.maxSkewMs !== null && (
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                    skewOk
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                      : 'border-amber-500/30 bg-amber-500/12 text-amber-300'
+                  }`}
+                >
+                  {skewOk ? '정상' : 'CLI 보정'}
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 text-xs text-zinc-500">목표 ≤{SKEW_OK_MS}ms · 합치기 시 0초 자동 정렬</div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>전체 용량</span>
+              <HardDrive className="h-4 w-4 text-zinc-500" />
+            </div>
+            <div className="mt-3 font-mono text-2xl font-semibold tabular-nums tracking-tight text-zinc-100">
+              {fmtBytes(summary.totalBytes)}
+            </div>
+            <div className="mt-1.5 text-xs tabular-nums text-zinc-500">
+              참가자 {rows.length}명 · 트랙 {totalTrackCount}개
+            </div>
+          </div>
+        </section>
+
+        {/* 참가자 × 트랙 테이블 */}
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-zinc-100">트랙 현황</h2>
+            <span className="text-xs text-zinc-500">재입장 시 같은 종류 트랙은 한 칸에 합산됩니다</span>
+          </div>
+
           {rows.length === 0 ? (
-            <p className="muted small">아직 올라온 트랙이 없습니다.</p>
+            <p className="px-5 py-10 text-center text-sm text-zinc-500">아직 올라온 트랙이 없습니다.</p>
           ) : (
-            <table data-testid="result-table">
-              <thead>
-                <tr>
-                  <th>사람</th>
-                  <th>어긋남</th>
-                  {KINDS.map((kind) => (
-                    <th key={kind}>{KIND_LABEL[kind]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.participantId}>
-                    <td>{row.name}</td>
-                    <td className="num">{row.skewMs === null ? <span className="muted">—</span> : fmtSkew(row.skewMs)}</td>
-                    {KINDS.map((kind) => {
-                      const cell = row.cells[kind];
-                      if (!cell) {
-                        return (
-                          <td key={kind} className="muted">
-                            —
-                          </td>
-                        );
-                      }
-                      const label = STATE_LABEL[cell.state];
-                      return (
-                        <td key={kind} className="num">
-                          <span className={label.cls}>{label.text}</span>
-                          <div className="muted small">
-                            {cell.pieces > 1 && `${cell.pieces}개 · `}
-                            {cell.chunks}조각 · {fmtBytes(cell.bytes)}
+            <div className="overflow-x-auto">
+              <table data-testid="result-table" className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-white/[0.07] text-[12px] text-zinc-500">
+                    <th className="py-3 pr-4 pl-5 font-medium">참가자</th>
+                    <th className="px-4 py-3 font-medium">어긋남</th>
+                    {KINDS.map((kind) => (
+                      <th key={kind} className="px-4 py-3 font-medium">
+                        {KIND_LABEL[kind]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-sm">
+                  {rows.map((row) => {
+                    const rowSkewOk = row.skewMs !== null && Math.abs(row.skewMs) <= SKEW_OK_MS;
+                    return (
+                      <tr key={row.participantId} className="transition-colors hover:bg-white/[0.02]">
+                        <td className="py-4 pr-4 pl-5">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={row.name} size="sm" />
+                            <span className="font-medium text-zinc-100">{row.name}</span>
                           </div>
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <td className="px-4 py-4 font-mono text-xs tabular-nums">
+                          {row.skewMs === null ? (
+                            <span className="text-zinc-600">—</span>
+                          ) : (
+                            <span className={rowSkewOk ? 'text-emerald-400' : 'text-zinc-300'}>{fmtSkew(row.skewMs)}</span>
+                          )}
+                        </td>
+                        {KINDS.map((kind) => {
+                          const cell = row.cells[kind];
+                          if (!cell) {
+                            return (
+                              <td key={kind} className="px-4 py-4 text-zinc-600">
+                                —
+                              </td>
+                            );
+                          }
+                          const st = STATE_STYLE[cell.state];
+                          return (
+                            <td key={kind} className="px-4 py-4">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.pill}`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                                {st.text}
+                              </span>
+                              <div className="mt-1.5 font-mono text-[11px] tabular-nums text-zinc-500">
+                                {cell.pieces > 1 && `${cell.pieces}개 · `}
+                                {cell.chunks}조각 · {fmtBytes(cell.bytes)}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
+        </section>
 
-        <h2>결과 폴더 받기</h2>
-        <div className="card">
-          <div className="row">
-            <code className="res-cmd" data-testid="pull-command">
+        {/* 결과 폴더 받기 (CLI 터미널 카드) */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+            <Terminal className="h-4 w-4 text-zinc-400" />
+            <h2>결과 폴더 받기</h2>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+            이 레포 폴더에서 실행하면 <code className="font-mono text-zinc-300">./out-episodes</code> 아래에 시각을 맞춘 원본 트랙과{' '}
+            <code className="font-mono text-zinc-300">manifest.json</code>이 생성됩니다.
+          </p>
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/[0.09] bg-[#09090B] py-2 pr-2 pl-3.5">
+            <span className="select-none font-mono text-sm text-zinc-600" aria-hidden="true">
+              $
+            </span>
+            <code
+              data-testid="pull-command"
+              className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[13.5px] text-zinc-100 select-all"
+            >
               {command}
             </code>
-            <button type="button" className="btn" onClick={() => copy(command)}>
-              {copied ? '복사됨' : '복사'}
+            <button
+              type="button"
+              onClick={() => void copy(command)}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                copied
+                  ? 'border border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                  : 'bg-[#F4F4F6] text-[#09090B] hover:bg-white'
+              }`}
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copied ? '복사됨' : '복사'}</span>
             </button>
           </div>
-          <p className="muted small" style={{ marginTop: 12 }}>
-            이 레포 폴더에서 실행하면 ./out-episodes 아래에 결과 폴더가 생깁니다. 폴더에는 시각을 맞춘 트랙과 트랙별 시작 시각 표(manifest.json)가
-            들어 있습니다.
-          </p>
-        </div>
-        <p className="muted small" style={{ marginTop: 12 }}>
-          5초마다 새로 불러옵니다. 한 사람이 다시 들어와 같은 종류 트랙이 여러 개면 한 칸에 합쳐 보여 줍니다.
-        </p>
-      </div>
-    </>
+        </section>
+      </main>
+    </div>
   );
 }

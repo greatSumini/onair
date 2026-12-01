@@ -1,6 +1,18 @@
 'use client';
-// 화면 4 — 녹화 끝(모두). 업로드가 끝날 때까지 창을 닫지 말라고 알린다. 시안: mockups/4-uploading.html
+// 화면 4 — 녹화 끝 / 업로드(모두). 업로드가 끝날 때까지 창을 닫지 말라고 알리고, 끝나면 초록 완료 상태로 전환한다.
 import { useEffect } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Mic,
+  Monitor,
+  UploadCloud,
+  Video,
+  WifiOff,
+} from 'lucide-react';
+import { TopBar } from '@/components/ui/TopBar';
 import { formatBytes } from '@/shared/summary';
 import type { TrackKind, TrackProgress, UploadState } from '@/shared/types';
 
@@ -16,15 +28,13 @@ export interface DoneScreenProps {
   onBack: () => void;
 }
 
-const STYLE = `
-button.btn, a.btn { cursor: pointer; font-family: inherit; text-decoration: none; }
-.done-track { padding: 10px 0; border-bottom: 1px solid #26272b; }
-.done-track:last-child { border-bottom: 0; padding-bottom: 0; }
-.done-track .bar { height: 6px; margin-top: 8px; }
-.done-actions { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
-`;
-
 const KIND_LABEL: Record<TrackKind, string> = { mic: '마이크', cam: '카메라', screen: '화면 공유' };
+
+function TrackIcon({ kind }: { kind: TrackKind }) {
+  if (kind === 'mic') return <Mic className="h-4 w-4" />;
+  if (kind === 'cam') return <Video className="h-4 w-4" />;
+  return <Monitor className="h-4 w-4" />;
+}
 
 /** mic-01 → '마이크', mic-02 → '마이크 2', screen-01 → '화면 공유 1' */
 function trackLabel(track: TrackProgress): string {
@@ -42,7 +52,6 @@ function percent(uploaded: number, total: number): number {
   return Math.min(100, Math.floor((uploaded / total) * 100));
 }
 
-/** 용량을 알면 용량으로, 아니면 조각 수로 진행률을 낸다 */
 function trackPercent(track: TrackProgress): number {
   if (track.done) return 100;
   return track.totalBytes > 0
@@ -50,16 +59,7 @@ function trackPercent(track: TrackProgress): number {
     : percent(track.uploadedChunks, track.totalChunks);
 }
 
-/**
- * - allDone 전: 큰 글씨 "업로드 중 — 창을 닫지 마세요" + 트랙별 진행률 막대(마이크 / 카메라 / 화면 공유 N, 올린 용량 / 전체 용량).
- *   uploadState가 offline이면 "인터넷 연결이 끊겼습니다. 다시 연결되면 이어서 올립니다".
- * - allDone 후: "업로드 완료 — 창을 닫아도 됩니다".
- * - allDone 전에는 beforeunload로 닫기 확인을 띄운다.
- * - 트랙 이름 표기: kind와 trackId 번호로 '마이크', '카메라', '화면 공유 1'. 같은 종류가 여러 개면(재입장) '마이크 2'.
- */
-export function DoneScreen(props: DoneScreenProps): React.ReactNode {
-  const { episodeName, tracks, allDone, uploadState, resultPath, onBack } = props;
-
+export function DoneScreen({ episodeName, tracks, allDone, uploadState, resultPath, onBack }: DoneScreenProps): React.ReactNode {
   // 업로드가 남아 있으면 창 닫기 전에 확인을 띄운다
   useEffect(() => {
     if (allDone) return;
@@ -71,96 +71,155 @@ export function DoneScreen(props: DoneScreenProps): React.ReactNode {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [allDone]);
 
-  // 여러 take의 트랙이 섞여 있으면 take id를 앞에 붙인다
   const multiTake = new Set(tracks.map((t) => t.takeId)).size > 1;
   const totalBytes = tracks.reduce((sum, t) => sum + t.totalBytes, 0);
   const uploadedBytes = tracks.reduce((sum, t) => sum + (t.done ? t.totalBytes : t.uploadedBytes), 0);
   const overall = allDone ? 100 : percent(uploadedBytes, totalBytes);
 
-  const actions = (
-    <div className="done-actions">
-      <button type="button" className="btn" onClick={onBack}>
-        녹화실로 돌아가기
-      </button>
-      {resultPath && (
-        <a className="btn" href={resultPath}>
-          회차 결과 보기
-        </a>
-      )}
-    </div>
-  );
-
   return (
-    <>
-      <style>{STYLE}</style>
-      <div className="top">
-        <span className="title">{episodeName}</span>
-        <span className="muted small">녹화 끝</span>
-      </div>
-      <div className="wrap" style={{ maxWidth: 640, marginTop: 96 }}>
-        {allDone ? (
-          <>
-            <h1 className="ok" data-testid="upload-done">
-              {tracks.length === 0 ? '올릴 것이 없습니다 — 창을 닫아도 됩니다' : '업로드 완료 — 창을 닫아도 됩니다'}
-            </h1>
-            {tracks.length > 0 && <p className="muted">녹화 조각이 모두 올라갔습니다.</p>}
-          </>
-        ) : (
-          <>
-            <h1 className="warn" data-testid="uploading">
-              업로드 중 — 창을 닫지 마세요
-            </h1>
-            <p className="muted">남은 녹화 조각을 올리는 중입니다. 다 올라가면 알려 드립니다.</p>
-            {uploadState === 'offline' && (
-              <p className="note" style={{ marginTop: 16 }}>
-                인터넷 연결이 끊겼습니다. 다시 연결되면 이어서 올립니다.
-              </p>
-            )}
-          </>
-        )}
+    <div className="flex min-h-screen flex-col">
+      <TopBar title={episodeName} subtitle="녹화 끝" />
 
+      <main className="mx-auto flex w-full max-w-[580px] flex-1 flex-col justify-center px-6 py-12">
+        {/* 상태 히어로 */}
+        <div className="text-center">
+          {allDone ? (
+            <>
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/12 text-emerald-400 shadow-[0_0_32px_rgba(16,185,129,0.16)]">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <h1 data-testid="upload-done" className="text-2xl font-semibold tracking-tight text-zinc-100">
+                {tracks.length === 0 ? '올릴 것이 없습니다 — 창을 닫아도 됩니다' : '업로드 완료 — 창을 닫아도 됩니다'}
+              </h1>
+              {tracks.length > 0 && (
+                <p className="mt-2 text-sm text-zinc-400">모든 로컬 녹화 조각이 안전하게 서버에 저장되었습니다.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-500/35 bg-amber-500/12 text-amber-400 shadow-[0_0_32px_rgba(245,158,11,0.16)]">
+                <UploadCloud className="h-7 w-7 animate-pulse" />
+              </div>
+              <h1 data-testid="uploading" className="text-2xl font-semibold tracking-tight text-amber-300">
+                업로드 중 — 창을 닫지 마세요
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                남은 녹화 조각을 올리는 중입니다. 완료되기 전에 창을 닫으면 녹화가 유실될 수 있습니다.
+              </p>
+              {uploadState === 'offline' && (
+                <div className="mt-5 inline-flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-left text-xs font-medium text-amber-200">
+                  <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>인터넷 연결이 끊겼습니다. 창을 그대로 두시면 연결 복구 시 자동으로 이어서 올립니다.</span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* 전체 및 트랙별 진행 카드 */}
         {tracks.length > 0 && (
-          <div className="card" style={{ marginTop: 24 }}>
-            <div className="row" style={{ marginBottom: 8 }}>
-              <span className="grow">전체</span>
-              <span className="num">
-                {overall}% · {bytes(allDone ? totalBytes : uploadedBytes)} / {bytes(totalBytes)}
-              </span>
-            </div>
-            <div className="bar">
-              <i style={{ width: `${overall}%` }} />
-            </div>
-            <div style={{ height: 16 }} />
-            {tracks.map((track) => {
-              const p = trackPercent(track);
-              return (
-                <div className="done-track" key={`${track.takeId}/${track.trackId}`}>
-                  <div className="row">
-                    <span className="grow">
-                      {multiTake && <span className="muted small">{track.takeId} · </span>}
-                      {trackLabel(track)}
-                    </span>
-                    {track.done ? (
-                      <span className="ok small">완료</span>
-                    ) : (
-                      <span className="small num">
-                        {p}% · {bytes(track.uploadedBytes)} / {bytes(track.totalBytes)}
-                      </span>
-                    )}
-                  </div>
-                  {!track.done && (
-                    <div className="bar">
-                      <i style={{ width: `${p}%` }} />
-                    </div>
+          <div className="mt-8 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114] shadow-[0_20px_56px_rgba(0,0,0,0.4)]">
+            <div className="p-6">
+              <div className="mb-2.5 flex items-baseline justify-between gap-4">
+                <span className="text-sm font-medium text-zinc-200">전체 업로드</span>
+                <span className="font-mono text-xs tabular-nums text-zinc-300">
+                  <span className={allDone ? 'font-semibold text-emerald-400' : 'font-semibold text-zinc-100'}>{overall}%</span>
+                  <span className="mx-1.5 text-zinc-600">·</span>
+                  <span>
+                    {bytes(allDone ? totalBytes : uploadedBytes)} / {bytes(totalBytes)}
+                  </span>
+                </span>
+              </div>
+
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div
+                  className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
+                    allDone ? 'bg-emerald-400' : 'bg-zinc-100'
+                  }`}
+                  style={{ width: `${overall}%` }}
+                >
+                  {!allDone && (
+                    <span className="animate-upload-shimmer absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent" />
                   )}
                 </div>
-              );
-            })}
+              </div>
+            </div>
+
+            <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+              {tracks.map((track) => {
+                const p = trackPercent(track);
+                return (
+                  <div key={`${track.takeId}/${track.trackId}`} className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                          track.done
+                            ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
+                            : 'border-white/[0.08] bg-white/[0.04] text-zinc-300'
+                        }`}
+                      >
+                        <TrackIcon kind={track.kind} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+                          {multiTake && (
+                            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
+                              {track.takeId}
+                            </span>
+                          )}
+                          <span>{trackLabel(track)}</span>
+                        </div>
+                      </div>
+                      {track.done ? (
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs tabular-nums text-zinc-500">{bytes(track.totalBytes)}</span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                            <Check className="h-3 w-3" />
+                            완료
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="font-mono text-xs tabular-nums text-zinc-300">
+                          {p}% · {bytes(track.uploadedBytes)} / {bytes(track.totalBytes)}
+                        </span>
+                      )}
+                    </div>
+                    {!track.done && (
+                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full bg-zinc-200 transition-all duration-300"
+                          style={{ width: `${p}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {actions}
-      </div>
-    </>
+        {/* 하단 액션: 진행자는 결과 보기가 Primary CTA */}
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#16161B] px-4 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-[#1E1E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>녹화실로 돌아가기</span>
+          </button>
+          {resultPath && (
+            <a
+              href={resultPath}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#F4F4F6] px-4 text-sm font-semibold text-[#09090B] shadow-[0_1px_0_rgba(255,255,255,0.2)] transition-all hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              <span>회차 결과 보기</span>
+              <ArrowRight className="h-4 w-4" />
+            </a>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
