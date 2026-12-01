@@ -1,11 +1,11 @@
 // POST/GET /api/episodes/[id]/assemble — 회차 소유자의 합치기 작업 등록(멱등) · 상태 및 완성본 Presigned GET URL 조회.
 import { loadEnv } from '@/server/env';
-import { getEpisode } from '@/server/episodes';
+import { findIncompleteTracks, getEpisode, listParticipants, listTrackStatus } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner } from '@/server/http';
 import { JobConflictError, enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from '@/server/jobs';
 import { getStorage, type Storage } from '@/server/storage';
 import { isSafeId } from '@/shared/keys';
-import type { AssembleJob, AssembleRequest, AssembleStatusResponse } from '@/shared/types';
+import type { ApiError, AssembleJob, AssembleRequest, AssembleStatusResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +68,27 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!episode || !take) throw new HttpError(404, 'take가 없습니다');
     if (take.stoppedAtMs === null) {
       throw new HttpError(409, '녹화가 끝난 뒤에 합치기를 시작할 수 있습니다');
+    }
+
+    if (body.force !== true) {
+      const [participants, tracks] = await Promise.all([
+        listParticipants(storage, id),
+        listTrackStatus(storage, id, body.takeId),
+      ]);
+      const incompleteTracks = findIncompleteTracks(take, participants, tracks);
+      if (tracks.length === 0 || incompleteTracks.length > 0) {
+        return json<ApiError>(
+          {
+            error:
+              tracks.length === 0
+                ? '아직 업로드된 녹화 트랙이 없습니다. 업로드가 끝난 뒤 다시 시도해 주세요'
+                : '업로드가 완료되지 않은 트랙이 있습니다. 모두 올라올 때까지 기다리거나 강제 합치기를 선택해 주세요',
+            code: 'INCOMPLETE_UPLOADS',
+            incompleteTracks,
+          },
+          409,
+        );
+      }
     }
 
     let job: AssembleJob;

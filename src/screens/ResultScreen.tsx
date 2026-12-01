@@ -1,23 +1,21 @@
 'use client';
-// 화면 5 — 회차 결과(진행자). KPI 요약 · 참가자×트랙 표 · 서버 합치기(Mac mini 워커) & 웹 스트리밍 다운로드 · CLI fallback.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// 화면 5 — 회차 결과(진행자). KPI 요약 · 참가자×트랙 표 · 서버 합치기(Mac mini 워커) & 웹 스트리밍 다운로드.
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   Download,
   FolderDown,
   HardDrive,
   Loader2,
   Play,
   RefreshCw,
-  Terminal,
+  X,
 } from 'lucide-react';
-import { api } from '@/client/api';
+import { ApiCallError, api } from '@/client/api';
 import {
   saveResultFolder,
   supportsDirectoryDownload,
@@ -27,7 +25,15 @@ import { Avatar } from '@/components/ui/Avatar';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import { deriveTakeSummary, formatBytes, formatDuration } from '@/shared/summary';
-import type { AssembleStatusResponse, EpisodeStatus, Take, TrackKind, TrackStatus } from '@/shared/types';
+import type {
+  AssembleStatusResponse,
+  EpisodeStatus,
+  IncompleteTrackReason,
+  IncompleteTrackSummary,
+  Take,
+  TrackKind,
+  TrackStatus,
+} from '@/shared/types';
 
 export interface ResultScreenProps {
   episodeId: string;
@@ -42,6 +48,12 @@ const SKEW_OK_MS = 40;
 
 const KINDS: TrackKind[] = ['mic', 'cam', 'screen'];
 const KIND_LABEL: Record<TrackKind, string> = { mic: '마이크', cam: '카메라', screen: '화면 공유' };
+const INCOMPLETE_REASON_LABEL: Record<IncompleteTrackReason, string> = {
+  'meta-missing': '메타 정보 미도착',
+  'not-ended': '녹화 종료 미확인',
+  'chunks-missing': '일부 조각 업로드 중',
+  'track-missing': '트랙 없음',
+};
 
 type CellState = 'done' | 'uploading' | 'broken';
 const STATE_STYLE: Record<CellState, { text: string; pill: string; dot: string }> = {
@@ -112,9 +124,16 @@ function buildRows(status: EpisodeStatus, take: Take): Row[] {
       : { state, pieces: 1, chunks: track.uploadedChunks, bytes: track.bytes };
   }
   for (const row of rows.values()) {
-    const first = (kind: TrackKind) =>
-      status.tracks.find((t) => t.takeId === take.id && t.participantId === row.participantId && t.trackId === `${kind}-01` && t.meta);
-    const base = first('mic') ?? first('cam');
+    const earliest = (kind: 'mic' | 'cam'): TrackStatus | undefined => {
+      let best: TrackStatus | undefined;
+      for (const t of status.tracks) {
+        if (t.takeId !== take.id || t.participantId !== row.participantId) continue;
+        if (!t.meta || trackKind(t) !== kind) continue;
+        if (!best || t.meta.startedAtMs < best.meta!.startedAtMs) best = t;
+      }
+      return best;
+    };
+    const base = earliest('mic') ?? earliest('cam');
     row.skewMs = base?.meta ? base.meta.startedAtMs - take.startAtMs : null;
   }
   return [...rows.values()].sort(
@@ -125,19 +144,25 @@ function buildRows(status: EpisodeStatus, take: Take): Row[] {
 const fmtBytes = (n: number) => (n > 0 ? formatBytes(n) : '0KB');
 const fmtSkew = (ms: number) => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(Math.round(ms))}ms`;
 
+interface IncompleteModalState {
+  takeId: string;
+  message: string;
+  tracks: IncompleteTrackSummary[];
+}
+
 export function ResultScreen({ episodeId, token }: ResultScreenProps): React.ReactNode {
   const [status, setStatus] = useState<EpisodeStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedTakeId, setPickedTakeId] = useState<string | null>(null);
-  const [assemble, setAssemble] = useState<AssembleStatusResponse | null>(null);
+  const [assembleState, setAssembleState] = useState<{ takeId: string; data: AssembleStatusResponse } | null>(null);
   const [assembleError, setAssembleError] = useState<string | null>(null);
+  const [incompleteModal, setIncompleteModal] = useState<IncompleteModalState | null>(null);
   const [requestingAssemble, setRequestingAssemble] = useState(false);
   const [savingFolder, setSavingFolder] = useState(false);
   const [saveProgress, setSaveProgress] = useState<FolderDownloadProgress | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [canDirDownload, setCanDirDownload] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedTakeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setCanDirDownload(supportsDirectoryDownload());
@@ -162,29 +187,39 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
     };
   }, [episodeId, token]);
 
-  const activeTakeId = status?.episode.takes.find((t) => t.id === pickedTakeId)?.id ?? status?.episode.takes.at(-1)?.id ?? null;
+  const selectedTakeId =
+    status?.episode.takes.find((t) => t.id === pickedTakeId)?.id ?? status?.episode.takes.at(-1)?.id ?? null;
+  selectedTakeIdRef.current = selectedTakeId;
 
-  const loadAssemble = useCallback(async (takeId: string) => {
-    try {
-      const res = await api.assembleStatus(episodeId, takeId);
-      setAssemble(res);
-      setAssembleError(null);
-    } catch (e) {
-      setAssembleError(e instanceof Error ? e.message : String(e));
-    }
-  }, [episodeId]);
+  // take 전환 시 이전 take의 합치기·저장 상태를 즉시 비워 혼선을 차단한다
+  useEffect(() => {
+    setAssembleState(null);
+    setAssembleError(null);
+    setIncompleteModal(null);
+    setSaveProgress(null);
+    setSaveMessage(null);
+  }, [selectedTakeId]);
 
   useEffect(() => {
-    if (!status || status.role !== 'host' || !activeTakeId) return;
+    if (!status || status.role !== 'host' || !selectedTakeId) return;
+    const targetTakeId = selectedTakeId;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const poll = async () => {
       if (cancelled) return;
-      await loadAssemble(activeTakeId);
+      try {
+        const res = await api.assembleStatus(episodeId, targetTakeId);
+        if (cancelled || selectedTakeIdRef.current !== targetTakeId) return;
+        if (res.job && res.job.takeId !== targetTakeId) return;
+        setAssembleState({ takeId: targetTakeId, data: res });
+        setAssembleError(null);
+      } catch (e) {
+        if (cancelled || selectedTakeIdRef.current !== targetTakeId) return;
+        setAssembleError(e instanceof Error ? e.message : String(e));
+      }
       if (!cancelled) timer = setTimeout(poll, POLL_MS);
     };
     void poll();
@@ -192,47 +227,66 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [status?.role, activeTakeId, loadAssemble]);
+  }, [status?.role, selectedTakeId, episodeId]);
 
-  const handleRequestAssemble = async (takeId: string) => {
+  useEffect(() => {
+    if (!incompleteModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIncompleteModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [incompleteModal]);
+
+  const handleRequestAssemble = async (targetTakeId: string, force = false) => {
     if (requestingAssemble) return;
     setRequestingAssemble(true);
     setAssembleError(null);
+    if (force) setIncompleteModal(null);
     try {
-      const res = await api.requestAssemble(episodeId, { takeId });
-      setAssemble(res);
+      const res = await api.requestAssemble(
+        episodeId,
+        force ? { takeId: targetTakeId, force: true } : { takeId: targetTakeId },
+      );
+      if (selectedTakeIdRef.current !== targetTakeId) return;
+      if (res.job && res.job.takeId !== targetTakeId) return;
+      setAssembleState({ takeId: targetTakeId, data: res });
     } catch (e) {
+      if (selectedTakeIdRef.current !== targetTakeId) return;
+      if (e instanceof ApiCallError && e.body?.code === 'INCOMPLETE_UPLOADS') {
+        setIncompleteModal({
+          takeId: targetTakeId,
+          message: e.message,
+          tracks: e.body.incompleteTracks ?? [],
+        });
+        return;
+      }
       setAssembleError(e instanceof Error ? e.message : '합치기를 시작하지 못했습니다.');
     } finally {
       setRequestingAssemble(false);
     }
   };
 
-  const handleSaveFolder = async (folderName: string) => {
-    if (!assemble || assemble.files.length === 0 || savingFolder) return;
+  const handleSaveFolder = async (targetTakeId: string, folderName: string) => {
+    if (!assembleState || assembleState.takeId !== targetTakeId) return;
+    const files = assembleState.data.files;
+    if (files.length === 0 || savingFolder) return;
     setSavingFolder(true);
     setSaveProgress(null);
     setSaveMessage(null);
     setAssembleError(null);
     try {
-      const result = await saveResultFolder(folderName, assemble.files, (p) => setSaveProgress(p));
+      const result = await saveResultFolder(folderName, files, (p) => {
+        if (selectedTakeIdRef.current === targetTakeId) setSaveProgress(p);
+      });
+      if (selectedTakeIdRef.current !== targetTakeId) return;
       if (result.cancelled) setSaveMessage('폴더 선택이 취소되었습니다.');
       else setSaveMessage(`${result.savedCount}개 파일을 로컬 폴더에 저장했습니다.`);
     } catch (e) {
+      if (selectedTakeIdRef.current !== targetTakeId) return;
       setAssembleError(e instanceof Error ? e.message : '폴더 저장에 실패했습니다.');
     } finally {
       setSavingFolder(false);
-    }
-  };
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setError('복사하지 못했습니다. 명령을 직접 선택해 복사해 주세요.');
     }
   };
 
@@ -303,9 +357,11 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const rows = buildRows(status, take);
   const totalTrackCount = status.tracks.filter((t) => t.takeId === take.id).length;
   const skewOk = summary.maxSkewMs !== null && summary.maxSkewMs <= SKEW_OK_MS;
-  const command = `pnpm cli pull ${episodeId}${takes.length > 1 ? ` --take ${take.id}` : ''}`;
+  const assemble = assembleState && assembleState.takeId === take.id ? assembleState.data : null;
   const job = assemble?.job ?? null;
   const readyFiles = assemble?.files ?? [];
+  const hasIncompleteRows = rows.some((row) => KINDS.some((kind) => row.cells[kind] && row.cells[kind]!.state !== 'done'));
+  const activeIncompleteModal = incompleteModal && incompleteModal.takeId === take.id ? incompleteModal : null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -438,7 +494,27 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                 <span>{job?.state === 'failed' ? '다시 합치기' : '결과 만들기'}</span>
               </button>
             )}
+
+            {take.stoppedAtMs !== null && job?.state === 'succeeded' && (
+              <button
+                type="button"
+                data-testid="reassemble"
+                disabled={requestingAssemble}
+                onClick={() => void handleRequestAssemble(take.id)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.22] hover:bg-white/[0.08] disabled:opacity-50"
+              >
+                {requestingAssemble ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                <span>다시 합치기</span>
+              </button>
+            )}
           </div>
+
+          {take.stoppedAtMs !== null && hasIncompleteRows && (!job || job.state === 'failed' || job.state === 'succeeded') && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>아직 업로드 중이거나 끊긴 트랙이 있습니다. 모든 참가자의 업로드가 끝난 뒤 합치는 것을 권장합니다.</span>
+            </div>
+          )}
 
           {assembleError && (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
@@ -492,7 +568,7 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                     type="button"
                     data-testid="save-folder"
                     disabled={savingFolder}
-                    onClick={() => void handleSaveFolder(`${status.episode.name}-${take.id}`)}
+                    onClick={() => void handleSaveFolder(take.id, `${status.episode.name}-${take.id}`)}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F4F4F6] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
                   >
                     {savingFolder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderDown className="h-3.5 w-3.5" />}
@@ -612,38 +688,94 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
             </div>
           )}
         </section>
-
-        {/* CLI 수동 fallback */}
-        <details className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-200">
-            <Terminal className="h-3.5 w-3.5 text-zinc-500" />
-            <span>운영자 로컬 CLI로 직접 받기 (비상 fallback)</span>
-          </summary>
-          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/[0.09] bg-[#09090B] py-2 pr-2 pl-3.5">
-            <span className="select-none font-mono text-sm text-zinc-600" aria-hidden="true">
-              $
-            </span>
-            <code
-              data-testid="pull-command"
-              className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[13px] text-zinc-100 select-all"
-            >
-              {command}
-            </code>
-            <button
-              type="button"
-              onClick={() => void copy(command)}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
-                copied
-                  ? 'border border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                  : 'bg-[#F4F4F6] text-[#09090B] hover:bg-white'
-              }`}
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? '복사됨' : '복사'}</span>
-            </button>
-          </div>
-        </details>
       </main>
+
+      {/* 업로드 미완료 상태 강제 합치기 확인 모달 */}
+      {activeIncompleteModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="incomplete-assemble-title"
+          data-testid="incomplete-assemble-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIncompleteModal(null);
+          }}
+        >
+          <div className="w-full max-w-[480px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141418] shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <h2 id="incomplete-assemble-title" className="text-sm font-semibold text-zinc-100">
+                  아직 업로드가 끝나지 않은 트랙이 있습니다
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={() => setIncompleteModal(null)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <p className="text-xs leading-relaxed text-zinc-400">
+                {activeIncompleteModal.message || '업로드가 끝나지 않은 상태로 합치면 일부 참가자의 음성·영상이 누락될 수 있습니다.'}
+              </p>
+
+              {activeIncompleteModal.tracks.length > 0 && (
+                <div className="max-h-[240px] divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#0B0B0E]">
+                  {activeIncompleteModal.tracks.map((item) => (
+                    <div
+                      key={`${item.participantId}/${item.trackId}`}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-zinc-100">
+                          {item.displayName}{' '}
+                          <span className="font-normal text-zinc-400">
+                            · {KIND_LABEL[item.kind]} ({item.trackId})
+                          </span>
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                          {item.expectedChunks !== null
+                            ? `${item.uploadedChunks} / ${item.expectedChunks} 조각`
+                            : `${item.uploadedChunks}조각 올라옴`}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                        {INCOMPLETE_REASON_LABEL[item.reason] ?? item.reason}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIncompleteModal(null)}
+                  className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08]"
+                >
+                  업로드 기다리기
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-force-assemble"
+                  disabled={requestingAssemble}
+                  onClick={() => void handleRequestAssemble(activeIncompleteModal.takeId, true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#DC2626] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#EF4444] disabled:opacity-50"
+                >
+                  {requestingAssemble && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>불완전한 상태로 강제 합치기</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

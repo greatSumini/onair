@@ -107,6 +107,8 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
   const camSettings = state.camTrack?.getSettings();
   const camHeight = camSettings?.height;
   const recording = Boolean(state.activeTake);
+  const micLost = state.lostTracks.includes('mic');
+  const camLost = state.lostTracks.includes('cam');
 
   // 현재 사용 중인 장치 id가 목록에 아직 없더라도 선택값이 깨지지 않게 보정
   const micOptions =
@@ -117,6 +119,8 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
     state.camDeviceId && !cams.some((d) => d.deviceId === state.camDeviceId) && state.camTrack
       ? [{ deviceId: state.camDeviceId, label: state.camTrack.label || '현재 카메라' }, ...cams]
       : cams;
+  const reconnectMicId = state.micDeviceId || micOptions[0]?.deviceId || '';
+  const reconnectCamId = state.camDeviceId || camOptions[0]?.deviceId || '';
 
   return (
     <div
@@ -221,13 +225,32 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
 
             {/* 카메라 선택 */}
             <div className="mt-3">
-              <label htmlFor="room-cam-select" className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-300">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="room-cam-select" className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300">
                   <Video className="h-3.5 w-3.5 text-zinc-400" />
-                  카메라
-                </span>
-                {switchingCam && <span className="text-[11px] text-zinc-400">전환 중…</span>}
-              </label>
+                  <span>카메라</span>
+                  {camLost && (
+                    <span className="inline-flex items-center rounded-full border border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-300">
+                      연결 끊김
+                    </span>
+                  )}
+                </label>
+                <div className="flex items-center gap-2">
+                  {camLost && (
+                    <button
+                      type="button"
+                      data-testid="reconnect-cam"
+                      disabled={switchingCam || !reconnectCamId}
+                      onClick={() => void handleCamChange(reconnectCamId)}
+                      className="inline-flex h-6 items-center gap-1 rounded-md border border-red-500/35 bg-red-500/15 px-2 text-[11px] font-medium text-red-200 transition-colors hover:bg-red-500/25 disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${switchingCam ? 'animate-spin' : ''}`} />
+                      <span>이 장치 다시 연결</span>
+                    </button>
+                  )}
+                  {switchingCam && <span className="text-[11px] text-zinc-400">전환 중…</span>}
+                </div>
+              </div>
               <div className="relative">
                 <select
                   id="room-cam-select"
@@ -254,18 +277,37 @@ export function DeviceSettingsModal({ session, onClose }: DeviceSettingsModalPro
           {/* 마이크 선택 + 실시간 VU 미터 + 5초 녹음 테스트 */}
           <div className="space-y-3">
             <div>
-              <label htmlFor="room-mic-select" className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-300">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="room-mic-select" className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300">
                   <Mic className="h-3.5 w-3.5 text-zinc-400" />
-                  마이크
-                </span>
-                {switchingMic && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    전환 중…
-                  </span>
-                )}
-              </label>
+                  <span>마이크</span>
+                  {micLost && (
+                    <span className="inline-flex items-center rounded-full border border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-300">
+                      연결 끊김
+                    </span>
+                  )}
+                </label>
+                <div className="flex items-center gap-2">
+                  {micLost && (
+                    <button
+                      type="button"
+                      data-testid="reconnect-mic"
+                      disabled={switchingMic || !reconnectMicId}
+                      onClick={() => void handleMicChange(reconnectMicId)}
+                      className="inline-flex h-6 items-center gap-1 rounded-md border border-red-500/35 bg-red-500/15 px-2 text-[11px] font-medium text-red-200 transition-colors hover:bg-red-500/25 disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${switchingMic ? 'animate-spin' : ''}`} />
+                      <span>이 장치 다시 연결</span>
+                    </button>
+                  )}
+                  {switchingMic && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      전환 중…
+                    </span>
+                  )}
+                </div>
+              </div>
               <div className="relative">
                 <select
                   id="room-mic-select"

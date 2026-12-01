@@ -11,7 +11,16 @@ import {
   takeIdOf,
 } from '@/shared/keys';
 import { TAKE_START_LEAD_MS } from '@/shared/signals';
-import type { Episode, ParticipantInfo, Role, Take, TrackMeta, TrackStatus } from '@/shared/types';
+import type {
+  Episode,
+  IncompleteTrackSummary,
+  ParticipantInfo,
+  Role,
+  Take,
+  TrackKind,
+  TrackMeta,
+  TrackStatus,
+} from '@/shared/types';
 import type { Storage } from './storage';
 
 function newEpisodeId(now: Date): string {
@@ -126,4 +135,77 @@ export async function listTrackStatus(storage: Storage, episodeId: string, takeI
       meta: metaKey ? await storage.getJson<TrackMeta>(metaKey) : null,
     })),
   );
+}
+
+/** take의 업로드 완료 여부를 검사해 미완료 트랙 요약을 돌려준다(합치기 전 가드용) */
+export function findIncompleteTracks(
+  take: Take,
+  participants: ParticipantInfo[],
+  tracks: TrackStatus[],
+): IncompleteTrackSummary[] {
+  const ownTracks = tracks.filter((t) => t.takeId === take.id);
+  const nameById = new Map(participants.map((p) => [p.id, p.displayName]));
+  const incomplete: IncompleteTrackSummary[] = [];
+
+  for (const track of ownTracks) {
+    const kind: TrackKind =
+      track.meta?.kind ?? (track.trackId.startsWith('mic') ? 'mic' : track.trackId.startsWith('cam') ? 'cam' : 'screen');
+    const displayName = nameById.get(track.participantId) ?? track.participantId;
+
+    if (!track.meta) {
+      incomplete.push({
+        participantId: track.participantId,
+        displayName,
+        trackId: track.trackId,
+        kind,
+        reason: 'meta-missing',
+        uploadedChunks: track.uploadedChunks,
+        expectedChunks: null,
+      });
+    } else if (track.meta.endedAtMs === null || track.meta.chunkCount === null) {
+      incomplete.push({
+        participantId: track.participantId,
+        displayName,
+        trackId: track.trackId,
+        kind,
+        reason: 'not-ended',
+        uploadedChunks: track.uploadedChunks,
+        expectedChunks: track.meta.chunkCount,
+      });
+    } else if (track.uploadedChunks < track.meta.chunkCount) {
+      incomplete.push({
+        participantId: track.participantId,
+        displayName,
+        trackId: track.trackId,
+        kind,
+        reason: 'chunks-missing',
+        uploadedChunks: track.uploadedChunks,
+        expectedChunks: track.meta.chunkCount,
+      });
+    }
+  }
+
+  if (take.stoppedAtMs !== null) {
+    for (const p of participants) {
+      if (p.joinedAtMs > take.stoppedAtMs) continue;
+      for (const reqKind of ['mic', 'cam'] as const) {
+        const hasTrack = ownTracks.some(
+          (t) => t.participantId === p.id && (t.meta?.kind === reqKind || t.trackId.startsWith(`${reqKind}-`)),
+        );
+        if (!hasTrack) {
+          incomplete.push({
+            participantId: p.id,
+            displayName: p.displayName,
+            trackId: `${reqKind}-01`,
+            kind: reqKind,
+            reason: 'track-missing',
+            uploadedChunks: 0,
+            expectedChunks: null,
+          });
+        }
+      }
+    }
+  }
+
+  return incomplete;
 }

@@ -65,12 +65,36 @@ function toJob(row: JobRow): AssembleJob {
   };
 }
 
-export async function getAssembleJobById(jobId: string): Promise<AssembleJob | null> {
+/** 시도 횟수 상한에 도달했고 lease가 만료된 running 작업을 failed로 자동 정리한다 */
+export async function expireExhaustedAssembleJobs(nowMs = Date.now()): Promise<number> {
+  return getDb().execute(
+    `UPDATE assemble_jobs
+     SET state = 'failed',
+         lease_expires_at_ms = NULL,
+         heartbeat_at_ms = ?,
+         progress_text = '실패',
+         error = COALESCE(error, '워커 응답 시간 초과(최대 재시도 초과)'),
+         finished_at_ms = ?
+     WHERE state = 'running'
+       AND lease_expires_at_ms IS NOT NULL
+       AND lease_expires_at_ms < ?
+       AND attempt >= ?`,
+    [nowMs, nowMs, nowMs, MAX_JOB_ATTEMPTS],
+  );
+}
+
+export async function getAssembleJobById(jobId: string, nowMs = Date.now()): Promise<AssembleJob | null> {
+  await expireExhaustedAssembleJobs(nowMs);
   const { results } = await getDb().query<JobRow>('SELECT * FROM assemble_jobs WHERE id = ? LIMIT 1', [jobId]);
   return results[0] ? toJob(results[0]) : null;
 }
 
-export async function getLatestAssembleJob(episodeId: string, takeId: string): Promise<AssembleJob | null> {
+export async function getLatestAssembleJob(
+  episodeId: string,
+  takeId: string,
+  nowMs = Date.now(),
+): Promise<AssembleJob | null> {
+  await expireExhaustedAssembleJobs(nowMs);
   const { results } = await getDb().query<JobRow>(
     `SELECT * FROM assemble_jobs
      WHERE episode_id = ? AND take_id = ?
@@ -81,7 +105,8 @@ export async function getLatestAssembleJob(episodeId: string, takeId: string): P
   return results[0] ? toJob(results[0]) : null;
 }
 
-export async function listRecentAssembleJobs(limit = 30): Promise<AssembleJob[]> {
+export async function listRecentAssembleJobs(limit = 30, nowMs = Date.now()): Promise<AssembleJob[]> {
+  await expireExhaustedAssembleJobs(nowMs);
   const { results } = await getDb().query<JobRow>(
     'SELECT * FROM assemble_jobs ORDER BY created_at_ms DESC LIMIT ?',
     [limit],
@@ -94,7 +119,10 @@ export async function enqueueAssembleJob(input: {
   takeId: string;
   ownerId: string;
   idempotencyKey?: string;
+  nowMs?: number;
 }): Promise<{ job: AssembleJob; created: boolean }> {
+  const now = input.nowMs ?? Date.now();
+  await expireExhaustedAssembleJobs(now);
   const db = getDb();
 
   const scopedIdempotencyKey = input.idempotencyKey
@@ -138,7 +166,6 @@ export async function enqueueAssembleJob(input: {
   const generation = Number(maxGen[0]?.g ?? 0) + 1;
   const id = `j_${randomBytes(8).toString('hex')}`;
   const idempotencyKey = scopedIdempotencyKey ?? `${input.ownerId}:${input.episodeId}:${input.takeId}:g${generation}`;
-  const now = Date.now();
 
   try {
     const { results } = await db.query<JobRow>(
@@ -152,7 +179,7 @@ export async function enqueueAssembleJob(input: {
     return { job: toJob(results[0]), created: true };
   } catch (error) {
     // 동시 요청으로 UNIQUE 충돌 시 이미 등록된 job을 조회해 반환
-    const latest = await getLatestAssembleJob(input.episodeId, input.takeId);
+    const latest = await getLatestAssembleJob(input.episodeId, input.takeId, now);
     if (latest && (latest.idempotencyKey === idempotencyKey || latest.state === 'queued' || latest.state === 'running')) {
       return { job: latest, created: false };
     }
@@ -178,6 +205,7 @@ export async function claimNextAssembleJob(
   leaseMs = DEFAULT_LEASE_MS,
   nowMs = Date.now(),
 ): Promise<AssembleJob | null> {
+  await expireExhaustedAssembleJobs(nowMs);
   const leaseUntil = nowMs + leaseMs;
   const { results } = await getDb().query<JobRow>(
     `UPDATE assemble_jobs
@@ -191,17 +219,21 @@ export async function claimNextAssembleJob(
          error = NULL
      WHERE id = (
        SELECT id FROM assemble_jobs
-       WHERE state = 'queued'
-          OR (state = 'running' AND lease_expires_at_ms IS NOT NULL AND lease_expires_at_ms < ?)
+       WHERE attempt < ?
+         AND (
+           state = 'queued'
+           OR (state = 'running' AND lease_expires_at_ms IS NOT NULL AND lease_expires_at_ms < ?)
+         )
        ORDER BY created_at_ms ASC, id ASC
        LIMIT 1
      )
+     AND attempt < ?
      AND (
        state = 'queued'
        OR (state = 'running' AND lease_expires_at_ms IS NOT NULL AND lease_expires_at_ms < ?)
      )
      RETURNING *`,
-    [workerId, leaseUntil, nowMs, nowMs, nowMs, nowMs],
+    [workerId, leaseUntil, nowMs, nowMs, MAX_JOB_ATTEMPTS, nowMs, MAX_JOB_ATTEMPTS, nowMs],
   );
   return results[0] ? toJob(results[0]) : null;
 }

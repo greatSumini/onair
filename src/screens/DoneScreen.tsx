@@ -2,12 +2,14 @@
 // 화면 4 — 녹화 끝 / 업로드(모두). 업로드가 끝날 때까지 창을 닫지 말라고 알리고, 끝나면 초록 완료 상태로 전환한다.
 import { useEffect } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
   Mic,
   Monitor,
+  RotateCcw,
   UploadCloud,
   Video,
   WifiOff,
@@ -24,6 +26,10 @@ export interface DoneScreenProps {
   uploadState: UploadState;
   /** 진행자에게만 보이는 [회차 결과 보기] 경로. 게스트는 null */
   resultPath: string | null;
+  /** 통화방에서 이미 나간 상태면 true(끊긴 방으로 돌아가지 않고 전체 페이지 이동으로 재입장) */
+  hasLeft?: boolean;
+  /** OPFS를 쓸 수 없어 메모리에 임시 보관 중이면 true */
+  storageDegraded?: boolean;
   /** [녹화실로 돌아가기] — 통화는 계속 이어져 있다 */
   onBack: () => void;
 }
@@ -59,7 +65,16 @@ function trackPercent(track: TrackProgress): number {
     : percent(track.uploadedChunks, track.totalChunks);
 }
 
-export function DoneScreen({ episodeName, tracks, allDone, uploadState, resultPath, onBack }: DoneScreenProps): React.ReactNode {
+export function DoneScreen({
+  episodeName,
+  tracks,
+  allDone,
+  uploadState,
+  resultPath,
+  hasLeft = false,
+  storageDegraded = false,
+  onBack,
+}: DoneScreenProps): React.ReactNode {
   // 업로드가 남아 있으면 창 닫기 전에 확인을 띄운다
   useEffect(() => {
     if (allDone) return;
@@ -70,6 +85,18 @@ export function DoneScreen({ episodeName, tracks, allDone, uploadState, resultPa
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [allDone]);
+
+  const handleReenter = () => {
+    if (
+      !allDone &&
+      !window.confirm(
+        '아직 업로드가 끝나지 않았습니다. 페이지를 새로고침해 다시 입장할까요? (브라우저 저장소가 정상이면 다시 들어온 뒤 이어 올립니다)',
+      )
+    ) {
+      return;
+    }
+    window.location.assign(window.location.href);
+  };
 
   const multiTake = new Set(tracks.map((t) => t.takeId)).size > 1;
   const totalBytes = tracks.reduce((sum, t) => sum + t.totalBytes, 0);
@@ -110,6 +137,18 @@ export function DoneScreen({ episodeName, tracks, allDone, uploadState, resultPa
                 <div className="mt-5 inline-flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-left text-xs font-medium text-amber-200">
                   <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
                   <span>인터넷 연결이 끊겼습니다. 창을 그대로 두시면 연결 복구 시 자동으로 이어서 올립니다.</span>
+                </div>
+              )}
+              {storageDegraded && (
+                <div
+                  data-testid="storage-degraded-banner"
+                  role="alert"
+                  className="mt-4 inline-flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/12 px-4 py-3 text-left text-xs font-medium leading-relaxed text-red-200"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <span>
+                    브라우저 저장소를 쓸 수 없어 메모리에 임시 보관 중입니다. 업로드 완료 전 창을 닫거나 이동하면 녹화분이 사라집니다.
+                  </span>
                 </div>
               )}
             </>
@@ -201,14 +240,26 @@ export function DoneScreen({ episodeName, tracks, allDone, uploadState, resultPa
 
         {/* 하단 액션: 진행자는 결과 보기가 Primary CTA */}
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#16161B] px-4 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-[#1E1E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>녹화실로 돌아가기</span>
-          </button>
+          {hasLeft ? (
+            <button
+              type="button"
+              data-testid="reenter-room"
+              onClick={handleReenter}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#16161B] px-4 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-[#1E1E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>다시 입장하기</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#16161B] px-4 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-[#1E1E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>녹화실로 돌아가기</span>
+            </button>
+          )}
           {resultPath && (
             <a
               href={resultPath}

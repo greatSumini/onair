@@ -1,6 +1,6 @@
 // 녹화실의 한 사람분 동작을 묶는 곳: 통화 연결 + 트랙별 녹화기 + 업로드 큐 + 녹화 시작·정지 신호. 화면은 이 객체의 상태만 그린다.
 import { trackIdOf } from '@/shared/keys';
-import type { Signal } from '@/shared/signals';
+import { TIMESLICE_MS, type Signal } from '@/shared/signals';
 import type { Episode, Role, Take, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
 import { api, getSavedParticipantToken, saveParticipantToken } from './api';
 import { connectCall, type Call, type CallConnectionState, type Peer } from './call';
@@ -60,10 +60,19 @@ export interface Session {
   leave(): Promise<void>;
 }
 
+export interface SessionDeps {
+  syncClock: typeof syncClock;
+  join: typeof api.join;
+  openChunkStore: typeof openChunkStore;
+  connectCall: typeof connectCall;
+  createUploader: typeof createUploader;
+}
+
 export interface StartSessionOptions {
   episodeId: string;
   token: string;
   check: CheckResult;
+  deps?: Partial<SessionDeps>;
 }
 
 interface RunningRecorder {
@@ -77,26 +86,57 @@ interface RunningRecorder {
 const STATUS_INTERVAL_MS = 2000;
 const RECONCILE_INTERVAL_MS = 5000;
 
+const LOST_NOTICE: Record<'mic' | 'cam', string> = {
+  mic: '마이크 연결이 끊겼습니다. 장치를 다시 연결해 주세요.',
+  cam: '카메라 연결이 끊겼습니다. 장치를 다시 연결해 주세요.',
+};
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const hasBrowserStorage = () => typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function';
 
 export async function startSession(options: StartSessionOptions): Promise<Session> {
   const { episodeId, token, check } = options;
-  const savedToken = getSavedParticipantToken(episodeId);
+  const deps: SessionDeps = {
+    syncClock: options.deps?.syncClock ?? syncClock,
+    join: options.deps?.join ?? api.join,
+    openChunkStore: options.deps?.openChunkStore ?? openChunkStore,
+    connectCall: options.deps?.connectCall ?? connectCall,
+    createUploader: options.deps?.createUploader ?? createUploader,
+  };
+
+  if (typeof navigator !== 'undefined') {
+    void navigator.storage?.persist?.().catch(() => undefined);
+  }
+
+  let initialized = false;
+  let initialDegraded = false;
+  let set: (patch: Partial<SessionState>) => void = () => {};
+
+  const savedToken = hasBrowserStorage() ? getSavedParticipantToken(episodeId) : null;
   const [clock, joined, store] = await Promise.all([
-    syncClock(),
-    api.join(episodeId, {
+    deps.syncClock(),
+    deps.join(episodeId, {
       token: token || undefined,
       participantToken: savedToken || undefined,
       displayName: check.displayName,
     }),
-    openChunkStore(),
+    deps.openChunkStore({
+      onDegraded: () => {
+        if (initialized) {
+          if (!state.storageDegraded) set({ storageDegraded: true });
+        } else {
+          initialDegraded = true;
+        }
+      },
+    }),
   ]);
   const { participantId, participantToken } = joined;
-  if (participantToken) saveParticipantToken(episodeId, participantToken);
+  if (participantToken && hasBrowserStorage()) saveParticipantToken(episodeId, participantToken);
 
   const listeners = new Set<() => void>();
   const board = createPeerStatusBoard();
   const recorders = new Map<TrackKind, RunningRecorder>();
+  const memorySegCounts = new Map<string, number>();
   let micTrack: MediaStreamTrack = check.mic;
   let camTrack: MediaStreamTrack = check.cam;
   const switching = new Set<'mic' | 'cam'>();
@@ -104,7 +144,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let left = false;
 
-  const uploader = createUploader({
+  const uploader = deps.createUploader({
     episodeId,
     participantId,
     participantToken,
@@ -130,14 +170,30 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     upload: uploader.snapshot(),
     peerUpload: {},
     lostTracks: [],
-    storageDegraded: store.degraded,
+    storageDegraded: store.degraded || initialDegraded,
     notice: null,
   };
 
-  function set(patch: Partial<SessionState>): void {
+  set = (patch: Partial<SessionState>): void => {
     state = { ...state, ...patch };
     for (const listener of listeners) listener();
+  };
+  initialized = true;
+
+  function markTrackLost(kind: 'mic' | 'cam'): void {
+    if (left) return;
+    const lostTracks = state.lostTracks.includes(kind) ? state.lostTracks : [...state.lostTracks, kind];
+    const notice = LOST_NOTICE[kind];
+    if (lostTracks === state.lostTracks && state.notice === notice) return;
+    set({ lostTracks, notice });
   }
+
+  const onMicEnded = () => {
+    markTrackLost('mic');
+  };
+  const onCamEnded = () => {
+    markTrackLost('cam');
+  };
 
   function refreshPeerUpload(peers: Peer[] = state.peers): Record<string, UploadStatusView | null> {
     const mine = deriveUploadStatus(uploader.snapshot());
@@ -149,8 +205,13 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   /** 같은 take 안에서 종류별로 몇 번째 녹화기인지. 탭이 죽었다 다시 들어와도 이어서 세도록 localStorage에 둔다 */
   function nextTrackId(takeId: string, kind: TrackKind): TrackId {
     const key = `podcast-room:seg:${episodeId}:${takeId}:${kind}`;
-    const index = Number(localStorage.getItem(key) ?? '0') + 1;
-    localStorage.setItem(key, String(index));
+    if (hasBrowserStorage()) {
+      const index = Number(localStorage.getItem(key) ?? '0') + 1;
+      localStorage.setItem(key, String(index));
+      return trackIdOf(kind, index);
+    }
+    const index = (memorySegCounts.get(key) ?? 0) + 1;
+    memorySegCounts.set(key, index);
     return trackIdOf(kind, index);
   }
 
@@ -160,6 +221,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   function startRecorder(take: Take, kind: TrackKind, tracks: MediaStreamTrack[]): void {
     if (recorders.has(kind)) return;
     const trackId = nextTrackId(take.id, kind);
+    let running: RunningRecorder | null = null;
     const recorder = createTrackRecorder({
       kind,
       trackId,
@@ -169,12 +231,37 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
         void uploader.enqueue(take.id, trackId, kind, seq, blob);
       },
       onError: (error) => set({ notice: `녹화 오류(${kind}): ${error.message}` }),
+      onEnded:
+        kind === 'mic' || kind === 'cam'
+          ? (stopInfo) => {
+              if (!running || recorders.get(kind) !== running) return;
+              const current = running;
+              recorders.delete(kind);
+              markTrackLost(kind);
+              void (async () => {
+                await current.started;
+                try {
+                  if (current.meta) {
+                    await putMeta({
+                      ...current.meta,
+                      endedAtMs: Math.round(stopInfo.endedAtMs),
+                      chunkCount: stopInfo.chunkCount,
+                    });
+                  }
+                } catch (error) {
+                  set({ notice: `녹화 종료 오류(${kind}): ${errorText(error)}` });
+                }
+                uploader.markTrackEnded(current.takeId, current.recorder.trackId);
+              })();
+            }
+          : undefined,
     });
-    const running: RunningRecorder = { recorder, takeId: take.id, meta: null, started: Promise.resolve() };
-    running.started = recorder
+    running = { recorder, takeId: take.id, meta: null, started: Promise.resolve() };
+    const current = running;
+    current.started = recorder
       .start()
       .then((info) => {
-        running.meta = {
+        current.meta = {
           episodeId,
           takeId: take.id,
           participantId,
@@ -184,15 +271,18 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
           startedAtMs: Math.round(info.startedAtMs),
           endedAtMs: null,
           chunkCount: null,
-          timesliceMs: 0,
+          timesliceMs: TIMESLICE_MS,
           hasAudio: info.hasAudio,
           width: info.width,
           height: info.height,
         };
-        return putMeta(running.meta);
+        return putMeta(current.meta);
       })
-      .catch((error) => set({ notice: `녹화를 시작하지 못했습니다(${kind}): ${errorText(error)}` }));
-    recorders.set(kind, running);
+      .catch((error) => {
+        if (recorders.get(kind) === current) recorders.delete(kind);
+        set({ notice: `녹화를 시작하지 못했습니다(${kind}): ${errorText(error)}` });
+      });
+    recorders.set(kind, current);
   }
 
   async function stopRecorder(kind: TrackKind): Promise<void> {
@@ -216,8 +306,10 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     const startNow = () => {
       startTimer = null;
       if (state.activeTake?.id !== take.id) return;
-      startRecorder(take, 'mic', [micTrack]);
-      startRecorder(take, 'cam', [camTrack]);
+      if (micTrack.readyState !== 'ended') startRecorder(take, 'mic', [micTrack]);
+      else markTrackLost('mic');
+      if (camTrack.readyState !== 'ended') startRecorder(take, 'cam', [camTrack]);
+      else markTrackLost('cam');
       if (screen) startRecorder(take, 'screen', screenTracks(screen));
     };
     const wait = clock.msUntil(take.startAtMs);
@@ -253,22 +345,49 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   }
 
   let knownPeerIds = new Set<string>();
-  const call: Call = await connectCall({
-    url: joined.livekitUrl,
-    token: joined.livekitToken,
-    onPeersChange: (peers) => {
-      const ids = new Set(peers.map((p) => p.id));
-      for (const id of knownPeerIds) if (!ids.has(id)) board.markLeft(id);
-      knownPeerIds = ids;
-      set({ peers, peerUpload: refreshPeerUpload(peers) });
-    },
-    onSignal,
-    onConnectionChange: (connection) => set({ connection }),
-  });
-  set({ connection: 'connected', peers: call.peers() });
-  await call.publishMic(micTrack);
-  await call.publishCam(camTrack);
-  set({ peers: call.peers(), peerUpload: refreshPeerUpload(call.peers()) });
+  let connectedCall: Call | null = null;
+  try {
+    connectedCall = await deps.connectCall({
+      url: joined.livekitUrl,
+      token: joined.livekitToken,
+      onPeersChange: (peers) => {
+        const ids = new Set(peers.map((p) => p.id));
+        for (const id of knownPeerIds) if (!ids.has(id)) board.markLeft(id);
+        knownPeerIds = ids;
+        set({ peers, peerUpload: refreshPeerUpload(peers) });
+      },
+      onSignal,
+      onConnectionChange: (connection) => set({ connection }),
+    });
+    set({ connection: 'connected', peers: connectedCall.peers() });
+    await connectedCall.publishMic(micTrack);
+    await connectedCall.publishCam(camTrack);
+    set({ peers: connectedCall.peers(), peerUpload: refreshPeerUpload(connectedCall.peers()) });
+  } catch (error) {
+    uploader.dispose();
+    await connectedCall?.disconnect().catch(() => undefined);
+    throw error;
+  }
+  const call: Call = connectedCall;
+
+  micTrack.addEventListener('ended', onMicEnded);
+  camTrack.addEventListener('ended', onCamEnded);
+  if (micTrack.readyState === 'ended') markTrackLost('mic');
+  if (camTrack.readyState === 'ended') markTrackLost('cam');
+
+  let testHook: PodroomTestHook | null = null;
+  if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+    testHook = {
+      endTrack(kind) {
+        const t = kind === 'mic' ? micTrack : camTrack;
+        const deviceId = t.getSettings().deviceId ?? null;
+        t.stop();
+        t.dispatchEvent(new Event('ended'));
+        return { readyState: t.readyState, deviceId };
+      },
+    };
+    window.__podroomTest = testHook;
+  }
 
   // 이전 방문에서 못 올린 조각을 이어 올린다
   void uploader.resumePending().catch(() => undefined);
@@ -342,7 +461,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   async function switchDevice(kind: 'mic' | 'cam', deviceId: string): Promise<void> {
     if (left || !deviceId) return;
     const current = kind === 'mic' ? micTrack : camTrack;
-    if (current.getSettings().deviceId === deviceId) return;
+    if (current.readyState !== 'ended' && !state.lostTracks.includes(kind) && current.getSettings().deviceId === deviceId) {
+      return;
+    }
     if (switching.has(kind)) return;
 
     switching.add(kind);
@@ -372,23 +493,44 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       }
 
       const prev = kind === 'mic' ? micTrack : camTrack;
-      const wasRecording = recorders.has(kind);
-      if (wasRecording) {
+      if (recorders.has(kind)) {
         await stopRecorder(kind);
       }
 
+      const nextLostTracks = state.lostTracks.filter((item) => item !== kind);
+      const nextNotice =
+        state.notice === LOST_NOTICE[kind]
+          ? nextLostTracks.length > 0
+            ? LOST_NOTICE[nextLostTracks[0]]
+            : null
+          : state.notice;
+
       if (kind === 'mic') {
+        prev.removeEventListener('ended', onMicEnded);
         micTrack = next;
-        localStorage.setItem('podcast-room:mic', deviceId);
-        set({ micTrack: next, micDeviceId: next.getSettings().deviceId ?? deviceId });
+        next.addEventListener('ended', onMicEnded);
+        if (hasBrowserStorage()) localStorage.setItem('podcast-room:mic', deviceId);
+        set({
+          micTrack: next,
+          micDeviceId: next.getSettings().deviceId ?? deviceId,
+          lostTracks: nextLostTracks,
+          notice: nextNotice,
+        });
       } else {
+        prev.removeEventListener('ended', onCamEnded);
         camTrack = next;
-        localStorage.setItem('podcast-room:cam', deviceId);
-        set({ camTrack: next, camDeviceId: next.getSettings().deviceId ?? deviceId });
+        next.addEventListener('ended', onCamEnded);
+        if (hasBrowserStorage()) localStorage.setItem('podcast-room:cam', deviceId);
+        set({
+          camTrack: next,
+          camDeviceId: next.getSettings().deviceId ?? deviceId,
+          lostTracks: nextLostTracks,
+          notice: nextNotice,
+        });
       }
 
       const active = state.activeTake;
-      if (wasRecording && active && !left && clock.msUntil(active.startAtMs) <= 0) {
+      if (active && !left && clock.msUntil(active.startAtMs) <= 0) {
         startRecorder(active, kind, [next]);
       }
 
@@ -449,6 +591,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     async leave() {
       if (left) return;
       left = true;
+      if (typeof window !== 'undefined' && testHook && window.__podroomTest === testHook) {
+        delete window.__podroomTest;
+      }
       clearInterval(statusTimer);
       clearInterval(reconcileTimer);
       if (startTimer) clearTimeout(startTimer);
@@ -460,6 +605,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
         screen = null;
       }
       await call.disconnect().catch(() => undefined);
+      micTrack.removeEventListener('ended', onMicEnded);
+      camTrack.removeEventListener('ended', onCamEnded);
       micTrack.stop();
       camTrack.stop();
       set({

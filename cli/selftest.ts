@@ -5,6 +5,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { getStorage } from '@/server/storage';
+import { episodePrefix } from '@/shared/keys';
+import { formatBytes } from '@/shared/summary';
 import type { DevLoginResponse, Manifest } from '@/shared/types';
 import { runWorkerOnce } from '../worker/index';
 import { runPull } from './index';
@@ -14,6 +17,7 @@ export interface SelftestOptions {
   adminKey: string;
   people: number;
   seconds: number;
+  scenario?: 'default' | 'device-loss';
   /** 화면 캡처·로그를 둘 폴더 */
   evidenceDir: string;
   headless: boolean;
@@ -30,10 +34,11 @@ function probeDurationMs(file: string): number {
 
 export async function runSelftest(options: SelftestOptions): Promise<void> {
   const { baseUrl, people, seconds } = options;
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const scenario = options.scenario ?? 'default';
+  const stamp = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${scenario}`;
   const evidenceDir = join(options.evidenceDir, stamp);
   await mkdir(evidenceDir, { recursive: true });
-  const log = (line: string) => console.log(`[selftest] ${line}`);
+  const log = (line: string) => console.log(`[selftest:${scenario}] ${line}`);
 
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -137,14 +142,38 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
       { timeout: 30_000 },
     );
 
-    // 5. 녹화 시작 → 기다림 → 정지 → 전원 업로드 완료
+    // 5. 녹화 시작 → 기다림(또는 장치 끊김 재현) → 정지 → 전원 업로드 완료
     await host.getByTestId('start-take').click();
     for (const page of pages) await page.getByTestId('rec-indicator').waitFor({ timeout: 15_000 });
-    log(`녹화 시작. ${seconds}초 기다림`);
-    await host.waitForTimeout(Math.max(2000, (seconds * 1000) / 2));
-    await host.screenshot({ path: join(evidenceDir, '6-room.png') });
-    await pages[people - 1].screenshot({ path: join(evidenceDir, '6-room-guest.png') });
-    await host.waitForTimeout(Math.max(2000, (seconds * 1000) / 2));
+    if (scenario === 'device-loss') {
+      log('녹화 시작. 6초 후 진행자 마이크 끊김 재현');
+      await host.waitForTimeout(6_000);
+      const ended = await host.evaluate(() => {
+        if (!window.__podroomTest) throw new Error('window.__podroomTest 훅이 등록되지 않았습니다');
+        return window.__podroomTest.endTrack('mic');
+      });
+      if (ended.readyState !== 'ended') {
+        throw new Error(`endTrack 이후 readyState가 ended가 아닙니다: ${ended.readyState}`);
+      }
+      await host.getByTestId('lost-track-banner').waitFor({ timeout: 10_000 });
+      await host.screenshot({ path: join(evidenceDir, '6-device-lost.png') });
+      log(`마이크 끊김 감지 확인 (readyState=${ended.readyState}, deviceId=${ended.deviceId ?? 'none'})`);
+
+      await host.getByTestId('open-device-settings-from-banner').click();
+      await host.getByTestId('reconnect-mic').waitFor({ timeout: 10_000 });
+      await host.getByTestId('reconnect-mic').click();
+      await host.getByTestId('lost-track-banner').waitFor({ state: 'hidden', timeout: 15_000 });
+      await host.keyboard.press('Escape');
+      log('같은 마이크 재연결 성공 → 6초 추가 녹화');
+      await host.waitForTimeout(6_000);
+      await host.screenshot({ path: join(evidenceDir, '6-device-reconnected.png') });
+    } else {
+      log(`녹화 시작. ${seconds}초 기다림`);
+      await host.waitForTimeout(Math.max(2000, (seconds * 1000) / 2));
+      await host.screenshot({ path: join(evidenceDir, '6-room.png') });
+      await pages[people - 1].screenshot({ path: join(evidenceDir, '6-room-guest.png') });
+      await host.waitForTimeout(Math.max(2000, (seconds * 1000) / 2));
+    }
     await host.getByTestId('stop-take').click();
     log('녹화 정지. 업로드 기다림');
 
@@ -162,6 +191,7 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
     if (!processed) throw new Error('워커가 대기 중인 합치기 작업을 선점하지 못했습니다');
 
     await host.getByTestId('assemble-done').waitFor({ timeout: 20_000 });
+    await host.getByTestId('reassemble').waitFor({ timeout: 10_000 });
     await host.screenshot({ path: join(evidenceDir, '8-result.png') });
 
     const links = await host.getByTestId('result-file-link').evaluateAll((els) =>
@@ -181,6 +211,16 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
       downloadedFilesCount += 1;
     }
     if (!manifestFromWeb) throw new Error('웹 완성 파일 목록에 manifest.json이 없습니다');
+    if (scenario === 'device-loss') {
+      const hostPerson = manifestFromWeb.participants.find((p) => p.role === 'host');
+      const hostMic = hostPerson?.files.find((f) => f.kind === 'mic');
+      if (!hostMic || !hostMic.sourceTrackIds.includes('mic-01') || !hostMic.sourceTrackIds.includes('mic-02')) {
+        throw new Error(
+          `device-loss manifest 검증 실패: host mic sourceTrackIds=${JSON.stringify(hostMic?.sourceTrackIds ?? null)}`,
+        );
+      }
+      log(`device-loss 다중 구간 합치기 확인: ${hostMic.sourceTrackIds.join(', ')}`);
+    }
     log(`웹 완성 파일 ${downloadedFilesCount}개 다운로드 200 OK 확인`);
   } catch (error) {
     await Promise.all(
@@ -193,7 +233,12 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
     await browser.close();
   }
 
-  // 7. 기존 CLI fallback(pull) 호환성도 함께 검증
+  // 7. 저장소 최대 조각 크기 기록 + 기존 CLI fallback(pull) 호환성 검증
+  const storedObjects = await getStorage().list(episodePrefix(episodeId));
+  const chunkSizes = storedObjects.filter((o) => o.key.endsWith('.bin')).map((o) => o.size);
+  const maxChunkBytes = chunkSizes.length ? Math.max(...chunkSizes) : 0;
+  log(`원본 조각 ${chunkSizes.length}개 · 최대 조각 크기 ${formatBytes(maxChunkBytes)} (${maxChunkBytes}B)`);
+
   const outDir = await runPull({ episodeId, outRoot: join(evidenceDir, 'out') });
   const manifest = JSON.parse(await readFile(join(outDir, 'manifest.json'), 'utf8')) as Manifest;
   const problems: string[] = [];
@@ -222,7 +267,7 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
     }
   }
   const report = [
-    `회차 ${episodeId} · take 길이 ${manifest.durationMs}ms · 최대 어긋남 ${manifest.maxSkewMs}ms · 웹 완성 파일 ${downloadedFilesCount}개 200 OK`,
+    `[${scenario}] 회차 ${episodeId} · take 길이 ${manifest.durationMs}ms · 최대 어긋남 ${manifest.maxSkewMs}ms · 최대 조각 ${formatBytes(maxChunkBytes)} · 웹 완성 파일 ${downloadedFilesCount}개 200 OK`,
     ...rows,
     problems.length ? `문제 ${problems.length}건:\n- ${problems.join('\n- ')}` : '문제 없음',
     `증거 폴더: ${evidenceDir}`,

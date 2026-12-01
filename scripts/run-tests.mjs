@@ -13,7 +13,9 @@ if (files.length === 0) {
 }
 
 console.log(`[run-tests] ${files.length}개 테스트 파일 실행: ${files.join(', ')}`);
-const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...files], {
+// Node 25의 `node --test`는 경로 안의 `[id]`를 glob 문자 클래스로 해석하므로 리터럴 이스케이프한다.
+const escapedFiles = files.map((file) => file.replace(/[[\]]/g, '[$&]'));
+const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...escapedFiles], {
   cwd: root,
   stdio: 'inherit',
   env: process.env,

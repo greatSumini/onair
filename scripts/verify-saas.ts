@@ -225,6 +225,17 @@ async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
   });
   assert.equal(takeStopRes.status, 200);
 
+  // 9-b) M1 A1: 녹화 정지 후에도 업로드된 트랙이 없거나 미완료면 force 없이 assemble 차단 (409 INCOMPLETE_UPLOADS)
+  const incompleteAssembleRes = await fetch(`${baseUrl}/api/episodes/${ep.episode.id}/assemble`, {
+    method: 'POST',
+    headers: { cookie: hostCookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ takeId: take.id }),
+  });
+  assert.equal(incompleteAssembleRes.status, 409, '업로드 미완료 상태에서 force 없는 합치기는 409여야 한다');
+  const incompleteBody = (await incompleteAssembleRes.json()) as { code?: string };
+  assert.equal(incompleteBody.code, 'INCOMPLETE_UPLOADS', '미완료 차단 응답은 INCOMPLETE_UPLOADS 코드를 포함해야 한다');
+  console.log('✓ [http] M1 A1 업로드 미완료 상태 합치기 차단 (409 INCOMPLETE_UPLOADS)');
+
   // 10) P0-5: idempotency + 동시 claim 1개만 성공 + running 상태 partial 비노출 + lease 만료 재회수
   const idemKey = `idem-${stamp}`;
   const q1 = await enqueueAssembleJob({

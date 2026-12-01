@@ -1,19 +1,55 @@
 // take 하나의 요약 숫자(길이·최대 어긋남·용량). 결과 화면과 CLI가 같은 계산을 쓴다.
-import type { Take, TrackStatus } from './types';
+import type { Take, TrackMeta, TrackStatus } from './types';
 
 export interface TakeSummary {
   /** stoppedAtMs − startAtMs. 아직 안 멈췄으면 null */
   durationMs: number | null;
-  /** 마이크·카메라 트랙 중 각 사람의 첫 트랙(번호 01)의 |startedAtMs − take.startAtMs| 최댓값. meta가 없으면 null */
+  /** 각 사람·종류(mic/cam)의 가장 이른 유효 meta 기준 |startedAtMs − take.startAtMs| 최댓값. meta가 없으면 null */
   maxSkewMs: number | null;
   totalBytes: number;
 }
 
+/** 해당 take·participant·kind의 유효한 meta 중 startedAtMs가 가장 이른 meta(동점이면 trackId 사전순) */
+export function earliestTrackMeta(
+  tracks: TrackStatus[],
+  takeId: string,
+  participantId: string,
+  kind: 'mic' | 'cam',
+): TrackMeta | null {
+  let best: TrackMeta | null = null;
+  for (const track of tracks) {
+    if (track.takeId !== takeId || track.participantId !== participantId) continue;
+    const meta = track.meta;
+    if (!meta || meta.kind !== kind || !Number.isFinite(meta.startedAtMs)) continue;
+    if (
+      !best ||
+      meta.startedAtMs < best.startedAtMs ||
+      (meta.startedAtMs === best.startedAtMs && meta.trackId < best.trackId)
+    ) {
+      best = meta;
+    }
+  }
+  return best;
+}
+
+/** 참가자 1명의 녹화 시작 어긋남(ms). mic 우선, 없으면 cam의 가장 이른 유효 meta 기준 */
+export function participantSkewMs(take: Take, tracks: TrackStatus[], participantId: string): number | null {
+  const meta =
+    earliestTrackMeta(tracks, take.id, participantId, 'mic') ??
+    earliestTrackMeta(tracks, take.id, participantId, 'cam');
+  return meta ? meta.startedAtMs - take.startAtMs : null;
+}
+
 export function deriveTakeSummary(take: Take, tracks: TrackStatus[]): TakeSummary {
   const own = tracks.filter((t) => t.takeId === take.id);
-  const skews = own
-    .filter((t) => t.meta && t.meta.kind !== 'screen' && t.trackId.endsWith('-01'))
-    .map((t) => Math.abs(t.meta!.startedAtMs - take.startAtMs));
+  const participantIds = new Set(own.map((t) => t.participantId));
+  const skews: number[] = [];
+  for (const participantId of participantIds) {
+    for (const kind of ['mic', 'cam'] as const) {
+      const meta = earliestTrackMeta(own, take.id, participantId, kind);
+      if (meta) skews.push(Math.abs(meta.startedAtMs - take.startAtMs));
+    }
+  }
   return {
     durationMs: take.stoppedAtMs === null ? null : take.stoppedAtMs - take.startAtMs,
     maxSkewMs: skews.length ? Math.max(...skews) : null,

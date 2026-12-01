@@ -157,6 +157,8 @@ class OpfsChunkStore implements ChunkStore {
       } catch (error) {
         // 용량·권한 오류여도 녹화는 계속돼야 한다
         warnFallback(error);
+        this._degraded = true;
+        this.onDegraded?.(error);
         await this.memory.put(ref, blob);
       }
     });

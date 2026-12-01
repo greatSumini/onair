@@ -19,6 +19,7 @@ import {
   Video,
   VideoOff,
   WifiOff,
+  X,
 } from 'lucide-react';
 import type { Peer } from '@/client/call';
 import type { Session } from '@/client/session';
@@ -154,6 +155,15 @@ function gridTileClass(count: number): string {
   return 'room-tile-dense';
 }
 
+function recordingSpecLabel(micTrack: MediaStreamTrack | null, camTrack: MediaStreamTrack | null): string {
+  const sampleRate = micTrack?.getSettings().sampleRate;
+  const height = camTrack?.getSettings().height;
+  const parts: string[] = [];
+  if (typeof sampleRate === 'number' && sampleRate > 0) parts.push(`${Math.round(sampleRate / 1000)}kHz`);
+  if (typeof height === 'number' && height > 0) parts.push(`${height}p`);
+  return parts.length > 0 ? `${parts.join(' · ')} 로컬 녹화 중` : '원본 화질 로컬 녹화 중';
+}
+
 export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNode {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
@@ -161,6 +171,17 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const take = state.activeTake;
+  const shouldWarnUnload = Boolean(state.activeTake) || state.upload.pendingCount > 0;
+
+  useEffect(() => {
+    if (!shouldWarnUnload) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [shouldWarnUnload]);
 
   useEffect(() => {
     if (!take) {
@@ -283,14 +304,62 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
 
       {/* 메인 비디오 스테이지 */}
       <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-5 py-4">
-        {/* 상단 중앙 플로팅 알림 토스트 */}
-        {state.notice && (
-          <div
-            data-testid="notice"
-            className="absolute top-4 left-1/2 z-20 inline-flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-xl border border-amber-500/35 bg-[#19150D]/95 px-4 py-2 text-xs font-medium text-amber-200 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md"
-          >
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-            <span>{state.notice}</span>
+        {/* 상단 중앙 플로팅 경고·알림 배너 */}
+        {(state.lostTracks.length > 0 || state.storageDegraded || state.notice) && (
+          <div className="pointer-events-none absolute top-4 left-1/2 z-20 flex w-full max-w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col items-center gap-2">
+            {state.lostTracks.length > 0 && (
+              <div
+                data-testid="lost-track-banner"
+                role="alert"
+                className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2.5 rounded-xl border border-red-500/45 bg-[#200D0F]/95 px-4 py-2.5 text-xs font-medium text-red-100 shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+                  <span>
+                    {state.lostTracks.map((k) => (k === 'mic' ? '마이크' : '카메라')).join(' · ')} 연결이 끊겼습니다.
+                    {take ? ' 다시 연결하면 이어서 녹화됩니다.' : ' 장치를 다시 연결해 주세요.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="open-device-settings-from-banner"
+                  onClick={() => setSettingsOpen(true)}
+                  className="inline-flex h-7 shrink-0 items-center rounded-lg bg-red-500 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                >
+                  장치 다시 고르기
+                </button>
+              </div>
+            )}
+
+            {state.storageDegraded && (
+              <div
+                data-testid="storage-degraded-banner"
+                role="alert"
+                className="pointer-events-auto flex w-full items-center gap-2 rounded-xl border border-amber-500/40 bg-[#1B140B]/95 px-4 py-2 text-xs font-medium text-amber-200 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span>브라우저 저장소를 쓸 수 없어 메모리에 임시 보관 중입니다. 업로드 완료 전 창을 닫지 마세요.</span>
+              </div>
+            )}
+
+            {state.notice && (
+              <div
+                data-testid="notice"
+                className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-xl border border-amber-500/35 bg-[#19150D]/95 py-2 pr-2.5 pl-4 text-xs font-medium text-amber-200 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span>{state.notice}</span>
+                <button
+                  type="button"
+                  data-testid="dismiss-notice"
+                  aria-label="알림 닫기"
+                  onClick={session.dismissNotice}
+                  className="ml-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-amber-300/80 transition-colors hover:bg-amber-500/20 hover:text-amber-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -455,7 +524,7 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
         {/* 우측: 스튜디오 로컬 녹화 규격 표시 (중앙 정렬 균형) */}
         <div className="hidden flex-1 items-center justify-end lg:flex">
           <span className="font-mono text-[11px] text-zinc-500">
-            {take ? '48kHz · 1080p 로컬 녹화 중' : '로컬 원본 분리 녹화'}
+            {take ? recordingSpecLabel(state.micTrack, state.camTrack) : '로컬 원본 분리 녹화'}
           </span>
         </div>
       </footer>

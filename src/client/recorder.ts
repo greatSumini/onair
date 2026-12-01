@@ -88,7 +88,7 @@ function videoBitrate(kind: TrackKind, width: number | null, height: number | nu
  * 트랙이 ended 되면(장치 뽑힘, 화면 공유 중지) 스스로 stop과 같은 정리를 하고 onError는 부르지 않는다.
  */
 export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorder {
-  const { kind, trackId, tracks, clock, onChunk, onError } = options;
+  const { kind, trackId, tracks, clock, onChunk, onError, onEnded } = options;
   const timesliceMs = options.timesliceMs ?? TIMESLICE_MS;
 
   const hasAudio = tracks.some((track) => track.kind === 'audio');
@@ -96,9 +96,13 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
 
   let state: 'idle' | 'recording' | 'stopped' = 'idle';
   let startCalled = false;
+  let started = false;
   let recorder: MediaRecorder | null = null;
   let seq = 0;
   let trackEnded = false;
+  let stopCalledByCaller = false;
+  let endedByTrack = false;
+  let endedNotified = false;
   let stopRequestedAtMs: number | null = null;
   let stopInfo: RecorderStopInfo | null = null;
   let stopPromise: Promise<RecorderStopInfo> | null = null;
@@ -107,7 +111,9 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
 
   const onTrackEnded = () => {
     trackEnded = true;
-    void stop();
+    if (stopCalledByCaller || stopRequestedAtMs !== null || stopInfo) return;
+    endedByTrack = true;
+    void stopInternal();
   };
 
   const detachTracks = () => {
@@ -120,8 +126,19 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
     if (fallbackTimer) clearTimeout(fallbackTimer);
     detachTracks();
     state = 'stopped';
-    stopInfo = { endedAtMs: stopRequestedAtMs ?? clock.fromPerf(performance.now()), chunkCount: seq };
-    resolveStop?.(stopInfo);
+    const info: RecorderStopInfo = { endedAtMs: stopRequestedAtMs ?? clock.fromPerf(performance.now()), chunkCount: seq };
+    stopInfo = info;
+    resolveStop?.(info);
+    const shouldNotifyEnded =
+      started && !stopCalledByCaller && (endedByTrack || tracks.some((track) => track.readyState === 'ended'));
+    if (shouldNotifyEnded && !endedNotified) {
+      endedNotified = true;
+      try {
+        onEnded?.(info);
+      } catch (error) {
+        console.error('[recorder] onEnded 처리 중 오류', error);
+      }
+    }
   };
 
   function start(): Promise<RecorderStartInfo> {
@@ -129,7 +146,6 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
     startCalled = true;
 
     return new Promise<RecorderStartInfo>((resolve, reject) => {
-      let started = false;
       try {
         const settings = videoTrack?.getSettings();
         const width = settings?.width ?? null;
@@ -213,7 +229,7 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
     });
   }
 
-  function stop(): Promise<RecorderStopInfo> {
+  function stopInternal(): Promise<RecorderStopInfo> {
     if (stopInfo) return Promise.resolve(stopInfo);
     if (!recorder || !stopPromise) {
       // 시작하지 않은 녹화기: 조각 없이 멈춘 상태로 둔다
@@ -230,8 +246,16 @@ export function createTrackRecorder(options: TrackRecorderOptions): TrackRecorde
       } catch {
         finalize();
       }
+    } else {
+      // 트랙 종료 등으로 이미 inactive가 된 경우 stop 이벤트를 기다리되 안 오면 강제 정리한다
+      fallbackTimer ??= setTimeout(finalize, 3000);
     }
     return stopPromise;
+  }
+
+  function stop(): Promise<RecorderStopInfo> {
+    stopCalledByCaller = true;
+    return stopInternal();
   }
 
   return {

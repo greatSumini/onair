@@ -32,6 +32,7 @@ function Live({
   resultPath: string | null;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const [hasLeft, setHasLeft] = useState(false);
   const shownTakeId = useRef<string | null>(null);
 
   // take가 끝나면 한 번 "녹화 끝" 화면으로 넘긴다
@@ -52,6 +53,8 @@ function Live({
         allDone={tracks.every((track) => track.done) && state.upload.pendingCount === 0}
         uploadState={deriveUploadStatus(state.upload).state}
         resultPath={resultPath}
+        hasLeft={hasLeft}
+        storageDegraded={state.storageDegraded}
         onBack={() => setStage('room')}
       />
     );
@@ -60,6 +63,7 @@ function Live({
     <RoomScreen
       session={session}
       onLeave={() => {
+        setHasLeft(true);
         void session.leave();
         setStage('done');
       }}
@@ -72,6 +76,16 @@ export function EpisodeFlow({ episodeId, token }: EpisodeFlowProps): React.React
   const [status, setStatus] = useState<EpisodeStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const mountedRef = useRef(true);
+  const sessionRef = useRef<Session | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      void sessionRef.current?.leave();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,11 +106,18 @@ export function EpisodeFlow({ episodeId, token }: EpisodeFlowProps): React.React
     setStage('joining');
     setError(null);
     try {
-      setSession(await startSession({ episodeId, token, check }));
+      const created = await startSession({ episodeId, token, check });
+      if (!mountedRef.current) {
+        void created.leave();
+        return;
+      }
+      sessionRef.current = created;
+      setSession(created);
       setStage('room');
     } catch (e) {
       check.mic.stop();
       check.cam.stop();
+      if (!mountedRef.current) return;
       setError(`입장하지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
       setStage('check');
     }
