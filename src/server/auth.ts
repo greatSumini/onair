@@ -128,6 +128,7 @@ export async function verifyGoogleIdToken(
   const { payload } = await jwtVerify(idToken, jwks, {
     issuer: GOOGLE_ISSUERS,
     audience: google.clientId,
+    requiredClaims: ['sub', 'exp', 'iat'],
   });
   if (payload.nonce !== expectedNonce) {
     throw new Error('OAuth nonce가 일치하지 않습니다');
@@ -197,6 +198,7 @@ export async function verifySessionToken(token: string | undefined): Promise<{ u
       algorithms: ['HS256'],
       issuer: 'podroom',
       audience: 'podroom-session',
+      requiredClaims: ['exp', 'iat'],
     });
     if (typeof payload.uid !== 'string' || !payload.uid) return null;
     return { userId: payload.uid };

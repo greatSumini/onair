@@ -124,6 +124,9 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
     region: 'auto',
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    // AWS SDK 3.x의 기본 CRC32 자동 주입이 R2 멀티파트·Presigned URL과 충돌하는 것을 막는다
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   });
   const Bucket = config.bucket;
   const isMissing = (error: unknown) => {

@@ -70,6 +70,9 @@ export function assertSameOrigin(request: Request): void {
   }
   const origin = request.headers.get('origin');
   if (!origin) return;
+  if (origin === 'null') {
+    throw new HttpError(403, '허용되지 않은 Origin(null)입니다');
+  }
   let originHost: string;
   try {
     originHost = new URL(origin).host.toLowerCase();
