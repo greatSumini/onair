@@ -2,7 +2,7 @@
 import { loadEnv } from '@/server/env';
 import { getEpisode } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner } from '@/server/http';
-import { enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from '@/server/jobs';
+import { JobConflictError, enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from '@/server/jobs';
 import { getStorage, type Storage } from '@/server/storage';
 import { isSafeId } from '@/shared/keys';
 import type { AssembleJob, AssembleRequest, AssembleStatusResponse } from '@/shared/types';
@@ -70,12 +70,18 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       throw new HttpError(409, '녹화가 끝난 뒤에 합치기를 시작할 수 있습니다');
     }
 
-    const { job } = await enqueueAssembleJob({
-      episodeId: id,
-      takeId: body.takeId,
-      ownerId: user.id,
-      idempotencyKey: rawIdem || undefined,
-    });
+    let job: AssembleJob;
+    try {
+      ({ job } = await enqueueAssembleJob({
+        episodeId: id,
+        takeId: body.takeId,
+        ownerId: user.id,
+        idempotencyKey: rawIdem || undefined,
+      }));
+    } catch (error) {
+      if (error instanceof JobConflictError) throw new HttpError(429, error.message);
+      throw error;
+    }
     if (job.episodeId !== id || job.takeId !== body.takeId) {
       throw new HttpError(409, '이미 다른 작업에 사용된 idempotencyKey입니다');
     }

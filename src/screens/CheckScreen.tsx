@@ -13,7 +13,15 @@ import {
   RefreshCw,
   Video,
 } from 'lucide-react';
-import { isDesktopChrome, listDevices, onDeviceChange, openCam, openMic, type DeviceOption } from '@/client/devices';
+import {
+  isDesktopChrome,
+  listDevices,
+  onDeviceChange,
+  openCam,
+  openMic,
+  type CheckResult,
+  type DeviceOption,
+} from '@/client/devices';
 import { DiskSpace } from '@/components/check/DiskSpace';
 import { LevelMeter } from '@/components/check/LevelMeter';
 import { MicTest } from '@/components/check/MicTest';
@@ -21,13 +29,6 @@ import { ScreenShareTest } from '@/components/check/ScreenShareTest';
 import { Avatar } from '@/components/ui/Avatar';
 import { TopBar } from '@/components/ui/TopBar';
 import type { Role } from '@/shared/types';
-
-export interface CheckResult {
-  displayName: string;
-  /** 열려 있는 트랙. 녹화실이 그대로 이어 쓴다(다시 열지 않는다) */
-  mic: MediaStreamTrack;
-  cam: MediaStreamTrack;
-}
 
 export interface CheckScreenProps {
   episodeName: string;

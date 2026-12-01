@@ -2,10 +2,16 @@
 import { randomBytes } from 'node:crypto';
 import type { AssembleJob, AssembleJobState, AssembleResultFile } from '@/shared/types';
 import { getDb } from './db';
-import { HttpError } from './http';
 
 export const DEFAULT_LEASE_MS = 60_000;
 export const MAX_JOB_ATTEMPTS = 3;
+
+export class JobConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'JobConflictError';
+  }
+}
 
 interface JobRow {
   id: string;
@@ -121,7 +127,7 @@ export async function enqueueAssembleJob(input: {
     [input.ownerId],
   );
   if (Number(ownerBusy[0]?.cnt ?? 0) > 0) {
-    throw new HttpError(429, '이미 진행 중인 합치기 작업이 있습니다. 완료된 뒤 다시 시도해 주세요');
+    throw new JobConflictError('이미 진행 중인 합치기 작업이 있습니다. 완료된 뒤 다시 시도해 주세요');
   }
 
   // 4) 새 generation 발급

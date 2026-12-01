@@ -22,7 +22,7 @@ async function runUnitChecks(): Promise<void> {
   // 1) 프로덕션 STORAGE fail-open 차단 & VERCEL dev-login fail-closed
   const savedEnv = { ...process.env };
   try {
-    process.env.NODE_ENV = 'production';
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     delete process.env.ALLOW_DEV_DEFAULTS;
     process.env.LINK_SECRET = 'x';
     process.env.ADMIN_KEY = 'x';

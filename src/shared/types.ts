@@ -170,8 +170,22 @@ export type UploadItem = number | 'meta';
 
 // ── API 계약 ────────────────────────────────────────────────
 
+export type IncompleteTrackReason = 'meta-missing' | 'not-ended' | 'chunks-missing' | 'track-missing';
+
+export interface IncompleteTrackSummary {
+  participantId: string;
+  displayName: string;
+  trackId: TrackId;
+  kind: TrackKind;
+  reason: IncompleteTrackReason;
+  uploadedChunks: number;
+  expectedChunks: number | null;
+}
+
 export interface ApiError {
   error: string;
+  code?: string;
+  incompleteTracks?: IncompleteTrackSummary[];
 }
 
 /** POST /api/episodes  (승인된 진행자 세션) */
@@ -302,6 +316,8 @@ export interface AdminDecisionResponse {
 export interface AssembleRequest {
   takeId: string;
   idempotencyKey?: string;
+  /** 업로드 미완료 트랙이 있어도 강제로 합치기를 등록한다 */
+  force?: boolean;
 }
 /** GET & POST /api/episodes/[id]/assemble */
 export interface AssembleStatusResponse {

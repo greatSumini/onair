@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { api } from '@/client/api';
+import type { CheckResult } from '@/client/devices';
 import { startSession, type Session } from '@/client/session';
 import { deriveUploadStatus } from '@/client/upload-status';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import type { EpisodeStatus } from '@/shared/types';
-import { CheckScreen, type CheckResult } from './CheckScreen';
+import { CheckScreen } from './CheckScreen';
 import { DoneScreen } from './DoneScreen';
 import { RoomScreen } from './RoomScreen';
 

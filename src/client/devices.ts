@@ -5,6 +5,13 @@ export interface DeviceOption {
   label: string;
 }
 
+export interface CheckResult {
+  displayName: string;
+  /** 열려 있는 트랙. 녹화실이 그대로 이어 쓴다(다시 열지 않는다) */
+  mic: MediaStreamTrack;
+  cam: MediaStreamTrack;
+}
+
 /** UA에 Chrome이 있고 Edge·Opera·삼성 브라우저가 아니며 모바일이 아니면 true */
 export function isDesktopChrome(): boolean {
   if (typeof navigator === 'undefined') return false;

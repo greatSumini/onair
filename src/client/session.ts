@@ -1,5 +1,4 @@
 // 녹화실의 한 사람분 동작을 묶는 곳: 통화 연결 + 트랙별 녹화기 + 업로드 큐 + 녹화 시작·정지 신호. 화면은 이 객체의 상태만 그린다.
-import type { CheckResult } from '@/screens/CheckScreen';
 import { trackIdOf } from '@/shared/keys';
 import type { Signal } from '@/shared/signals';
 import type { Episode, Role, Take, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
@@ -7,7 +6,7 @@ import { api, getSavedParticipantToken, saveParticipantToken } from './api';
 import { connectCall, type Call, type CallConnectionState, type Peer } from './call';
 import { openChunkStore } from './chunk-store';
 import { syncClock, type ServerClock } from './clock';
-import { openCam, openMic } from './devices';
+import { openCam, openMic, type CheckResult } from './devices';
 import { createTrackRecorder, type TrackRecorder } from './recorder';
 import { pickScreen, type PickedScreen } from './screen-share';
 import { createPeerStatusBoard, deriveUploadStatus, type UploadStatusView } from './upload-status';
@@ -34,6 +33,10 @@ export interface SessionState {
   upload: UploadSnapshot;
   /** 참가자 id → 업로드 상태. 보고가 없으면 null */
   peerUpload: Record<string, UploadStatusView | null>;
+  /** 녹화 중(또는 입장 후) 입력이 끊긴 마이크·카메라 종류 */
+  lostTracks: ('mic' | 'cam')[];
+  /** OPFS를 열지 못했거나 쓰기에 실패해 메모리 저장소로 폴백됨 */
+  storageDegraded: boolean;
   /** 화면에 띄울 오류 한 줄 */
   notice: string | null;
 }
@@ -51,6 +54,8 @@ export interface Session {
   /** 진행자만 */
   startTake(): Promise<void>;
   stopTake(): Promise<void>;
+  /** 상단 알림 배너 닫기 */
+  dismissNotice(): void;
   /** 통화에서 나가고 장치를 닫는다. 남은 업로드는 계속된다 */
   leave(): Promise<void>;
 }
@@ -124,6 +129,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     camDeviceId: camTrack.getSettings().deviceId ?? null,
     upload: uploader.snapshot(),
     peerUpload: {},
+    lostTracks: [],
+    storageDegraded: store.degraded,
     notice: null,
   };
 
@@ -435,6 +442,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       } catch (error) {
         set({ notice: `녹화를 멈추지 못했습니다: ${errorText(error)}` });
       }
+    },
+    dismissNotice() {
+      set({ notice: null });
     },
     async leave() {
       if (left) return;

@@ -15,6 +15,8 @@ export interface TrackRecorderOptions {
   onChunk: (seq: number, blob: Blob) => void;
   /** 녹화기가 오류로 멈췄을 때 */
   onError?: (error: Error) => void;
+  /** 입력 트랙이 ended 되었을 때(장치 뽑힘 등) 정리 완료 후 호출 */
+  onEnded?: (info: RecorderStopInfo) => void;
 }
 
 export interface RecorderStartInfo {

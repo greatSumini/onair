@@ -28,6 +28,7 @@ export class ApiCallError extends Error {
   constructor(
     public status: number,
     message: string,
+    public body?: ApiError,
   ) {
     super(message);
   }
@@ -37,7 +38,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: 'no-store', ...init });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiError | null;
-    throw new ApiCallError(response.status, body?.error ?? `요청 실패 (${response.status})`);
+    throw new ApiCallError(response.status, body?.error ?? `요청 실패 (${response.status})`, body ?? undefined);
   }
   return (await response.json()) as T;
 }

@@ -17,7 +17,14 @@ export interface PendingChunk {
   savedAtMs: number;
 }
 
+export interface OpenChunkStoreOptions {
+  /** OPFS를 열지 못하거나 쓰기 실패로 메모리 저장소로 폴백될 때 호출 */
+  onDegraded?: (reason: unknown) => void;
+}
+
 export interface ChunkStore {
+  /** OPFS를 못 열었거나 쓰기 실패로 메모리 폴백 중이면 true */
+  readonly degraded: boolean;
   /** 같은 ref가 있으면 덮어쓴다 (meta는 시작·종료 때 두 번 쓴다) */
   put(ref: ChunkRef, blob: Blob): Promise<void>;
   /** 없으면 null */
@@ -75,6 +82,7 @@ interface MemoryEntry {
 
 /** OPFS를 못 쓸 때 대신 쓰는 메모리 저장소. OPFS 저장소도 쓰기 실패한 항목을 여기에 둔다 */
 class MemoryChunkStore implements ChunkStore {
+  readonly degraded = true;
   readonly entries = new Map<string, MemoryEntry>();
 
   async put(ref: ChunkRef, blob: Blob): Promise<void> {
@@ -101,10 +109,18 @@ class MemoryChunkStore implements ChunkStore {
 
 class OpfsChunkStore implements ChunkStore {
   private readonly memory = new MemoryChunkStore();
+  private _degraded = false;
   /** 폴더를 만들고 지우는 작업이 서로 끼어들지 않게(빈 폴더 정리 중 같은 폴더에 쓰기) put·remove·list를 한 줄로 세운다 */
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly root: FileSystemDirectoryHandle) {}
+  constructor(
+    private readonly root: FileSystemDirectoryHandle,
+    private readonly onDegraded?: (reason: unknown) => void,
+  ) {}
+
+  get degraded(): boolean {
+    return this._degraded;
+  }
 
   private serial<T>(task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(task, task);
@@ -244,16 +260,17 @@ async function isEmptyDir(dir: FileSystemDirectoryHandle): Promise<boolean> {
  * OPFS를 못 쓰는 환경(권한·용량 오류)에서는 메모리 Map으로 대신하되 console.warn을 한 번 남긴다 — 녹화 자체는 계속돼야 한다.
  * 빈 폴더는 remove 때 정리한다(실패해도 무시).
  */
-export async function openChunkStore(): Promise<ChunkStore> {
+export async function openChunkStore(options?: OpenChunkStoreOptions): Promise<ChunkStore> {
   try {
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) {
       throw new Error('navigator.storage.getDirectory 없음');
     }
     const opfsRoot = await navigator.storage.getDirectory();
     const root = await opfsRoot.getDirectoryHandle(ROOT_DIR, { create: true });
-    return new OpfsChunkStore(root);
+    return new OpfsChunkStore(root, options?.onDegraded);
   } catch (error) {
     warnFallback(error);
+    options?.onDegraded?.(error);
     return new MemoryChunkStore();
   }
 }
