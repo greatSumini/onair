@@ -2,10 +2,11 @@
 import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess } from '@/server/db';
 import { loadEnv } from '@/server/env';
 import { createEpisode, getEpisode } from '@/server/episodes';
-import { HttpError, assertSameOrigin, handle, json, readJson, requireApprovedUser } from '@/server/http';
+import { HttpError, assertSameOrigin, handle, json, parseBody, readJson, requireApprovedUser } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { guestInvitePath } from '@/server/token';
-import type { CreateEpisodeRequest, EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
+import { createEpisodeSchema } from '@/shared/schemas/episode';
+import type { EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +27,8 @@ export async function POST(request: Request): Promise<Response> {
       throw new HttpError(429, `이번 달 회차 생성 한도(${env.beta.monthlyEpisodeLimit}개)에 도달했습니다`);
     }
 
-    const body = await readJson<CreateEpisodeRequest>(request);
-    const name = typeof body?.name === 'string' ? body.name.trim() : '';
-    if (!name || name.length > 80) throw new HttpError(400, '회차 이름은 1~80자로 적어 주세요');
+    const raw = await readJson<unknown>(request);
+    const { name } = parseBody(createEpisodeSchema, raw);
 
     const episode = await createEpisode(getStorage(), name);
     const access = await createEpisodeAccess({

@@ -6,10 +6,10 @@ import {
   toPublicWebhookConfig,
   upsertUserWebhook,
 } from '@/server/db';
-import { HttpError, assertSameOrigin, handle, json, readJson, requireApprovedUser } from '@/server/http';
+import { assertSameOrigin, handle, json, parseBody, readJson, requireApprovedUser } from '@/server/http';
 import { validateAuthHeader, validateWebhookEvents, validateWebhookUrl } from '@/server/webhook';
+import { updateWebhookSettingsRequestSchema } from '@/shared/schemas/webhook';
 import type {
-  UpdateWebhookSettingsRequest,
   UpdateWebhookSettingsResponse,
   WebhookSettingsResponse,
 } from '@/shared/types';
@@ -34,24 +34,20 @@ export async function PUT(request: Request): Promise<Response> {
   return handle(async () => {
     assertSameOrigin(request);
     const user = await requireApprovedUser(request);
-    const body = await readJson<UpdateWebhookSettingsRequest>(request);
+    const raw = await readJson<unknown>(request);
+    const parsed = parseBody(updateWebhookSettingsRequestSchema, raw);
 
-    if (typeof body?.url !== 'string') {
-      throw new HttpError(400, '웹훅 URL을 입력해 주세요');
-    }
-    const target = await validateWebhookUrl(body.url);
-    const events = validateWebhookEvents(body.events);
-    const authHeader = validateAuthHeader(body.authHeader);
-    const enabled = typeof body.enabled === 'boolean' ? body.enabled : true;
-    const rotateSecret = body.rotateSecret === true;
+    const target = await validateWebhookUrl(parsed.url);
+    const events = validateWebhookEvents(parsed.events);
+    const authHeader = validateAuthHeader(parsed.authHeader);
 
     const saved = await upsertUserWebhook({
       userId: user.id,
       url: target.normalizedUrl,
-      enabled,
+      enabled: parsed.enabled,
       events,
       authHeader,
-      rotateSecret,
+      rotateSecret: parsed.rotateSecret,
     });
 
     return json<UpdateWebhookSettingsResponse>({

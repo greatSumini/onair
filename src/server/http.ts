@@ -1,4 +1,5 @@
-// API 라우트 공통: JSON 응답, 오류 형식, Origin/CSRF · 세션 · 권한 · 초대 토큰 검사.
+// API 라우트 공통: JSON 응답, 오류 형식, Zod 본문 검증, Origin/CSRF · 세션 · 권한 · 초대 토큰 검사.
+import type { z } from 'zod';
 import type { ApiError, EpisodeAccess, LinkClaims, Role, User } from '@/shared/types';
 import { getSessionUser } from './auth';
 import { getEpisodeAccess } from './db';
@@ -42,6 +43,18 @@ export async function readJson<T>(request: Request): Promise<T> {
   } catch {
     throw new HttpError(400, '요청 형식이 잘못됐습니다');
   }
+}
+
+/** 요청 본문을 공유 Zod 스키마로 검증하고 첫 오류 메시지로 HttpError(400)를 던진다 */
+export function parseBody<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, '요청 형식이 잘못됐습니다');
+  }
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    throw new HttpError(400, result.error.issues[0]?.message ?? '요청 형식이 잘못됐습니다');
+  }
+  return result.data;
 }
 
 /** 토큰이 이 회차의 것인지 확인하고 claims를 돌려준다. 아니면 403 (레거시 회차 호환용) */
