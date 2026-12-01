@@ -4,6 +4,8 @@ node_modules
 out-episodes
 .env*.local
 .env.cli
+.env.worker
+.worker-tmp
 .vercel
 *.tsbuildinfo
 next-env.d.ts
