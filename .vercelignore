@@ -1,0 +1,8 @@
+.selftest
+.data
+.worker-tmp
+out-episodes
+mockups
+cf-d1-gateway
+docs
+*.tsbuildinfo
