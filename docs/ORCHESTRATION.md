@@ -88,6 +88,17 @@ flowchart TD
 - 반향 제거가 나쁨(12/3) → 이어폰 착용 안내로 돌린다. 코드 변경 없음
 - 12/5 리허설에서 못 고칠 문제 → 12/6은 Zoom + 이어폰
 
-## 진행 상태
+## 진행 상태 (2026-12-01 저녁)
 
-- [ ] S1 · [ ] S2 · [ ] R · [ ] H1–H3 · [ ] A–F · [ ] G–H · [ ] AS1–AS2 · [ ] V · [ ] DP
+- [x] S1 스텁 · [x] S2 그래프 · [x] R 조사(`docs/research/notes.md`) · [x] H1–H3 허브 · [x] A–H 잎 전부 · [x] AS1–AS2 조립
+- [x] V 로컬 검증: `pnpm cli selftest` 3인 통과 (로컬 저장소 + 로컬 LiveKit, 로컬 저장소 + LiveKit Cloud 둘 다)
+- [ ] DP 배포 — LiveKit Cloud 프로젝트·키 완료(greatsumini Google 계정, 값은 `.env.cli`와 Vercel production env). Vercel 프로젝트 `podcast-room` 연결·env 등록 완료.
+  **남은 것: R2.** Cloudflare 개인 계정(cursormatfia@gmail.com)에 로그인할 수단이 없어 멈춤(SSO 버튼 없음, 금고에 login.cloudflare 없음).
+  로그인되면: R2 버킷 `podcast-room` 생성 → CORS(PUT, 배포 origin) → S3 API 토큰 → `.env.cli`·Vercel env에 STORAGE=r2, R2_* 추가 → `vercel --prod` → `pnpm cli selftest --url <배포 주소> --admin-key <ADMIN_KEY>`
+- [ ] 끝나면 이 파일을 지우고 PLAN.md의 "미검증" 절을 갱신한다
+
+## 구현하며 정한 것
+
+- 녹화 형식: mic `audio/webm;codecs=opus`, cam·screen은 WebM 그릇의 H.264(Chrome은 `video/x-matroska;codecs=avc1`로 보고). MP4는 조각이 키프레임에만 나와 4초 조각이 안 지켜져서 뺐다
+- LiveKit adaptiveStream은 끔 — 상대 영상을 srcObject로 붙이는데, 켜면 attach() 안 한 영상이 멈춘다
+- 녹화기 실제 시작은 take 0초보다 60~340ms 늦다(selftest 실측). CLI가 그만큼 앞을 무음·검은 화면으로 채워 맞춘다. 채운 뒤의 실제 어긋남은 아직 재지 않았다(미룬 것 1)

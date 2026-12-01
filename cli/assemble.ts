@@ -1,6 +1,12 @@
 // 받은 조각을 ffmpeg로 편집용 파일로 만든다: 사람별 mic.wav · cam.mp4 · screen-NN.mp4. 마이크·카메라는 take 0초에 맞춘다.
-import type { ManifestFile } from '@/shared/types';
-import type { PulledTake } from './pull';
+import { spawn } from 'node:child_process';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, stat } from 'node:fs/promises';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { ManifestFile, TrackKind } from '@/shared/types';
+import type { PulledTake, PulledTrack } from './pull';
 
 export interface AssembledFile extends ManifestFile {
   participantId: string;
@@ -14,6 +20,199 @@ export interface AssembleOptions {
   /** 조각을 이어 붙인 중간 파일을 둘 폴더 */
   workDir: string;
   onLog?: (line: string) => void;
+}
+
+const FPS = 30;
+const RATE = 48000;
+/** 결과 영상 비트레이트 = 원본 × 1.5, 이 범위 안으로 */
+const MIN_BITRATE = 2_000_000;
+const MAX_BITRATE = 40_000_000;
+
+// ── 프로세스 실행 ───────────────────────────────────────────
+
+/** 인자를 배열로 넘겨 실행한다(셸을 거치지 않는다). 실패하면 stderr 끝부분을 넣어 throw */
+function run(cmd: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let tail = '';
+    child.stderr.on('data', (data: Buffer) => {
+      tail = (tail + data.toString()).slice(-4000);
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${tail.trim()}`));
+    });
+  });
+}
+
+/** stdout 전체를 문자열로 (작은 출력만) */
+function capture(cmd: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-4000)));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve(out);
+      else reject(new Error(`${cmd}가 실패했습니다 (종료 코드 ${code}).\n${err.trim()}`));
+    });
+  });
+}
+
+/** ffmpeg·ffprobe가 PATH에 있는지. 없으면 설치 안내 문장을 넣어 throw */
+export async function ensureFfmpeg(): Promise<void> {
+  for (const cmd of ['ffmpeg', 'ffprobe']) {
+    try {
+      await capture(cmd, ['-version']);
+    } catch (error) {
+      const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
+      throw new Error(
+        missing
+          ? `${cmd}를 찾을 수 없습니다. 터미널에서 \`brew install ffmpeg\`로 설치한 뒤 다시 실행해 주세요.`
+          : `${cmd}를 실행하지 못했습니다: ${(error as Error).message}`,
+      );
+    }
+  }
+}
+
+// ── 원본 파일 재기 ──────────────────────────────────────────
+
+interface Probe {
+  /** 파일 안 첫 패킷 시각(초). MediaRecorder 출력은 0이 아닐 수 있다 */
+  startSec: number;
+  /** 첫 패킷부터 끝까지(ms) */
+  lengthMs: number;
+  video: { width: number; height: number } | null;
+  hasAudio: boolean;
+}
+
+/**
+ * MediaRecorder WebM은 헤더에 길이가 없어서(duration N/A) 패킷을 끝까지 읽어 잰다.
+ * 줄 단위로 흘려 읽으므로 한 시간짜리도 메모리를 거의 쓰지 않는다.
+ */
+async function probeSource(file: string): Promise<Probe> {
+  const streams = JSON.parse(
+    await capture('ffprobe', ['-v', 'error', '-show_entries', 'stream=index,codec_type,width,height', '-of', 'json', file]),
+  ) as { streams?: { index: number; codec_type: string; width?: number; height?: number }[] };
+  const types = new Map<number, string>();
+  let video: Probe['video'] = null;
+  for (const s of streams.streams ?? []) {
+    types.set(s.index, s.codec_type);
+    if (s.codec_type === 'video' && !video && s.width && s.height) video = { width: s.width, height: s.height };
+  }
+
+  const child = spawn(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'packet=stream_index,pts_time,duration_time', '-of', 'csv=p=0', file],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let err = '';
+  child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-4000)));
+  const closed = once(child, 'close');
+  let start = Infinity;
+  let end = -Infinity;
+  let hasAudio = false;
+  for await (const line of createInterface({ input: child.stdout })) {
+    const [idx, ptsText, durText] = line.split(',');
+    const pts = Number(ptsText);
+    if (!Number.isFinite(pts)) continue;
+    const type = types.get(Number(idx));
+    if (type === 'audio') hasAudio = true;
+    let dur = Number(durText);
+    // WebM 영상 패킷의 길이 값은 1ms 같은 엉터리가 많아 한 프레임으로 본다
+    if (type === 'video' && !(dur > 0.002 && dur < 1)) dur = 1 / FPS;
+    if (!Number.isFinite(dur) || dur < 0) dur = 0;
+    start = Math.min(start, pts);
+    end = Math.max(end, pts + dur);
+  }
+  const [code] = (await closed) as [number | null];
+  if (code !== 0) throw new Error(`ffprobe가 ${file}을 읽지 못했습니다.\n${err.trim()}`);
+  if (!Number.isFinite(start)) return { startSec: 0, lengthMs: 0, video, hasAudio };
+  return { startSec: start, lengthMs: (end - start) * 1000, video, hasAudio };
+}
+
+async function probeDurationMs(file: string): Promise<number> {
+  const out = await capture('ffprobe', [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file,
+  ]);
+  const sec = Number(out.trim());
+  return Number.isFinite(sec) ? Math.round(sec * 1000) : 0;
+}
+
+// ── 조각 잇기 ───────────────────────────────────────────────
+
+/** 조각을 바이트 그대로 순서대로 이어 붙인다. 스트림으로 흘려 메모리에 다 올리지 않는다 */
+async function concatChunks(chunkFiles: string[], outFile: string): Promise<number> {
+  const out = createWriteStream(outFile);
+  const closed = once(out, 'close');
+  try {
+    for (const file of chunkFiles) {
+      for await (const buf of createReadStream(file)) {
+        if (!out.write(buf as Buffer)) await once(out, 'drain');
+      }
+    }
+  } finally {
+    out.end();
+  }
+  await closed;
+  return (await stat(outFile)).size;
+}
+
+function extensionOf(mimeType: string): string {
+  if (mimeType.includes('mp4')) return 'mp4';
+  if (mimeType.includes('ogg')) return 'ogg';
+  return 'webm';
+}
+
+// ── 필터 조각 ───────────────────────────────────────────────
+
+// 시작 타임스탬프 처리: ffmpeg CLI는 -copyts가 없으면 입력 파일의 start_time(모든 스트림 중 가장 이른 pts)을
+// 스스로 빼고 읽는다(start_time=5초인 파일로 실측). 그래서 필터에서 start_time을 또 빼면 앞이 잘린다.
+// 마이크·카메라는 스트림이 하나라 PTS-STARTPTS로 첫 프레임을 한 번 더 0에 붙이고(효과는 같고 더 단단하다),
+// 화면 공유는 소리·영상 사이 간격을 지키려고 따로 빼지 않는다.
+const ZERO_V = 'setpts=PTS-STARTPTS';
+const ZERO_A = 'asetpts=PTS-STARTPTS';
+
+const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
+
+function bitrateOf(bytes: number, lengthMs: number): number {
+  const source = lengthMs > 0 ? (bytes * 8) / (lengthMs / 1000) : 0;
+  return Math.round(Math.min(MAX_BITRATE, Math.max(MIN_BITRATE, source * 1.5)));
+}
+
+const fmtTime = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
+};
+
+// ── 본체 ────────────────────────────────────────────────────
+
+interface Source {
+  track: PulledTrack;
+  file: string;
+  bytes: number;
+  probe: Probe;
+  /** startedAtMs − take.startAtMs */
+  offsetMs: number;
+}
+
+function trackWarnings(track: PulledTrack): string[] {
+  const id = track.meta.trackId;
+  const out: string[] = [];
+  if (track.missing.length > 0) {
+    const first = track.missing[0];
+    const list = track.missing.slice(0, 10).join(', ') + (track.missing.length > 10 ? ' …' : '');
+    out.push(
+      `${id}: ${first}번 조각부터 끊겨 그 앞(약 ${fmtTime(first * track.meta.timesliceMs)})까지만 썼습니다. 빠진 조각 ${track.missing.length}개(${list}).`,
+    );
+  }
+  if (track.meta.chunkCount === null) {
+    out.push(`${id}: 녹화가 정상 종료되지 않아(탭이 닫혔거나 아직 진행 중) 올라온 데까지만 썼습니다.`);
+  }
+  return out;
 }
 
 /**
@@ -32,13 +231,289 @@ export interface AssembleOptions {
  * 각 결과 파일을 ffprobe로 재서 durationMs를 채운다. recordedSkewMs는 그 사람 첫 트랙의 startedAtMs − take.startAtMs.
  * 빠진 조각이 있거나 complete=false인 트랙은 warnings에 사람이 읽을 문장으로 적는다(있는 데까지만 쓴다).
  * 조각이 하나도 없는 트랙은 건너뛰고 onLog로 알린다. ffmpeg가 실패하면 stderr 끝부분을 넣어 throw.
+ *
+ * 시각 기준: 파일 안 첫 패킷(ffprobe로 잰 가장 이른 pts)을 meta.startedAtMs로 본다.
+ * MediaRecorder 출력의 타임스탬프가 0이 아닌 값에서 시작해도 그만큼 빼고 계산하므로 0초 맞춤이 틀어지지 않는다.
  */
 export async function assembleTake(pulled: PulledTake, options: AssembleOptions): Promise<AssembledFile[]> {
-  void [pulled, options];
-  throw new Error('미구현');
+  const log = options.onLog ?? (() => {});
+  const { take } = pulled;
+  const takeLengthMs = take.stoppedAtMs !== null ? take.stoppedAtMs - take.startAtMs : null;
+  await mkdir(options.workDir, { recursive: true });
+
+  const results: AssembledFile[] = [];
+  for (const participant of pulled.participants) {
+    const own = pulled.tracks
+      .filter((t) => t.participant.id === participant.id)
+      .sort((a, b) => a.meta.startedAtMs - b.meta.startedAtMs);
+    if (own.length === 0) continue;
+    const folder = options.folders.get(participant.id) ?? participant.id;
+    const name = participant.displayName;
+
+    // 조각 잇기 + 재기
+    const byKind = new Map<TrackKind, Source[]>();
+    for (const track of own) {
+      if (track.chunkFiles.length === 0) {
+        log(`${name}의 ${track.meta.trackId}: 받은 조각이 없어 건너뜁니다.`);
+        continue;
+      }
+      const file = join(
+        options.workDir,
+        `${take.id}-${participant.id}-${track.meta.trackId}.${extensionOf(track.meta.mimeType)}`,
+      );
+      log(`${name}의 ${track.meta.trackId}: 조각 ${track.chunkFiles.length}개 잇는 중`);
+      const bytes = await concatChunks(track.chunkFiles, file);
+      const probe = await probeSource(file);
+      if (Math.abs(probe.startSec) > 0.001) {
+        log(`${name}의 ${track.meta.trackId}: 원본 시각이 ${probe.startSec.toFixed(3)}초에서 시작해 0초로 당겨 씁니다.`);
+      }
+      const source: Source = { track, file, bytes, probe, offsetMs: track.meta.startedAtMs - take.startAtMs };
+      const list = byKind.get(track.meta.kind) ?? [];
+      list.push(source);
+      byKind.set(track.meta.kind, list);
+    }
+
+    await mkdir(join(options.outDir, folder), { recursive: true });
+
+    const mic = byKind.get('mic');
+    if (mic) {
+      const file = await buildMic(mic, takeLengthMs, join(options.outDir, folder, 'mic.wav'), log, name);
+      if (file) results.push({ ...file, participantId: participant.id, path: `${folder}/mic.wav` });
+    }
+    const cam = byKind.get('cam');
+    if (cam) {
+      const file = await buildCam(cam, takeLengthMs, join(options.outDir, folder, 'cam.mp4'), log, name);
+      if (file) results.push({ ...file, participantId: participant.id, path: `${folder}/cam.mp4` });
+    }
+    const screens = byKind.get('screen') ?? [];
+    let nn = 0;
+    for (const source of screens) {
+      if (!source.probe.video) {
+        log(`${name}의 ${source.track.meta.trackId}: 영상이 없어 건너뜁니다.`);
+        continue;
+      }
+      nn += 1;
+      const base = `screen-${String(nn).padStart(2, '0')}.mp4`;
+      log(`${name}: ${base} 만드는 중`);
+      const out = join(options.outDir, folder, base);
+      await buildScreen(source, out);
+      results.push({
+        participantId: participant.id,
+        path: `${folder}/${base}`,
+        kind: 'screen',
+        startOffsetMs: source.offsetMs,
+        durationMs: await probeDurationMs(out),
+        recordedSkewMs: source.offsetMs,
+        warnings: trackWarnings(source.track),
+        sourceTrackIds: [source.track.meta.trackId],
+      });
+    }
+  }
+  return results;
 }
 
-/** ffmpeg·ffprobe가 PATH에 있는지. 없으면 설치 안내 문장을 넣어 throw */
-export async function ensureFfmpeg(): Promise<void> {
-  throw new Error('미구현');
+type Built = Omit<AssembledFile, 'participantId' | 'path'>;
+
+/** take 밖으로 완전히 벗어난 트랙을 빼고 경고를 모은다 */
+function usableSources(sources: Source[], takeLengthMs: number | null, warnings: string[]): Source[] {
+  const usable: Source[] = [];
+  for (const s of sources) {
+    warnings.push(...trackWarnings(s.track));
+    const endMs = s.offsetMs + s.probe.lengthMs;
+    if (s.probe.lengthMs <= 0 || endMs <= 0 || (takeLengthMs !== null && s.offsetMs >= takeLengthMs)) {
+      warnings.push(`${s.track.meta.trackId}: take 구간(0초~정지) 밖에서만 녹화돼 쓰지 않았습니다.`);
+      continue;
+    }
+    usable.push(s);
+  }
+  return usable;
+}
+
+async function buildMic(
+  sources: Source[],
+  takeLengthMs: number | null,
+  out: string,
+  log: (line: string) => void,
+  name: string,
+): Promise<Built | null> {
+  const warnings: string[] = [];
+  const usable = usableSources(
+    sources.filter((s) => {
+      if (s.probe.hasAudio) return true;
+      log(`${name}의 ${s.track.meta.trackId}: 소리가 없어 건너뜁니다.`);
+      return false;
+    }),
+    takeLengthMs,
+    warnings,
+  );
+  if (usable.length === 0) {
+    log(`${name}: 쓸 수 있는 마이크 트랙이 없어 mic.wav를 만들지 않습니다.`);
+    return null;
+  }
+  log(`${name}: mic.wav 만드는 중 (트랙 ${usable.length}개)`);
+
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error'];
+  const parts: string[] = [];
+  usable.forEach((s, i) => {
+    args.push('-i', s.file);
+    const chain = [
+      ZERO_A,
+      // 타임스탬프 사이 빈틈(일시 멈춤 등)을 무음으로 채워 시간축을 지킨다
+      `aresample=${RATE}:async=1:first_pts=0`,
+      `aformat=sample_fmts=s16:sample_rates=${RATE}:channel_layouts=mono`,
+    ];
+    const shift = Math.round((s.offsetMs * RATE) / 1000);
+    if (shift > 0) chain.push(`adelay=delays=${shift}S:all=1`);
+    else if (shift < 0) chain.push(`atrim=start_sample=${-shift}`, 'asetpts=PTS-STARTPTS');
+    parts.push(`[${i}:a:0]${chain.join(',')}[a${i}]`);
+  });
+  let last = 'a0';
+  if (usable.length > 1) {
+    parts.push(
+      `${usable.map((_, i) => `[a${i}]`).join('')}amix=inputs=${usable.length}:normalize=0:duration=longest:dropout_transition=0[mix]`,
+    );
+    last = 'mix';
+  }
+  if (takeLengthMs !== null) {
+    const samples = Math.round((takeLengthMs * RATE) / 1000);
+    parts.push(`[${last}]apad=whole_len=${samples},atrim=end_sample=${samples}[aout]`);
+  } else {
+    parts.push(`[${last}]anull[aout]`);
+  }
+  args.push('-filter_complex', parts.join(';'), '-map', '[aout]', '-c:a', 'pcm_s16le', '-ar', String(RATE), '-ac', '1', out);
+  await run('ffmpeg', args);
+
+  return {
+    kind: 'mic',
+    startOffsetMs: 0,
+    durationMs: await probeDurationMs(out),
+    recordedSkewMs: sources[0].offsetMs,
+    warnings,
+    sourceTrackIds: usable.map((s) => s.track.meta.trackId),
+  };
+}
+
+async function buildCam(
+  sources: Source[],
+  takeLengthMs: number | null,
+  out: string,
+  log: (line: string) => void,
+  name: string,
+): Promise<Built | null> {
+  const warnings: string[] = [];
+  const usable = usableSources(
+    sources.filter((s) => {
+      if (s.probe.video) return true;
+      log(`${name}의 ${s.track.meta.trackId}: 영상이 없어 건너뜁니다.`);
+      return false;
+    }),
+    takeLengthMs,
+    warnings,
+  );
+  if (usable.length === 0) {
+    log(`${name}: 쓸 수 있는 카메라 트랙이 없어 cam.mp4를 만들지 않습니다.`);
+    return null;
+  }
+
+  // 프레임 단위로 자리를 잡는다: 트랙 i는 [place, place+avail) 프레임을 차지한다
+  const placed = usable.map((s) => {
+    const startFrame = Math.round((s.offsetMs * FPS) / 1000);
+    const frames = Math.round((s.probe.lengthMs * FPS) / 1000);
+    const skip = Math.max(0, -startFrame);
+    return { s, place: Math.max(0, startFrame), skip, avail: frames - skip };
+  });
+  placed.sort((a, b) => a.place - b.place);
+  const total =
+    takeLengthMs !== null
+      ? Math.round((takeLengthMs * FPS) / 1000)
+      : Math.max(...placed.map((p) => p.place + p.avail));
+
+  // 결과 크기: 가장 큰 트랙에 맞추고, 작은 트랙은 비율 유지 + 검은 여백
+  const big = usable.reduce((a, b) =>
+    b.probe.video!.width * b.probe.video!.height > a.probe.video!.width * a.probe.video!.height ? b : a,
+  );
+  const W = even(big.probe.video!.width);
+  const H = even(big.probe.video!.height);
+  const fit = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p`;
+
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error'];
+  const parts: string[] = [];
+  const segs: string[] = [];
+  let inputs = 0;
+  const gap = (frames: number) => {
+    const label = `g${segs.length}`;
+    parts.push(
+      `color=c=black:s=${W}x${H}:r=${FPS}:d=${(frames + 2) / FPS},setsar=1,format=yuv420p,trim=end_frame=${frames},setpts=PTS-STARTPTS[${label}]`,
+    );
+    segs.push(`[${label}]`);
+  };
+
+  let cursor = 0;
+  placed.forEach((p, i) => {
+    const nextPlace = placed[i + 1]?.place ?? Infinity;
+    const end = Math.min(p.place + p.avail, nextPlace, total);
+    if (end <= p.place) return;
+    if (p.place > cursor) gap(p.place - cursor);
+    const frames = end - p.place;
+    const idx = inputs++;
+    args.push('-i', p.s.file);
+    const label = `v${segs.length}`;
+    parts.push(
+      `[${idx}:v:0]${ZERO_V},fps=${FPS}:start_time=0,` +
+        `trim=start_frame=${p.skip},setpts=PTS-STARTPTS,${fit},` +
+        // 길이를 프레임 단위로 정확히 맞춘다(모자란 1~2프레임은 마지막 프레임 복제)
+        `tpad=stop_mode=clone:stop=${FPS},trim=end_frame=${frames},setpts=PTS-STARTPTS[${label}]`,
+    );
+    segs.push(`[${label}]`);
+    cursor = end;
+  });
+  if (total > cursor) gap(total - cursor);
+  if (inputs === 0) {
+    log(`${name}: 쓸 수 있는 카메라 구간이 없어 cam.mp4를 만들지 않습니다.`);
+    return null;
+  }
+  parts.push(`${segs.join('')}concat=n=${segs.length}:v=1:a=0[vout]`);
+
+  const usedBytes = usable.reduce((n, s) => n + s.bytes, 0);
+  const usedMs = usable.reduce((n, s) => n + s.probe.lengthMs, 0);
+  log(`${name}: cam.mp4 만드는 중 (트랙 ${inputs}개, ${fmtTime((total * 1000) / FPS)})`);
+  args.push(
+    '-filter_complex', parts.join(';'),
+    '-map', '[vout]', '-an',
+    '-c:v', 'h264_videotoolbox', '-b:v', String(bitrateOf(usedBytes, usedMs)),
+    '-r', String(FPS), '-fps_mode', 'cfr', '-tag:v', 'avc1',
+    out,
+  );
+  await run('ffmpeg', args);
+
+  return {
+    kind: 'cam',
+    startOffsetMs: 0,
+    durationMs: await probeDurationMs(out),
+    recordedSkewMs: sources[0].offsetMs,
+    warnings,
+    sourceTrackIds: usable.map((s) => s.track.meta.trackId),
+  };
+}
+
+async function buildScreen(source: Source, out: string): Promise<void> {
+  const { probe } = source;
+  const parts = [
+    `[0:v:0]fps=${FPS}:start_time=0,` +
+      `scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p[vout]`,
+  ];
+  const args = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-i', source.file];
+  const maps = ['-map', '[vout]'];
+  if (probe.hasAudio) {
+    parts.push(`[0:a:0]aresample=${RATE}:async=1:first_pts=0[aout]`);
+    maps.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '160k');
+  }
+  args.push(
+    '-filter_complex', parts.join(';'),
+    ...maps,
+    '-c:v', 'h264_videotoolbox', '-b:v', String(bitrateOf(source.bytes, probe.lengthMs)),
+    '-r', String(FPS), '-fps_mode', 'cfr', '-tag:v', 'avc1',
+    out,
+  );
+  await run('ffmpeg', args);
 }
