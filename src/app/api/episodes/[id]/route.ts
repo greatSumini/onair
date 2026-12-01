@@ -2,6 +2,7 @@
 import { getEpisode, listParticipants, listTrackStatus } from '@/server/episodes';
 import { HttpError, handle, json, requireLink } from '@/server/http';
 import { getStorage } from '@/server/storage';
+import { isSafeId } from '@/shared/keys';
 import type { EpisodeStatus } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,19 @@ export const dynamic = 'force-dynamic';
  * 쿼리 `light=1`이면 tracks를 빈 배열로 돌려준다(목록 조회가 무거워 녹화실의 주기 조회는 이쪽을 쓴다).
  */
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
-  void [getEpisode, listParticipants, listTrackStatus, HttpError, handle, json<EpisodeStatus>, requireLink, getStorage, request, context];
-  throw new Error('미구현');
+  return handle(async () => {
+    const { id } = await context.params;
+    if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
+    const query = new URL(request.url).searchParams;
+    const { role } = requireLink(query.get('t'), id);
+    const storage = getStorage();
+    const episode = await getEpisode(storage, id);
+    if (!episode) throw new HttpError(404, '회차가 없습니다');
+    const light = query.get('light') === '1';
+    const [participants, tracks] = await Promise.all([
+      listParticipants(storage, id),
+      light ? Promise.resolve([]) : listTrackStatus(storage, id),
+    ]);
+    return json<EpisodeStatus>({ episode, role, participants, tracks, serverNowMs: Date.now() });
+  });
 }

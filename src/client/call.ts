@@ -1,5 +1,14 @@
 // 통화방 연결(LiveKit). 내 트랙을 내보내고, 상대의 소리를 이 페이지에서 재생하고(반향 제거가 그 소리를 지우려면 필수), 신호를 주고받는다.
-import { Room } from 'livekit-client';
+import {
+  ConnectionState,
+  Room,
+  RoomEvent,
+  Track,
+  type LocalTrackPublication,
+  type Participant,
+  type RemoteTrack,
+  type TrackPublication,
+} from 'livekit-client';
 import { SIGNAL_TOPIC, decodeSignal, encodeSignal, type Signal } from '@/shared/signals';
 
 export interface Peer {
@@ -49,6 +58,40 @@ export interface Call {
   disconnect(): Promise<void>;
 }
 
+function toCallState(state: ConnectionState): CallConnectionState {
+  switch (state) {
+    case ConnectionState.Connecting:
+      return 'connecting';
+    case ConnectionState.Connected:
+      return 'connected';
+    case ConnectionState.Reconnecting:
+    case ConnectionState.SignalReconnecting:
+      return 'reconnecting';
+    default:
+      return 'disconnected';
+  }
+}
+
+/** 구독 중이고 꺼지지(mute) 않은 트랙만 돌려준다 */
+function liveTrack(publication: TrackPublication | undefined): MediaStreamTrack | null {
+  if (!publication || publication.isMuted || !publication.track) return null;
+  return publication.track.mediaStreamTrack;
+}
+
+function toPeer(participant: Participant, isLocal: boolean): Peer {
+  const mic = participant.getTrackPublication(Track.Source.Microphone);
+  return {
+    id: participant.identity,
+    displayName: participant.name || participant.identity,
+    isLocal,
+    speaking: participant.isSpeaking,
+    camTrack: liveTrack(participant.getTrackPublication(Track.Source.Camera)),
+    screenTrack: liveTrack(participant.getTrackPublication(Track.Source.ScreenShare)),
+    // 마이크를 아직 내보내지 않았으면 상대에게 들리지 않으므로 음소거로 본다
+    micMuted: mic ? mic.isMuted : true,
+  };
+}
+
 /**
  * 방에 연결하고 Call을 돌려준다.
  * - 상대의 오디오 트랙(마이크·화면 공유 소리)은 구독되는 즉시 숨긴 audio 요소로 재생하고, 구독이 풀리면 요소를 지운다.
@@ -59,10 +102,189 @@ export interface Call {
  * - adaptiveStream·dynacast를 켠다.
  */
 export async function connectCall(options: CallOptions): Promise<Call> {
-  void options;
-  void Room;
-  void SIGNAL_TOPIC;
-  void decodeSignal;
-  void encodeSignal;
-  throw new Error('미구현');
+  const room = new Room({
+    // adaptiveStream은 track.attach()로 붙인 요소가 없으면 상대 영상을 멈춘다. 이 모듈은 MediaStreamTrack을 srcObject로 넘기므로 끈다
+    adaptiveStream: false,
+    dynacast: true,
+    // 내보낸 트랙은 녹화기와 같은 트랙이다. 송출을 내려도(서버가 내리거나 화면 공유가 끝나도) LiveKit이 stop 하지 않게 한다
+    stopLocalTrackOnUnpublish: false,
+    // LiveKit 기본 동작은 페이지를 떠날 때 트랙까지 stop 한다. 아래 pagehide에서 트랙을 남긴 채 직접 끊는다
+    disconnectOnPageLeave: false,
+  });
+
+  const emitPeers = () => options.onPeersChange(peers());
+
+  function peers(): Peer[] {
+    const entries: { participant: Participant; isLocal: boolean }[] = [
+      { participant: room.localParticipant, isLocal: true },
+      ...[...room.remoteParticipants.values()].map((participant) => ({ participant, isLocal: false })),
+    ];
+    // 입장 시각순. 시각을 모르는 참가자는 뒤로 보내고, 같으면 원래 순서를 지킨다
+    const joined = (participant: Participant) => participant.joinedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    return entries
+      .map((entry, index) => ({ ...entry, index, at: joined(entry.participant) }))
+      .sort((a, b) => a.at - b.at || a.index - b.index)
+      .map((entry) => toPeer(entry.participant, entry.isLocal));
+  }
+
+  // ── 상대 소리 재생 ─────────────────────────────────────────
+  const audioElements = new Map<RemoteTrack, HTMLMediaElement>();
+
+  function playRemoteAudio(track: RemoteTrack): void {
+    if (track.kind !== Track.Kind.Audio || audioElements.has(track)) return;
+    const element = track.attach();
+    element.style.display = 'none';
+    document.body.appendChild(element);
+    audioElements.set(track, element);
+  }
+
+  function removeRemoteAudio(track: RemoteTrack): void {
+    if (track.kind !== Track.Kind.Audio) return;
+    for (const element of track.detach()) element.remove();
+    audioElements.get(track)?.remove();
+    audioElements.delete(track);
+  }
+
+  let unlockAudio: (() => void) | null = null;
+  function armAudioUnlock(): void {
+    if (room.canPlaybackAudio || unlockAudio) return;
+    const handler = () => {
+      document.removeEventListener('click', handler, true);
+      unlockAudio = null;
+      void room.startAudio().catch(() => undefined);
+    };
+    unlockAudio = handler;
+    document.addEventListener('click', handler, true);
+  }
+
+  const onPageHide = () => {
+    void room.disconnect(false);
+  };
+
+  function cleanup(): void {
+    for (const [track, element] of audioElements) {
+      track.detach();
+      element.remove();
+    }
+    audioElements.clear();
+    if (unlockAudio) document.removeEventListener('click', unlockAudio, true);
+    unlockAudio = null;
+    window.removeEventListener('pagehide', onPageHide);
+  }
+
+  // ── 방 이벤트 ─────────────────────────────────────────────
+  room
+    .on(RoomEvent.ConnectionStateChanged, (state) => options.onConnectionChange(toCallState(state)))
+    .on(RoomEvent.Disconnected, () => cleanup())
+    .on(RoomEvent.TrackSubscribed, (track) => {
+      playRemoteAudio(track);
+      emitPeers();
+    })
+    .on(RoomEvent.TrackUnsubscribed, (track) => {
+      removeRemoteAudio(track);
+      emitPeers();
+    })
+    .on(RoomEvent.AudioPlaybackStatusChanged, () => armAudioUnlock())
+    .on(RoomEvent.ParticipantConnected, emitPeers)
+    .on(RoomEvent.ParticipantDisconnected, emitPeers)
+    .on(RoomEvent.ParticipantNameChanged, emitPeers)
+    .on(RoomEvent.TrackPublished, emitPeers)
+    .on(RoomEvent.TrackUnpublished, emitPeers)
+    .on(RoomEvent.TrackMuted, emitPeers)
+    .on(RoomEvent.TrackUnmuted, emitPeers)
+    .on(RoomEvent.LocalTrackPublished, emitPeers)
+    .on(RoomEvent.LocalTrackUnpublished, emitPeers)
+    .on(RoomEvent.ActiveSpeakersChanged, emitPeers)
+    .on(RoomEvent.DataReceived, (payload, participant, _kind, topic, _encryption, participantIdentity) => {
+      if (topic !== SIGNAL_TOPIC) return;
+      const signal = decodeSignal(payload);
+      if (!signal) return;
+      options.onSignal(signal, participant?.identity ?? participantIdentity ?? '');
+    });
+
+  window.addEventListener('pagehide', onPageHide);
+  try {
+    await room.connect(options.url, options.token);
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
+  // 연결 전에 이미 구독된 소리가 있으면 재생을 붙인다
+  for (const participant of room.remoteParticipants.values()) {
+    for (const publication of participant.trackPublications.values()) {
+      if (publication.track) playRemoteAudio(publication.track);
+    }
+  }
+  armAudioUnlock();
+  emitPeers();
+
+  // ── 내 트랙 내보내기 ──────────────────────────────────────
+  const local = room.localParticipant;
+
+  async function publishOrReplace(
+    track: MediaStreamTrack,
+    source: Track.Source,
+    publishOptions: { simulcast?: boolean } = {},
+  ): Promise<void> {
+    const existing: LocalTrackPublication | undefined = local.getTrackPublication(source);
+    if (existing?.track) {
+      if (existing.track.mediaStreamTrack === track) return;
+      // userProvidedTrack=true: 이전 트랙을 stop 하지 않고 송출만 바꾼다
+      await existing.track.replaceTrack(track, true);
+      emitPeers();
+      return;
+    }
+    // MediaStreamTrack을 그대로 넘기면 LiveKit이 사용자 제공 트랙으로 감싸 장치를 다시 열거나 stop 하지 않는다
+    await local.publishTrack(track, { source, ...publishOptions });
+    emitPeers();
+  }
+
+  async function setMuted(source: Track.Source, muted: boolean): Promise<void> {
+    const track = local.getTrackPublication(source)?.track;
+    if (track) {
+      // 사용자 제공 트랙의 LocalTrack.mute()는 stop 하지 않고 enabled만 내린다(호출자가 바꾸는 값과 같다)
+      if (muted) await track.mute();
+      else await track.unmute();
+    }
+    emitPeers();
+  }
+
+  async function unpublishScreen(): Promise<void> {
+    for (const source of [Track.Source.ScreenShare, Track.Source.ScreenShareAudio]) {
+      const track = local.getTrackPublication(source)?.track;
+      // false: 송출만 내리고 트랙은 stop 하지 않는다
+      if (track) await local.unpublishTrack(track, false);
+    }
+    emitPeers();
+  }
+
+  return {
+    publishMic: (track) => publishOrReplace(track, Track.Source.Microphone),
+    publishCam: (track) => publishOrReplace(track, Track.Source.Camera, { simulcast: true }),
+
+    async publishScreen(video, audio) {
+      const current = local.getTrackPublication(Track.Source.ScreenShare)?.track?.mediaStreamTrack;
+      if (current && current !== video) await unpublishScreen();
+      await publishOrReplace(video, Track.Source.ScreenShare);
+      if (audio) await publishOrReplace(audio, Track.Source.ScreenShareAudio);
+    },
+
+    unpublishScreen,
+
+    setMicMuted: (muted) => setMuted(Track.Source.Microphone, muted),
+    setCamOff: (off) => setMuted(Track.Source.Camera, off),
+
+    async sendSignal(signal) {
+      // publishData는 SharedArrayBuffer가 아닌 Uint8Array만 받는다
+      await local.publishData(new Uint8Array(encodeSignal(signal)), { reliable: true, topic: SIGNAL_TOPIC });
+    },
+
+    peers,
+
+    async disconnect() {
+      // false: 내 트랙을 stop 하지 않는다(녹화기가 아직 쓰고 있을 수 있다)
+      await room.disconnect(false);
+      cleanup();
+    },
+  };
 }

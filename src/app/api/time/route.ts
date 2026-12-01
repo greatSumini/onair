@@ -6,6 +6,5 @@ export const dynamic = 'force-dynamic';
 
 /** { nowMs: Date.now() } */
 export async function GET(): Promise<Response> {
-  void json<TimeResponse>;
-  throw new Error('미구현');
+  return json<TimeResponse>({ nowMs: Date.now() });
 }

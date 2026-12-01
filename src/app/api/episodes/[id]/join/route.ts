@@ -17,6 +17,33 @@ export const dynamic = 'force-dynamic';
  * - livekitUrl은 loadEnv().livekit.url.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
-  void [AccessToken, loadEnv, getEpisode, registerParticipant, HttpError, handle, json<JoinResponse>, readJson<JoinRequest>, requireLink, getStorage, isSafeId, request, context];
-  throw new Error('미구현');
+  return handle(async () => {
+    const { id } = await context.params;
+    if (!isSafeId(id)) throw new HttpError(404, '회차가 없습니다');
+    const body = await readJson<JoinRequest>(request);
+    const { role } = requireLink(body?.token, id);
+    if (!isSafeId(body.participantId)) throw new HttpError(400, '참가자 id가 올바르지 않습니다');
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    if (!displayName || displayName.length > 40) throw new HttpError(400, '이름은 1~40자로 적어 주세요');
+
+    const storage = getStorage();
+    const episode = await getEpisode(storage, id);
+    if (!episode) throw new HttpError(404, '회차가 없습니다');
+    await registerParticipant(storage, id, { id: body.participantId, displayName, role });
+
+    const { livekit } = loadEnv();
+    const accessToken = new AccessToken(livekit.apiKey, livekit.apiSecret, {
+      identity: body.participantId,
+      name: displayName,
+      ttl: '6h',
+    });
+    accessToken.addGrant({ roomJoin: true, room: id, canPublish: true, canSubscribe: true, canPublishData: true });
+
+    return json<JoinResponse>({
+      role,
+      episode,
+      livekitUrl: livekit.url,
+      livekitToken: await accessToken.toJwt(),
+    });
+  });
 }
