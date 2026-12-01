@@ -19,6 +19,7 @@ import type {
   MeResponse,
   ResendAssembleWebhookRequest,
   ResendAssembleWebhookResponse,
+  RotateInviteResponse,
   TakeRequest,
   TakeResponse,
   TestWebhookResponse,
@@ -64,16 +65,16 @@ export const api = {
     post<AdminDecisionResponse>(`/api/admin/applications/${encodeURIComponent(userId)}`, body),
 
   // ── 회차 · 녹화 · 합치기 ──
-  createEpisode: (adminKeyOrBody: string | CreateEpisodeRequest, maybeBody?: CreateEpisodeRequest) => {
-    if (typeof adminKeyOrBody === 'string') {
-      return post<EpisodeWithLinks>('/api/episodes', maybeBody!, { 'x-admin-key': adminKeyOrBody });
-    }
-    return post<EpisodeWithLinks>('/api/episodes', adminKeyOrBody);
+  createEpisode: (body: CreateEpisodeRequest) => post<EpisodeWithLinks>('/api/episodes', body),
+  listEpisodes: () => call<ListEpisodesResponse>('/api/episodes'),
+  episodeStatus: (episodeId: string, token?: string, options?: { light?: boolean }) => {
+    const params = new URLSearchParams();
+    if (token) params.set('t', token);
+    if (options?.light) params.set('light', '1');
+    const qs = params.toString();
+    return call<EpisodeStatus>(`/api/episodes/${episodeId}${qs ? `?${qs}` : ''}`);
   },
-  listEpisodes: (adminKey?: string) =>
-    call<ListEpisodesResponse>('/api/episodes', adminKey ? { headers: { 'x-admin-key': adminKey } } : undefined),
-  episodeStatus: (episodeId: string, token?: string) =>
-    call<EpisodeStatus>(`/api/episodes/${episodeId}${token ? `?t=${encodeURIComponent(token)}` : ''}`),
+  rotateInvite: (episodeId: string) => post<RotateInviteResponse>(`/api/episodes/${episodeId}/invite/rotate`, {}),
   join: (episodeId: string, body: JoinRequest) => post<JoinResponse>(`/api/episodes/${episodeId}/join`, body),
   take: (episodeId: string, body: TakeRequest) => post<TakeResponse>(`/api/episodes/${episodeId}/take`, body),
   uploadUrls: (body: UploadUrlRequest) => post<UploadUrlResponse>('/api/upload-url', body),
@@ -104,15 +105,4 @@ export function getSavedParticipantToken(episodeId: string): string | null {
 
 export function saveParticipantToken(episodeId: string, participantToken: string): void {
   localStorage.setItem(`podcast-room:ptok:${episodeId}`, participantToken);
-}
-
-/** 이 브라우저의 참가자 id. 회차마다 하나, 다시 들어와도 같다 */
-export function getParticipantId(episodeId: string): string {
-  const key = `podcast-room:pid:${episodeId}`;
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = `p${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    localStorage.setItem(key, id);
-  }
-  return id;
 }

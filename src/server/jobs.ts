@@ -323,3 +323,31 @@ export async function failAssembleJob(
   );
   return changes > 0;
 }
+
+/** 워커 SIGTERM 정상 종료 시 시도 횟수를 소모하지 않고 작업을 재대기 상태로 되돌린다 */
+export async function requeueAssembleJobOnShutdown(jobId: string, workerId: string): Promise<boolean> {
+  const now = Date.now();
+  const changes = await getDb().execute(
+    `UPDATE assemble_jobs
+     SET state = 'queued',
+         attempt = CASE WHEN attempt > 0 THEN attempt - 1 ELSE 0 END,
+         lease_owner = NULL,
+         lease_expires_at_ms = NULL,
+         heartbeat_at_ms = ?,
+         progress_text = '워커 재시작으로 재대기 중'
+     WHERE id = ? AND state = 'running' AND lease_owner = ?`,
+    [now, jobId, workerId],
+  );
+  return changes > 0;
+}
+
+/** 현재 lease가 유효하게 살아 있는 running 작업 id 목록(워커 시작 시 임시 폴더 정리용) */
+export async function listActiveAssembleJobIds(nowMs = Date.now()): Promise<string[]> {
+  await expireExhaustedAssembleJobs(nowMs);
+  const { results } = await getDb().query<{ id: string }>(
+    `SELECT id FROM assemble_jobs
+     WHERE state = 'running' AND lease_expires_at_ms IS NOT NULL AND lease_expires_at_ms >= ?`,
+    [nowMs],
+  );
+  return results.map((r) => r.id);
+}

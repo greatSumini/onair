@@ -6,7 +6,6 @@ import type { ChunkRef, ChunkStore } from './chunk-store';
 
 export interface UploaderOptions {
   episodeId: string;
-  token?: string;
   participantId: string;
   participantToken: string;
   store: ChunkStore;
@@ -25,8 +24,6 @@ export interface Uploader {
   /** ChunkStore에 남아 있던 이전 방문의 항목을 큐에 넣는다. 넣은 개수를 돌려준다. 그 트랙들은 ended로 본다 */
   resumePending(): Promise<number>;
   snapshot(): UploadSnapshot;
-  /** 큐가 비고 진행 중인 업로드가 없을 때 resolve */
-  whenIdle(): Promise<void>;
   dispose(): void;
 }
 
@@ -160,6 +157,8 @@ export function createUploader(options: UploaderOptions): Uploader {
       pendingBytes,
       oldestPendingAgeMs: oldest === Infinity ? 0 : Math.max(0, now - oldest),
       online,
+      failedCount: 0,
+      authExpired: false,
     };
   }
 
@@ -446,13 +445,6 @@ export function createUploader(options: UploaderOptions): Uploader {
 
   // ── 그 밖 ────────────────────────────────────────────────
 
-  function whenIdle(): Promise<void> {
-    if (jobs.size === 0 && active === 0) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      idleWaiters.push(resolve);
-    });
-  }
-
   /** 네트워크가 돌아오면 기다리던 재시도를 바로 깨운다 */
   function handleOnline() {
     for (const job of jobs.values()) job.nextAttemptAtMs = 0;
@@ -473,5 +465,5 @@ export function createUploader(options: UploaderOptions): Uploader {
 
   if (typeof window !== 'undefined') window.addEventListener('online', handleOnline);
 
-  return { enqueue, markTrackEnded, resumePending, snapshot, whenIdle, dispose };
+  return { enqueue, markTrackEnded, resumePending, snapshot, dispose };
 }

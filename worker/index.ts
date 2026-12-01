@@ -5,9 +5,9 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { assembleTake, ensureFfmpeg } from '../cli/assemble';
-import { buildManifest, episodeFolderName, participantFolders } from '../cli/manifest';
-import { pullTake } from '../cli/pull';
+import { assembleTake, ensureFfmpeg } from '@/media/assemble';
+import { buildManifest, episodeFolderName, participantFolders } from '@/media/manifest';
+import { pullTake } from '@/media/pull';
 import {
   DEFAULT_LEASE_MS,
   claimNextAssembleJob,

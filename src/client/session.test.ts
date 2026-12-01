@@ -77,6 +77,8 @@ function makeFakeUploader(): { uploader: Uploader; disposed: () => number } {
     pendingBytes: 0,
     oldestPendingAgeMs: 0,
     online: true,
+    failedCount: 0,
+    authExpired: false,
   };
   const uploader: Uploader = {
     async enqueue() {},
@@ -85,7 +87,6 @@ function makeFakeUploader(): { uploader: Uploader; disposed: () => number } {
       return 0;
     },
     snapshot: () => emptySnapshot,
-    async whenIdle() {},
     dispose() {
       disposeCount += 1;
     },

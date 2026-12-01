@@ -163,6 +163,10 @@ export interface UploadSnapshot {
   oldestPendingAgeMs: number;
   /** 마지막 업로드 시도가 네트워크 오류였으면 false */
   online: boolean;
+  /** 영구 4xx 오류로 재시도를 멈춘 항목 수(원본은 OPFS에 보존) */
+  failedCount: number;
+  /** participantToken 만료/무효(upload-url 403)로 업로드가 중단됐으면 true */
+  authExpired: boolean;
 }
 
 /** 업로드 요청 항목: 조각 번호(0부터) 또는 트랙 meta */
@@ -244,16 +248,22 @@ export interface TakeResponse {
 export interface UploadUrlRequest {
   /** 서버가 join 시 발급한 participantToken (서버에서 필수 검증) */
   participantToken?: string;
-  /** 하위 호환 필드 — 서버는 보안상 무시하고 participantToken의 값만 쓴다 */
-  token?: string;
   participantId?: string;
   takeId: string;
   trackId: TrackId;
   items: UploadItem[];
+  /** 양방향 호환용 additive 크기 맵(key: 'meta' 또는 String(seq), value: byte size). 구 서버는 무시한다 */
+  sizes?: Record<string, number>;
 }
 export interface UploadUrlResponse {
   /** items와 같은 순서. 이 주소에 본문을 PUT 한다 */
   urls: { item: UploadItem; url: string }[];
+}
+
+/** POST /api/episodes/[id]/invite/rotate */
+export interface RotateInviteResponse {
+  guestPath: string;
+  inviteVersion: number;
 }
 
 /** GET /api/auth/me */

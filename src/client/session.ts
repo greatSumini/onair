@@ -37,6 +37,10 @@ export interface SessionState {
   lostTracks: ('mic' | 'cam')[];
   /** OPFS를 열지 못했거나 쓰기에 실패해 메모리 저장소로 폴백됨 */
   storageDegraded: boolean;
+  /** 영구 4xx 오류로 재시도를 멈춘 업로드 항목 수 */
+  failedUploads: number;
+  /** participantToken 만료/무효로 업로드가 중단됐으면 true */
+  authExpired: boolean;
   /** 화면에 띄울 오류 한 줄 */
   notice: string | null;
 }
@@ -149,9 +153,15 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     participantId,
     participantToken,
     store,
-    onChange: (upload) => set({ upload }),
+    onChange: (upload) =>
+      set({
+        upload,
+        failedUploads: upload.failedCount,
+        authExpired: upload.authExpired,
+      }),
   });
 
+  const initialUpload = uploader.snapshot();
   let state: SessionState = {
     episode: joined.episode,
     role: joined.role,
@@ -167,10 +177,12 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     camTrack,
     micDeviceId: micTrack.getSettings().deviceId ?? null,
     camDeviceId: camTrack.getSettings().deviceId ?? null,
-    upload: uploader.snapshot(),
+    upload: initialUpload,
     peerUpload: {},
     lostTracks: [],
     storageDegraded: store.degraded || initialDegraded,
+    failedUploads: initialUpload.failedCount,
+    authExpired: initialUpload.authExpired,
     notice: null,
   };
 

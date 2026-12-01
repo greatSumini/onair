@@ -61,3 +61,7 @@ export const isResultKey = (key: string) => key.startsWith('results/');
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** 경로에 넣어도 되는 id인지. API가 받은 participantId·takeId·trackId를 이걸로 거른다 */
 export const isSafeId = (value: unknown): value is string => typeof value === 'string' && SAFE_ID.test(value);
+
+const TRACK_ID = /^(mic|cam|screen)-(0[1-9]|[1-9]\d)$/;
+/** 유효한 트랙 id 형식(`mic-01` ~ `screen-99`). 임의 문자열 trackId 남용을 막는다 */
+export const isTrackId = (value: unknown): value is TrackId => typeof value === 'string' && TRACK_ID.test(value);

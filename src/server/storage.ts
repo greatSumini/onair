@@ -22,6 +22,14 @@ export interface StoredObject {
   size: number;
 }
 
+export interface PresignPutOptions {
+  contentLength?: number;
+}
+
+export interface StorageTransferOptions {
+  signal?: AbortSignal;
+}
+
 export interface Storage {
   readonly kind: 'local' | 'r2';
   putBytes(key: string, body: Uint8Array, contentType?: string): Promise<void>;
@@ -32,15 +40,15 @@ export interface Storage {
   /** prefix 아래 모든 객체(하위 폴더 포함) */
   list(prefix: string): Promise<StoredObject[]>;
   /** 브라우저가 본문을 PUT 할 주소. 로컬 저장소는 `/api/dev-upload?…` 상대 경로를 준다 */
-  presignPut(key: string): Promise<string>;
+  presignPut(key: string, options?: PresignPutOptions): Promise<string>;
   /** 브라우저가 완성 파일을 GET 할 주소. 로컬 저장소는 `/api/dev-download?…` 상대 경로를 준다 */
   presignGet(key: string, downloadFilename?: string, expiresInSec?: number): Promise<string>;
   /** 대용량 파일을 메모리 적재 없이 스트리밍(R2는 멀티파트)으로 올리고 업로드된 바이트 수를 돌려준다 */
-  uploadFile(filePath: string, key: string, contentType?: string): Promise<number>;
+  uploadFile(filePath: string, key: string, contentType?: string, options?: StorageTransferOptions): Promise<number>;
   /** 객체 존재 여부와 크기만 확인한다(없으면 null) */
   head(key: string): Promise<{ size: number } | null>;
   /** 객체를 파일로 받는다. 폴더는 만들어 준다 */
-  downloadTo(key: string, filePath: string): Promise<void>;
+  downloadTo(key: string, filePath: string, options?: StorageTransferOptions): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
 }
 
@@ -114,9 +122,18 @@ function localStorage(dir: string): Storage {
   return storage;
 }
 
-function contentDisposition(filename: string): string {
+export function contentDisposition(filename: string): string {
   const ascii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+export function contentTypeOf(filePath: string): string {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8';
+  if (lower.endsWith('.wav')) return 'audio/wav';
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  return 'application/octet-stream';
 }
 
 function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {

@@ -1,5 +1,5 @@
-// take 하나의 요약 숫자(길이·최대 어긋남·용량). 결과 화면과 CLI가 같은 계산을 쓴다.
-import type { Take, TrackMeta, TrackStatus } from './types';
+// take 하나의 요약 숫자(길이·최대 어긋남·용량)·참가자×트랙 표·표시 포맷. 결과 화면·대시보드·CLI가 같은 계산을 쓴다.
+import type { EpisodeStatus, Take, TrackKind, TrackMeta, TrackStatus } from './types';
 
 export interface TakeSummary {
   /** stoppedAtMs − startAtMs. 아직 안 멈췄으면 null */
@@ -58,6 +58,7 @@ export function deriveTakeSummary(take: Take, tracks: TrackStatus[]): TakeSummar
 }
 
 export function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0KB';
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)}GB`;
   if (bytes >= 1e6) return `${Math.round(bytes / 1e6)}MB`;
   return `${Math.max(1, Math.round(bytes / 1e3))}KB`;
@@ -71,4 +72,84 @@ export function formatDuration(ms: number): string {
   const s = total % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+/** `2026.12.01 23:05` 형식(로컬 시계) */
+export function formatDateTime(ms: number): string {
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${yyyy}.${mm}.${dd} ${hh}:${mi}`;
+}
+
+export type TrackCellState = 'done' | 'uploading' | 'broken';
+
+export interface TakeRowCell {
+  state: TrackCellState;
+  pieces: number;
+  chunks: number;
+  bytes: number;
+}
+
+export interface TakeRow {
+  participantId: string;
+  name: string;
+  skewMs: number | null;
+  cells: Partial<Record<TrackKind, TakeRowCell>>;
+}
+
+/** 정지 직후에는 마지막 조각·meta가 아직 올라오는 중이다. 이 시간이 지나도 meta가 없으면 끊김으로 본다 */
+export const STOP_GRACE_MS = 30_000;
+const CELL_STATE_RANK: Record<TrackCellState, number> = { done: 0, uploading: 1, broken: 2 };
+
+export function trackCellState(track: TrackStatus, take: Take, serverNowMs: number): TrackCellState {
+  const chunkCount = track.meta?.chunkCount ?? null;
+  if (chunkCount !== null && track.uploadedChunks >= chunkCount) return 'done';
+  if (chunkCount === null && take.stoppedAtMs !== null && serverNowMs - take.stoppedAtMs > STOP_GRACE_MS) {
+    return 'broken';
+  }
+  return 'uploading';
+}
+
+/** 결과 화면의 참가자 × 트랙 종류(mic/cam/screen) 요약 표를 계산한다 */
+export function buildTakeRows(status: EpisodeStatus, take: Take): TakeRow[] {
+  const names = new Map(status.participants.map((p) => [p.id, p.displayName]));
+  const order = new Map(status.participants.map((p, i) => [p.id, i]));
+  const rows = new Map<string, TakeRow>();
+
+  for (const track of status.tracks) {
+    if (track.takeId !== take.id) continue;
+    let row = rows.get(track.participantId);
+    if (!row) {
+      row = {
+        participantId: track.participantId,
+        name: names.get(track.participantId) ?? track.participantId,
+        skewMs: null,
+        cells: {},
+      };
+      rows.set(track.participantId, row);
+    }
+    const kind: TrackKind = track.meta?.kind ?? (track.trackId.split('-')[0] as TrackKind);
+    const state = trackCellState(track, take, status.serverNowMs);
+    const prev = row.cells[kind];
+    row.cells[kind] = prev
+      ? {
+          state: CELL_STATE_RANK[state] > CELL_STATE_RANK[prev.state] ? state : prev.state,
+          pieces: prev.pieces + 1,
+          chunks: prev.chunks + track.uploadedChunks,
+          bytes: prev.bytes + track.bytes,
+        }
+      : { state, pieces: 1, chunks: track.uploadedChunks, bytes: track.bytes };
+  }
+
+  for (const row of rows.values()) {
+    row.skewMs = participantSkewMs(take, status.tracks, row.participantId);
+  }
+
+  return [...rows.values()].sort(
+    (a, b) => (order.get(a.participantId) ?? Infinity) - (order.get(b.participantId) ?? Infinity),
+  );
 }
