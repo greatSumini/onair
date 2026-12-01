@@ -54,7 +54,7 @@ const VIDEO_AUDIO_CANDIDATES = [
 ];
 
 /**
- * 종류별로 쓸 녹화 형식을 고른다. docs/research/notes.md의 실측 결론을 따른다.
+ * 종류별로 쓸 녹화 형식을 고른다.
  * 원칙: (1) 조각이 timeslice마다 고르게 나오고 이어 붙이면 재생되는 형식, (2) 하드웨어 인코더를 쓰는 H.264 우선,
  * (3) MediaRecorder.isTypeSupported가 false면 다음 후보. 마이크는 opus.
  */
