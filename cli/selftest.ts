@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { formatIsoFileStamp } from '@/shared/date';
 import type { DevLoginResponse, Manifest } from '@/shared/types';
 import { runWorkerOnce } from '../worker/index';
 import { runPull } from './index';
@@ -30,7 +31,7 @@ function probeDurationMs(file: string): number {
 
 export async function runSelftest(options: SelftestOptions): Promise<void> {
   const { baseUrl, people, seconds } = options;
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const stamp = formatIsoFileStamp();
   const evidenceDir = join(options.evidenceDir, stamp);
   await mkdir(evidenceDir, { recursive: true });
   const log = (line: string) => console.log(`[selftest] ${line}`);

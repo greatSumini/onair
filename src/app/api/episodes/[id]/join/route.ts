@@ -1,5 +1,6 @@
 // POST /api/episodes/[id]/join — 입장. 서버가 participantId·업로드 토큰·LiveKit 입장권을 발급한다.
 import { randomBytes } from 'node:crypto';
+import { millisecondsInHour } from 'date-fns/constants';
 import { AccessToken } from 'livekit-server-sdk';
 import { loadEnv } from '@/server/env';
 import { getEpisode, listParticipants, registerParticipant } from '@/server/episodes';
@@ -11,7 +12,7 @@ import type { JoinRequest, JoinResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
-const PARTICIPANT_TOKEN_TTL_MS = 6 * 3600_000;
+const PARTICIPANT_TOKEN_TTL_MS = 6 * millisecondsInHour;
 
 /**
  * - 권한 확인(resolveEpisodeRole) → role·access. host 입장 시 assertSameOrigin 검사.

@@ -2,21 +2,17 @@
 // 오픈베타 신청서 제출 완료 후 승인 대기 상태 카드.
 import { useState } from 'react';
 import { Calendar, CheckCircle2, Clock, MessageSquare, Mic, RefreshCw, Users } from 'lucide-react';
+import {
+  formatFullDateTime,
+  formatFullDateTimeWithSeconds,
+  formatRelativeTime,
+  toIsoString,
+} from '@/shared/date';
 import type { BetaApplication } from '@/shared/types';
 
 export interface BetaPendingCardProps {
   application: BetaApplication;
   onRefresh?: () => Promise<void> | void;
-}
-
-function formatDateTime(ms: number): string {
-  const d = new Date(ms);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${yyyy}.${mm}.${dd} ${hh}:${mi}`;
 }
 
 export function BetaPendingCard({ application, onRefresh }: BetaPendingCardProps) {
@@ -98,7 +94,14 @@ export function BetaPendingCard({ application, onRefresh }: BetaPendingCardProps
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <span className="font-mono text-[11px] tabular-nums text-zinc-500">
-              접수 시각 {formatDateTime(application.createdAtMs)}
+              접수 시각{' '}
+              <time
+                dateTime={toIsoString(application.createdAtMs)}
+                title={formatFullDateTimeWithSeconds(application.createdAtMs)}
+              >
+                {formatFullDateTime(application.createdAtMs)}
+              </time>
+              <span className="ml-1.5 font-sans">({formatRelativeTime(application.createdAtMs)})</span>
             </span>
             <button
               type="button"

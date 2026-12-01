@@ -1,4 +1,10 @@
 // 완료 웹훅 최근 전송 기록 리스트 (최대 5건).
+import {
+  formatFullDateTimeWithSeconds,
+  formatRelativeTime,
+  formatShortDateTime,
+  toIsoString,
+} from '@/shared/date';
 import type { WebhookDelivery, WebhookEvent } from '@/shared/types';
 
 const EVENT_LABELS: Record<WebhookEvent, string> = {
@@ -6,15 +12,6 @@ const EVENT_LABELS: Record<WebhookEvent, string> = {
   'assemble.failed': '합치기 실패',
   'webhook.test': '테스트',
 };
-
-function formatTime(ms: number): string {
-  const d = new Date(ms);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${mm}/${dd} ${hh}:${mi}`;
-}
 
 export function WebhookDeliveryList({ deliveries }: { deliveries: WebhookDelivery[] }) {
   if (deliveries.length === 0) return null;
@@ -46,9 +43,14 @@ export function WebhookDeliveryList({ deliveries }: { deliveries: WebhookDeliver
                 <span className="truncate text-[11px] text-red-300/80">{d.error}</span>
               )}
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
-              {formatTime(d.createdAtMs)}
-            </span>
+            <time
+              dateTime={toIsoString(d.createdAtMs)}
+              title={formatFullDateTimeWithSeconds(d.createdAtMs)}
+              className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500"
+            >
+              {formatShortDateTime(d.createdAtMs)}
+              <span className="ml-1 font-sans">({formatRelativeTime(d.createdAtMs)})</span>
+            </time>
           </div>
         ))}
       </div>

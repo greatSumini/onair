@@ -28,6 +28,14 @@ import {
 import { Avatar } from '@/components/ui/Avatar';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
+import {
+  formatElapsedKo,
+  formatFullDateTimeWithSeconds,
+  formatRelativeTime,
+  formatShortDateTime,
+  getRetentionInfo,
+  toIsoString,
+} from '@/shared/date';
 import { deriveTakeSummary, formatBytes, formatDuration } from '@/shared/summary';
 import type { AssembleStatusResponse, EpisodeStatus, Take, TrackKind, TrackStatus } from '@/shared/types';
 
@@ -345,6 +353,14 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
   const readyFiles = assemble?.files ?? [];
   const latestWebhook = assemble?.webhookDeliveries?.[0] ?? null;
   const webhookConfigured = assemble?.webhookConfigured ?? false;
+  const retention =
+    job?.state === 'succeeded' && job.finishedAtMs !== null && assemble
+      ? getRetentionInfo(job.finishedAtMs, assemble.retentionDays)
+      : null;
+  const assembleElapsed =
+    job && job.startedAtMs !== null && job.finishedAtMs !== null
+      ? formatElapsedKo(job.finishedAtMs - job.startedAtMs)
+      : null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -458,7 +474,20 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                 Mac mini 미디어 워커가 사람별 <code className="font-mono text-zinc-300">mic.wav</code> ·{' '}
                 <code className="font-mono text-zinc-300">cam.mp4</code> ·{' '}
                 <code className="font-mono text-zinc-300">manifest.json</code>을 0초 싱크에 맞춰 합칩니다.
-                {assemble ? ` 완성본은 ${assemble.retentionDays}일간 보관됩니다.` : ''}
+                {retention ? (
+                  <>
+                    {' '}
+                    <span title={`만료 예정: ${formatFullDateTimeWithSeconds(retention.expiresAtMs)}`}>
+                      {retention.expired
+                        ? `보관 기간이 만료되었습니다 (${retention.expiresDateLabel}).`
+                        : `${retention.expiresDateLabel}까지 보관 (${retention.remainingLabel}).`}
+                    </span>
+                  </>
+                ) : assemble ? (
+                  ` 완성본은 ${assemble.retentionDays}일간 보관됩니다.`
+                ) : (
+                  ''
+                )}
               </p>
             </div>
 
@@ -527,6 +556,7 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
                   <span>
                     합치기 완료 · 파일 {readyFiles.length}개 ({fmtBytes(readyFiles.reduce((s, f) => s + f.size, 0))})
+                    {assembleElapsed ? ` · 소요 ${assembleElapsed}` : ''}
                   </span>
                 </div>
                 {canDirDownload && (
@@ -595,12 +625,14 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                           <span className="font-medium text-emerald-300">
                             웹훅 전송 완료 (HTTP {latestWebhook.httpStatus ?? 200})
                           </span>
-                          <span className="ml-2 font-mono text-[11px] text-zinc-500">
-                            {new Date(latestWebhook.createdAtMs).toLocaleTimeString('ko-KR', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
+                          <time
+                            dateTime={toIsoString(latestWebhook.createdAtMs)}
+                            title={formatFullDateTimeWithSeconds(latestWebhook.createdAtMs)}
+                            className="ml-2 font-mono text-[11px] tabular-nums text-zinc-500"
+                          >
+                            {formatShortDateTime(latestWebhook.createdAtMs)}
+                            <span className="ml-1 font-sans">({formatRelativeTime(latestWebhook.createdAtMs)})</span>
+                          </time>
                         </>
                       ) : (
                         <>
@@ -608,6 +640,14 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
                             웹훅 전송 실패
                             {latestWebhook.httpStatus ? ` (HTTP ${latestWebhook.httpStatus})` : ''}
                           </span>
+                          <time
+                            dateTime={toIsoString(latestWebhook.createdAtMs)}
+                            title={formatFullDateTimeWithSeconds(latestWebhook.createdAtMs)}
+                            className="ml-2 font-mono text-[11px] tabular-nums text-zinc-500"
+                          >
+                            {formatShortDateTime(latestWebhook.createdAtMs)}
+                            <span className="ml-1 font-sans">({formatRelativeTime(latestWebhook.createdAtMs)})</span>
+                          </time>
                           {latestWebhook.error && (
                             <span className="ml-2 text-zinc-400">{latestWebhook.error}</span>
                           )}

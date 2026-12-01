@@ -21,15 +21,11 @@ import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard'
 import { FormErrorBanner } from '@/components/ui/form';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
+import { formatFullDateTime, formatRelativeTime, formatShortDate, toIsoString } from '@/shared/date';
 import type { BetaApplication, EpisodeWithLinks, MeResponse } from '@/shared/types';
 import { BetaApplyScreen } from './BetaApplyScreen';
 
 type QuotaInfo = NonNullable<MeResponse['quota']>;
-
-function shortDate(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
 
 export function DashboardScreen(): React.ReactNode {
   const [origin, setOrigin] = useState('');
@@ -434,7 +430,12 @@ export function DashboardScreen(): React.ReactNode {
                             <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{episode.id}</div>
                           </td>
                           <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-zinc-400">
-                            {shortDate(episode.createdAtMs)}
+                            <time dateTime={toIsoString(episode.createdAtMs)} title={formatFullDateTime(episode.createdAtMs)}>
+                              <div>{formatShortDate(episode.createdAtMs)}</div>
+                              <div className="mt-0.5 font-sans text-[11px] text-zinc-500">
+                                {formatRelativeTime(episode.createdAtMs)}
+                              </div>
+                            </time>
                           </td>
                           <td className="px-4 py-3.5">
                             {hasTakes ? (

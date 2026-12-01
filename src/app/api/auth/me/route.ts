@@ -3,13 +3,10 @@ import { getSessionUser } from '@/server/auth';
 import { countOwnerEpisodesSince, getBetaApplication } from '@/server/db';
 import { loadEnv } from '@/server/env';
 import { handle, json } from '@/server/http';
+import { startOfCurrentMonthKstMs } from '@/shared/date';
 import type { MeResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
-
-function startOfCurrentMonthUtcMs(now = new Date()): number {
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0);
-}
 
 export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
@@ -24,7 +21,7 @@ export async function GET(request: Request): Promise<Response> {
       });
     }
 
-    const sinceMs = startOfCurrentMonthUtcMs();
+    const sinceMs = startOfCurrentMonthKstMs();
     const [application, usedThisMonth] = await Promise.all([
       getBetaApplication(user.id),
       countOwnerEpisodesSince(user.id, sinceMs),

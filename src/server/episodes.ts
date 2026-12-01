@@ -1,5 +1,6 @@
 // 회차·take·참가자 기록을 저장소에서 읽고 쓴다(DB 없음). API 라우트와 CLI가 함께 쓴다.
 import { randomBytes } from 'node:crypto';
+import { formatEpisodeIdDate } from '@/shared/date';
 import {
   episodeIndexKey,
   episodeIndexPrefix,
@@ -15,8 +16,7 @@ import type { Episode, ParticipantInfo, Role, Take, TrackMeta, TrackStatus } fro
 import type { Storage } from './storage';
 
 function newEpisodeId(now: Date): string {
-  const kst = new Date(now.getTime() + 9 * 3600_000).toISOString();
-  const yymmdd = kst.slice(2, 10).replaceAll('-', '');
+  const yymmdd = formatEpisodeIdDate(now);
   return `${yymmdd}-${randomBytes(3).toString('hex').slice(0, 4)}`;
 }
 

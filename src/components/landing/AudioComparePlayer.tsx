@@ -4,16 +4,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Pause, Play, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { formatTimecodeSeconds } from '@/shared/summary';
 import { StaticWaveform } from './primitives/StudioWaveform';
 
 type AudioMode = 'isolated' | 'echo';
-
-function formatSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
 
 export function AudioComparePlayer() {
   const [mode, setMode] = useState<AudioMode>('isolated');
@@ -292,7 +286,7 @@ export function AudioComparePlayer() {
             <span className="text-red-300">{error}</span>
           ) : (
             <span>
-              {formatSec(progress * duration)} / {formatSec(duration)}
+              {formatTimecodeSeconds(progress * duration)} / {formatTimecodeSeconds(duration)}
             </span>
           )}
         </div>

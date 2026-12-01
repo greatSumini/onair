@@ -1,4 +1,5 @@
 // take 하나의 요약 숫자(길이·최대 어긋남·용량). 결과 화면과 CLI가 같은 계산을 쓴다.
+import { millisecondsInSecond, secondsInHour, secondsInMinute } from 'date-fns/constants';
 import type { Take, TrackStatus } from './types';
 
 export interface TakeSummary {
@@ -27,12 +28,17 @@ export function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1e3))}KB`;
 }
 
+/** 초 단위 길이를 `HH:MM:SS` 또는 `MM:SS` 타임코드로 포맷한다 */
+export function formatTimecodeSeconds(totalSeconds: number, options?: { alwaysShowHours?: boolean }): string {
+  const total = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(total / secondsInHour);
+  const m = Math.floor((total % secondsInHour) / secondsInMinute);
+  const s = total % secondsInMinute;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return options?.alwaysShowHours || h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
 /** 01:02:03 (1시간 미만이면 02:03) */
 export function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  return formatTimecodeSeconds(ms / millisecondsInSecond);
 }

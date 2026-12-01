@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Equalizer } from '@/components/ui/Equalizer';
 import { cn } from '@/lib/cn';
+import { formatTimecodeSeconds } from '@/shared/summary';
 import { StudioCard } from './primitives/StudioCard';
 import { ScrollingWaveform } from './primitives/StudioWaveform';
 
@@ -35,13 +36,6 @@ const MANIFEST_SNIPPET = `{
     { "speaker": "게스트", "screen": "screen-01.mp4", "startSec": 4.2, "durationSec": 612.4 }
   ]
 }`;
-
-function formatTimecode(totalSeconds: number): string {
-  const hrs = Math.floor(totalSeconds / 3600);
-  const mins = Math.floor((totalSeconds % 3600) / 60);
-  const secs = totalSeconds % 60;
-  return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
-}
 
 export function StudioHeroPreview() {
   const [tab, setTab] = useState<ConsoleTab>('live');
@@ -90,7 +84,7 @@ export function StudioHeroPreview() {
             <span>REC</span>
           </span>
           <span className="font-mono text-xs font-semibold tabular-nums text-zinc-100">
-            {formatTimecode(elapsedSec)}
+            {formatTimecodeSeconds(elapsedSec, { alwaysShowHours: true })}
           </span>
           <span className="hidden text-zinc-700 sm:inline" aria-hidden="true">
             /

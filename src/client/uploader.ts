@@ -1,4 +1,5 @@
 // 조각을 저장소로 올리는 큐. 조각을 먼저 ChunkStore에 쓰고, 서명된 주소를 받아 PUT 하고, 성공하면 지운다. 실패하면 계속 다시 시도한다.
+import { millisecondsInMinute } from 'date-fns/constants';
 import { kindOfTrackId } from '@/shared/keys';
 import type { TrackId, TrackKind, TrackProgress, UploadItem, UploadSnapshot } from '@/shared/types';
 import { ApiCallError, api } from './api';
@@ -32,7 +33,7 @@ export interface Uploader {
 
 const CONCURRENCY = 3;
 const URL_BATCH = 20;
-const URL_TTL_MS = 50 * 60_000;
+const URL_TTL_MS = 50 * millisecondsInMinute;
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 15_000;
 const NOTIFY_INTERVAL_MS = 250;

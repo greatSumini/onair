@@ -5,15 +5,11 @@ import { createEpisode, getEpisode } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, parseBody, readJson, requireApprovedUser } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { guestInvitePath } from '@/server/token';
+import { startOfCurrentMonthKstMs } from '@/shared/date';
 import { createEpisodeSchema } from '@/shared/schemas/episode';
 import type { EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
-
-function currentMonthStartUtcMs(): number {
-  const now = new Date();
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-}
 
 /** 승인된 진행자 세션으로 회차를 만든다. 월간 한도 초과 시 429, 이름이 1~80자가 아니면 400 */
 export async function POST(request: Request): Promise<Response> {
@@ -22,7 +18,7 @@ export async function POST(request: Request): Promise<Response> {
     const user = await requireApprovedUser(request);
     const env = loadEnv();
 
-    const usedThisMonth = await countOwnerEpisodesSince(user.id, currentMonthStartUtcMs());
+    const usedThisMonth = await countOwnerEpisodesSince(user.id, startOfCurrentMonthKstMs());
     if (!user.isAdmin && usedThisMonth >= env.beta.monthlyEpisodeLimit) {
       throw new HttpError(429, `이번 달 회차 생성 한도(${env.beta.monthlyEpisodeLimit}개)에 도달했습니다`);
     }
@@ -54,7 +50,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const [accesses, usedThisMonth] = await Promise.all([
       listOwnerEpisodeAccess(user.id),
-      countOwnerEpisodesSince(user.id, currentMonthStartUtcMs()),
+      countOwnerEpisodesSince(user.id, startOfCurrentMonthKstMs()),
     ]);
 
     const loaded = await Promise.all(

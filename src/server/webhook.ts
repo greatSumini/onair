@@ -5,6 +5,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
+import { millisecondsInSecond, secondsInDay } from 'date-fns/constants';
 import {
   WEBHOOK_AUTH_HEADER_CONTROL_RE,
   WEBHOOK_AUTH_HEADER_MAX,
@@ -30,7 +31,7 @@ import { HttpError } from './http';
 import type { Storage } from './storage';
 
 /** 웹훅 페이로드에 실리는 R2 Presigned GET URL 유효 기간 (24시간) */
-export const WEBHOOK_DOWNLOAD_TTL_SEC = 24 * 3600;
+export const WEBHOOK_DOWNLOAD_TTL_SEC = secondsInDay;
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_SNIPPET_BYTES = 512;
 const WORKER_RETRY_DELAYS_MS = [0, 2_000, 5_000];
@@ -382,7 +383,7 @@ export async function buildAssembleSucceededPayload(input: {
     result: {
       resultPageUrl: `${env.appOrigin}/${input.job.episodeId}/result`,
       retentionDays: env.beta.resultRetentionDays,
-      downloadExpiresAtMs: sentAtMs + WEBHOOK_DOWNLOAD_TTL_SEC * 1000,
+      downloadExpiresAtMs: sentAtMs + WEBHOOK_DOWNLOAD_TTL_SEC * millisecondsInSecond,
       totalBytes,
       manifest,
       files,
@@ -456,7 +457,7 @@ export function buildTestWebhookPayload(deliveryId = `whd_${randomBytes(8).toStr
     result: {
       resultPageUrl: `${env.appOrigin}/dashboard`,
       retentionDays: env.beta.resultRetentionDays,
-      downloadExpiresAtMs: now + WEBHOOK_DOWNLOAD_TTL_SEC * 1000,
+      downloadExpiresAtMs: now + WEBHOOK_DOWNLOAD_TTL_SEC * millisecondsInSecond,
       totalBytes: 0,
       manifest: {
         version: 1,
