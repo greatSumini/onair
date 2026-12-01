@@ -1,4 +1,6 @@
 // take 하나의 요약 숫자(길이·최대 어긋남·용량)·참가자×트랙 표·표시 포맷. 결과 화면·대시보드·CLI가 같은 계산을 쓴다.
+import { millisecondsInSecond, secondsInHour, secondsInMinute } from 'date-fns/constants';
+import { formatFullDateTime } from './date';
 import type { EpisodeStatus, Take, TrackKind, TrackMeta, TrackStatus } from './types';
 
 export interface TakeSummary {
@@ -64,25 +66,24 @@ export function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1e3))}KB`;
 }
 
+/** 초 단위 길이를 `HH:MM:SS` 또는 `MM:SS` 타임코드로 포맷한다 */
+export function formatTimecodeSeconds(totalSeconds: number, options?: { alwaysShowHours?: boolean }): string {
+  const total = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(total / secondsInHour);
+  const m = Math.floor((total % secondsInHour) / secondsInMinute);
+  const s = total % secondsInMinute;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return options?.alwaysShowHours || h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
 /** 01:02:03 (1시간 미만이면 02:03) */
 export function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  return formatTimecodeSeconds(ms / millisecondsInSecond);
 }
 
 /** `2026.12.01 23:05` 형식(로컬 시계) */
 export function formatDateTime(ms: number): string {
-  const d = new Date(ms);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${yyyy}.${mm}.${dd} ${hh}:${mi}`;
+  return formatFullDateTime(ms);
 }
 
 export type TrackCellState = 'done' | 'uploading' | 'broken';

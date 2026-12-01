@@ -1,11 +1,13 @@
 // POST /api/episodes — 승인된 진행자의 회차 생성(월간 한도 적용), GET /api/episodes — 내 회차 목록과 한도 조회.
-import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess, monthStartMs } from '@/server/db';
+import { countOwnerEpisodesSince, createEpisodeAccess, listOwnerEpisodeAccess } from '@/server/db';
 import { loadEnv } from '@/server/env';
 import { createEpisode, deleteEpisodeMeta, getEpisode } from '@/server/episodes';
-import { HttpError, assertSameOrigin, handle, json, readJson, requireApprovedUser } from '@/server/http';
+import { HttpError, assertSameOrigin, handle, json, parseBody, readJson, requireApprovedUser } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { guestInvitePath } from '@/server/token';
-import type { CreateEpisodeRequest, EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
+import { startOfCurrentMonthKstMs } from '@/shared/date';
+import { createEpisodeSchema } from '@/shared/schemas/episode';
+import type { EpisodeWithLinks, ListEpisodesResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,14 +18,13 @@ export async function POST(request: Request): Promise<Response> {
     const user = await requireApprovedUser(request);
     const env = loadEnv();
 
-    const usedThisMonth = await countOwnerEpisodesSince(user.id, monthStartMs());
+    const usedThisMonth = await countOwnerEpisodesSince(user.id, startOfCurrentMonthKstMs());
     if (!user.isAdmin && usedThisMonth >= env.beta.monthlyEpisodeLimit) {
       throw new HttpError(429, `이번 달 회차 생성 한도(${env.beta.monthlyEpisodeLimit}개)에 도달했습니다`);
     }
 
-    const body = await readJson<CreateEpisodeRequest>(request);
-    const name = typeof body?.name === 'string' ? body.name.trim() : '';
-    if (!name || name.length > 80) throw new HttpError(400, '회차 이름은 1~80자로 적어 주세요');
+    const raw = await readJson<unknown>(request);
+    const { name } = parseBody(createEpisodeSchema, raw);
 
     const storage = getStorage();
     const episode = await createEpisode(storage, name);
@@ -56,7 +57,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const [accesses, usedThisMonth] = await Promise.all([
       listOwnerEpisodeAccess(user.id),
-      countOwnerEpisodesSince(user.id, monthStartMs()),
+      countOwnerEpisodesSince(user.id, startOfCurrentMonthKstMs()),
     ]);
 
     const loaded = await Promise.all(

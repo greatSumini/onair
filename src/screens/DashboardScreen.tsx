@@ -13,7 +13,6 @@ import {
   Loader2,
   LogIn,
   LogOut,
-  Plus,
   Radio,
   RefreshCw,
   Shield,
@@ -21,10 +20,12 @@ import {
   X,
 } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
+import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
+import { FormErrorBanner } from '@/components/ui/form';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
-import { formatDateTime } from '@/shared/summary';
+import { formatFullDateTime, formatRelativeTime, formatShortDate, toIsoString } from '@/shared/date';
 import type { BetaApplication, EpisodeWithLinks, MeResponse } from '@/shared/types';
 import { BetaApplyScreen } from './BetaApplyScreen';
 
@@ -37,8 +38,6 @@ export function DashboardScreen(): React.ReactNode {
   const [meError, setMeError] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
 
-  const [name, setName] = useState('');
-  const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<EpisodeWithLinks | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeWithLinks[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,20 +84,27 @@ export function DashboardScreen(): React.ReactNode {
 
   const approvedUserId = me?.user?.status === 'approved' ? me.user.id : null;
 
-  const handleApiError = useCallback((err: unknown) => {
-    if (err instanceof ApiCallError && err.status === 401) {
-      setEpisodes(null);
-      setCreated(null);
-      setQuota(null);
-      setMe((prev) =>
-        prev
-          ? { ...prev, user: null, application: null, quota: null }
-          : { user: null, application: null, quota: null, devLoginEnabled: false },
-      );
-      return;
-    }
-    setError(err instanceof Error ? err.message : '알 수 없는 오류가 났습니다.');
+  const handleUnauthorized = useCallback(() => {
+    setEpisodes(null);
+    setCreated(null);
+    setQuota(null);
+    setMe((prev) =>
+      prev
+        ? { ...prev, user: null, application: null, quota: null }
+        : { user: null, application: null, quota: null, devLoginEnabled: false },
+    );
   }, []);
+
+  const handleApiError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiCallError && err.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : '알 수 없는 오류가 났습니다.');
+    },
+    [handleUnauthorized],
+  );
 
   useEffect(() => {
     if (!approvedUserId) {
@@ -149,24 +155,12 @@ export function DashboardScreen(): React.ReactNode {
     setMe((prev) => (prev ? { ...prev, application } : prev));
   }, []);
 
-  const create = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed || creating) return;
-    setCreating(true);
+  const handleEpisodeCreated = useCallback((res: EpisodeWithLinks) => {
     setError(null);
-    try {
-      const res = await api.createEpisode({ name: trimmed });
-      setCreated(res);
-      setName('');
-      setEpisodes((prev) => [res, ...(prev ?? []).filter((x) => x.episode.id !== res.episode.id)]);
-      setQuota((prev) => (prev ? { ...prev, usedThisMonth: prev.usedThisMonth + 1 } : prev));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setCreating(false);
-    }
-  };
+    setCreated(res);
+    setEpisodes((prev) => [res, ...(prev ?? []).filter((x) => x.episode.id !== res.episode.id)]);
+    setQuota((prev) => (prev ? { ...prev, usedThisMonth: prev.usedThisMonth + 1 } : prev));
+  }, []);
 
   const full = (path: string) => `${origin || (typeof window !== 'undefined' ? window.location.origin : '')}${path}`;
 
@@ -359,49 +353,8 @@ export function DashboardScreen(): React.ReactNode {
             </p>
           </div>
 
-          <form
-            onSubmit={(e) => void create(e)}
-            className="rounded-2xl border border-white/[0.08] bg-[#141418] p-5 shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
-          >
-            <label htmlFor="episode-name" className="mb-2 block text-xs font-medium text-zinc-300">
-              회차 이름
-            </label>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <input
-                id="episode-name"
-                data-testid="episode-name"
-                placeholder="EP03 · AI 커닝페이퍼 (조명근)"
-                value={name}
-                maxLength={80}
-                onChange={(e) => setName(e.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#0B0B0E] px-3.5 text-sm text-zinc-100 placeholder:text-zinc-600 transition-colors hover:border-white/[0.18] focus:border-white/35 focus:outline-none focus:ring-2 focus:ring-white/15"
-              />
-              <button
-                type="submit"
-                data-testid="create-episode"
-                disabled={!name.trim() || creating}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F4F4F6] px-5 text-sm font-semibold text-[#09090B] shadow-[0_1px_0_rgba(255,255,255,0.2)] transition-all hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                {creating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>만드는 중…</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    <span>회차 만들기</span>
-                  </>
-                )}
-              </button>
-            </div>
-            {error && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-          </form>
+          <CreateEpisodeForm onCreated={handleEpisodeCreated} onUnauthorized={handleUnauthorized} />
+          <FormErrorBanner message={error} className="mt-3 px-3 py-2" />
         </section>
 
         {/* 방금 만든 회차 카드 */}
@@ -558,8 +511,13 @@ export function DashboardScreen(): React.ReactNode {
                             <div className="font-medium text-zinc-100">{episode.name}</div>
                             <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{episode.id}</div>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums whitespace-nowrap text-zinc-400">
-                            {formatDateTime(episode.createdAtMs)}
+                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-zinc-400">
+                            <time dateTime={toIsoString(episode.createdAtMs)} title={formatFullDateTime(episode.createdAtMs)}>
+                              <div>{formatShortDate(episode.createdAtMs)}</div>
+                              <div className="mt-0.5 font-sans text-[11px] text-zinc-500">
+                                {formatRelativeTime(episode.createdAtMs)}
+                              </div>
+                            </time>
                           </td>
                           <td className="px-4 py-3.5">
                             {hasTakes ? (

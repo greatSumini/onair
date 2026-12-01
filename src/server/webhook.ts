@@ -5,6 +5,13 @@ import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
+import { millisecondsInSecond, secondsInDay } from 'date-fns/constants';
+import {
+  WEBHOOK_AUTH_HEADER_CONTROL_RE,
+  WEBHOOK_AUTH_HEADER_MAX,
+  WEBHOOK_SUBSCRIBABLE_EVENTS,
+  WEBHOOK_URL_MAX,
+} from '@/shared/schemas/webhook';
 import type {
   AssembleFailedWebhookPayload,
   AssembleJob,
@@ -24,15 +31,12 @@ import { HttpError } from './http';
 import type { Storage } from './storage';
 
 /** 웹훅 페이로드에 실리는 R2 Presigned GET URL 유효 기간 (24시간) */
-export const WEBHOOK_DOWNLOAD_TTL_SEC = 24 * 3600;
+export const WEBHOOK_DOWNLOAD_TTL_SEC = secondsInDay;
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_SNIPPET_BYTES = 512;
 const WORKER_RETRY_DELAYS_MS = [0, 2_000, 5_000];
 
-const ALLOWED_EVENTS: ReadonlySet<string> = new Set<WebhookSubscribableEvent>([
-  'assemble.succeeded',
-  'assemble.failed',
-]);
+const ALLOWED_EVENTS: ReadonlySet<string> = new Set<WebhookSubscribableEvent>(WEBHOOK_SUBSCRIBABLE_EVENTS);
 
 // ── URL · SSRF 검증 ─────────────────────────────────────────
 
@@ -176,8 +180,8 @@ export async function validateWebhookUrl(
   options?: { allowDevLoopback?: boolean },
 ): Promise<ValidatedWebhookTarget> {
   const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 2048) {
-    throw new HttpError(400, '웹훅 URL은 1~2048자로 입력해 주세요');
+  if (!trimmed || trimmed.length > WEBHOOK_URL_MAX) {
+    throw new HttpError(400, `웹훅 URL은 1~${WEBHOOK_URL_MAX}자로 입력해 주세요`);
   }
 
   let url: URL;
@@ -276,10 +280,10 @@ export function validateAuthHeader(raw: unknown): string | null | undefined {
   }
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed.length > 1024) {
-    throw new HttpError(400, 'Authorization 헤더는 1024자 이하로 입력해 주세요');
+  if (trimmed.length > WEBHOOK_AUTH_HEADER_MAX) {
+    throw new HttpError(400, `Authorization 헤더는 ${WEBHOOK_AUTH_HEADER_MAX}자 이하로 입력해 주세요`);
   }
-  if (/[\r\n\u0000-\u001f\u007f]/.test(trimmed)) {
+  if (WEBHOOK_AUTH_HEADER_CONTROL_RE.test(trimmed)) {
     throw new HttpError(400, 'Authorization 헤더에 줄바꿈이나 제어 문자를 포함할 수 없습니다');
   }
   return trimmed;
@@ -379,7 +383,7 @@ export async function buildAssembleSucceededPayload(input: {
     result: {
       resultPageUrl: `${env.appOrigin}/${input.job.episodeId}/result`,
       retentionDays: env.beta.resultRetentionDays,
-      downloadExpiresAtMs: sentAtMs + WEBHOOK_DOWNLOAD_TTL_SEC * 1000,
+      downloadExpiresAtMs: sentAtMs + WEBHOOK_DOWNLOAD_TTL_SEC * millisecondsInSecond,
       totalBytes,
       manifest,
       files,
@@ -453,7 +457,7 @@ export function buildTestWebhookPayload(deliveryId = `whd_${randomBytes(8).toStr
     result: {
       resultPageUrl: `${env.appOrigin}/dashboard`,
       retentionDays: env.beta.resultRetentionDays,
-      downloadExpiresAtMs: now + WEBHOOK_DOWNLOAD_TTL_SEC * 1000,
+      downloadExpiresAtMs: now + WEBHOOK_DOWNLOAD_TTL_SEC * millisecondsInSecond,
       totalBytes: 0,
       manifest: {
         version: 1,

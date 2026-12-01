@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Equalizer } from '@/components/ui/Equalizer';
 import { cn } from '@/lib/cn';
+import { formatTimecodeSeconds } from '@/shared/summary';
 import { StudioCard } from './primitives/StudioCard';
 import { ScrollingWaveform } from './primitives/StudioWaveform';
 
@@ -36,19 +37,12 @@ const MANIFEST_SNIPPET = `{
   ]
 }`;
 
-function formatTimecode(totalSeconds: number): string {
-  const hrs = Math.floor(totalSeconds / 3600);
-  const mins = Math.floor((totalSeconds % 3600) / 60);
-  const secs = totalSeconds % 60;
-  return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
-}
-
 export function StudioHeroPreview() {
   const [tab, setTab] = useState<ConsoleTab>('live');
   const [paused, setPaused] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(872); // 00:14:32
   const [activeSpeaker, setActiveSpeaker] = useState<'host' | 'guest'>('host');
-  const [selectedFolder, setSelectedFolder] = useState<FolderSelection>('manifest');
+  const [selectedFolder, setSelectedFolder] = useState<FolderSelection>('guest');
 
   useEffect(() => {
     if (paused || tab !== 'live') return;
@@ -90,7 +84,7 @@ export function StudioHeroPreview() {
             <span>REC</span>
           </span>
           <span className="font-mono text-xs font-semibold tabular-nums text-zinc-100">
-            {formatTimecode(elapsedSec)}
+            {formatTimecodeSeconds(elapsedSec, { alwaysShowHours: true })}
           </span>
           <span className="hidden text-zinc-700 sm:inline" aria-hidden="true">
             /
@@ -135,7 +129,7 @@ export function StudioHeroPreview() {
               )}
             >
               <Folder className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>0.000s 결과 폴더</span>
+              <span>편집용 결과 폴더</span>
             </button>
           </div>
 
@@ -181,7 +175,7 @@ export function StudioHeroPreview() {
               {/* 우상단 업로드 상태 배지 */}
               <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/70 px-2 py-1 font-mono text-[10px] text-zinc-200 backdrop-blur-md">
                 <CloudCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                <span>OPFS #{currentChunk} · 1080p</span>
+                <span>1080p 저장 중 · 백업 #{currentChunk}</span>
               </div>
               {/* 좌하단 화자 이름 + 라이브 이퀄라이저 */}
               <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-2 rounded-lg border border-white/12 bg-black/70 px-2.5 py-1 backdrop-blur-md">
@@ -215,7 +209,7 @@ export function StudioHeroPreview() {
               />
               <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/70 px-2 py-1 font-mono text-[10px] text-zinc-200 backdrop-blur-md">
                 <CloudCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                <span>OPFS #{currentChunk} · +12ms</span>
+                <span>1080p 저장 중 · 실시간 싱크</span>
               </div>
               <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-2 rounded-lg border border-white/12 bg-black/70 px-2.5 py-1 backdrop-blur-md">
                 {activeSpeaker === 'guest' && !paused ? (
@@ -225,7 +219,7 @@ export function StudioHeroPreview() {
                 )}
                 <span className="text-xs font-medium text-zinc-100">게스트</span>
                 <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-300">
-                  LINK ONLY
+                  링크 입장
                 </span>
               </div>
             </div>
@@ -290,7 +284,7 @@ export function StudioHeroPreview() {
               </div>
               <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10.5px] text-emerald-300">
                 <Check className="h-3 w-3" aria-hidden="true" />
-                <span>SYNC ≤ 40ms</span>
+                <span>자동 싱크 정상</span>
               </span>
             </div>
           </div>
@@ -306,9 +300,9 @@ export function StudioHeroPreview() {
             <div className="mt-3 space-y-1.5">
               {(
                 [
-                  { id: 'manifest', label: 'manifest.json', meta: 'SYNC · META', icon: FileJson },
                   { id: 'host', label: '진행자/', meta: 'mic.wav · cam.mp4', icon: Folder },
                   { id: 'guest', label: '게스트/', meta: 'mic · cam · screen', icon: Folder },
+                  { id: 'manifest', label: 'manifest.json', meta: '싱크 · 메타정보', icon: FileJson },
                 ] as const
               ).map((entry) => {
                 const Icon = entry.icon;
@@ -335,7 +329,7 @@ export function StudioHeroPreview() {
               })}
             </div>
             <p className="mt-3.5 text-xs leading-relaxed text-zinc-500 break-keep">
-              압축 해제 없이 폴더 그대로 로컬에 저장하고, 편집 타임라인의 0초 지점에 얹기만 하면 싱크가 맞습니다.
+              압축 풀 필요 없이 폴더째 내 PC에 저장하세요. 편집 타임라인 맨 앞에 끌어다 놓기만 하면 싱크가 맞습니다.
             </p>
           </div>
 
@@ -368,20 +362,20 @@ export function StudioHeroPreview() {
                       <AudioLines className="h-4 w-4 text-zinc-300" aria-hidden="true" />
                       <div>
                         <div className="font-mono text-xs font-medium text-zinc-100">mic.wav</div>
-                        <div className="font-mono text-[11px] text-zinc-500">48kHz PCM · 단독 화자 원본</div>
+                        <div className="font-mono text-[11px] text-zinc-500">48kHz WAV · 단독 화자 원본 소스</div>
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] text-emerald-300">00:00.000 정렬</span>
+                    <span className="font-mono text-[11px] text-emerald-300">시작점 자동 정렬</span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#121216] px-3.5 py-3">
                     <div className="flex items-center gap-2.5">
                       <Video className="h-4 w-4 text-zinc-300" aria-hidden="true" />
                       <div>
                         <div className="font-mono text-xs font-medium text-zinc-100">cam.mp4</div>
-                        <div className="font-mono text-[11px] text-zinc-500">1080p 30fps · 무음 카메라 원본</div>
+                        <div className="font-mono text-[11px] text-zinc-500">1080p 30fps · 카메라 원본 소스</div>
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] text-emerald-300">00:00.000 정렬</span>
+                    <span className="font-mono text-[11px] text-emerald-300">시작점 자동 정렬</span>
                   </div>
                   {selectedFolder === 'guest' && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#121216] px-3.5 py-3">
@@ -389,10 +383,10 @@ export function StudioHeroPreview() {
                         <Monitor className="h-4 w-4 text-zinc-300" aria-hidden="true" />
                         <div>
                           <div className="font-mono text-xs font-medium text-zinc-100">screen-01.mp4</div>
-                          <div className="font-mono text-[11px] text-zinc-500">창·탭 전용 공유 구간 · 원본 해상도</div>
+                          <div className="font-mono text-[11px] text-zinc-500">창·탭 공유 구간 · 원본 해상도</div>
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] text-zinc-400">manifest 시작점 기록</span>
+                      <span className="font-mono text-[11px] text-zinc-400">시작 시각 자동 기록</span>
                     </div>
                   )}
                 </div>

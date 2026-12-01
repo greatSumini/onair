@@ -17,7 +17,14 @@ import {
 import { ApiCallError, api } from '@/client/api';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
-import { formatDateTime } from '@/shared/summary';
+import {
+  formatElapsedKo,
+  formatFullDateTime,
+  formatFullDateTimeWithSeconds,
+  formatRelativeTime,
+  formatShortDateTime,
+  toIsoString,
+} from '@/shared/date';
 import type { AdminApplicationsResponse, AssembleJobState, UserStatus } from '@/shared/types';
 
 function UserStatusBadge({ status }: { status: UserStatus }) {
@@ -332,7 +339,11 @@ export function AdminScreen(): React.ReactNode {
                             </div>
                             <div className="mt-0.5 font-mono text-xs text-zinc-400">{row.user.email}</div>
                             <div className="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">
-                              가입 {formatDateTime(row.user.createdAtMs)}
+                              가입{' '}
+                              <time dateTime={toIsoString(row.user.createdAtMs)} title={formatFullDateTime(row.user.createdAtMs)}>
+                                {formatShortDateTime(row.user.createdAtMs)}
+                              </time>
+                              <span className="ml-1 font-sans">({formatRelativeTime(row.user.createdAtMs)})</span>
                             </div>
                           </td>
                           <td className="px-4 py-4">
@@ -340,7 +351,14 @@ export function AdminScreen(): React.ReactNode {
                               <div>
                                 <div className="font-medium text-zinc-200">{row.application.channelName}</div>
                                 <div className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
-                                  신청 {formatDateTime(row.application.createdAtMs)}
+                                  신청{' '}
+                                  <time
+                                    dateTime={toIsoString(row.application.createdAtMs)}
+                                    title={formatFullDateTime(row.application.createdAtMs)}
+                                  >
+                                    {formatShortDateTime(row.application.createdAtMs)}
+                                  </time>
+                                  <span className="ml-1 font-sans">({formatRelativeTime(row.application.createdAtMs)})</span>
                                 </div>
                               </div>
                             ) : (
@@ -446,7 +464,10 @@ export function AdminScreen(): React.ReactNode {
                             {job.id}
                           </div>
                           <div className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
-                            {formatDateTime(job.createdAtMs)}
+                            <time dateTime={toIsoString(job.createdAtMs)} title={formatFullDateTimeWithSeconds(job.createdAtMs)}>
+                              {formatShortDateTime(job.createdAtMs)}
+                            </time>
+                            <span className="ml-1 font-sans">({formatRelativeTime(job.createdAtMs)})</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 font-mono whitespace-nowrap">
@@ -463,7 +484,12 @@ export function AdminScreen(): React.ReactNode {
                           <JobStateBadge state={job.state} />
                         </td>
                         <td className="px-4 py-3.5 font-mono tabular-nums whitespace-nowrap text-zinc-300">
-                          {job.attempt}회
+                          <div>{job.attempt}회</div>
+                          {job.startedAtMs !== null && job.finishedAtMs !== null && (
+                            <div className="mt-0.5 font-sans text-[11px] text-zinc-500">
+                              소요 {formatElapsedKo(job.finishedAtMs - job.startedAtMs)}
+                            </div>
+                          )}
                         </td>
                         <td className="max-w-[260px] px-4 py-3.5 leading-relaxed text-zinc-300">
                           {job.progressText || <span className="text-zinc-600">-</span>}

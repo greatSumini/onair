@@ -9,11 +9,12 @@ import type { User } from '@/shared/types';
 import { GoogleMark } from './GoogleMark';
 
 const NAV_LINKS = [
-  { href: '#why-room', label: '왜 필요한가' },
-  { href: '#compare', label: '화질·소리 체험' },
-  { href: '#features', label: '핵심 기술' },
-  { href: '#positioning', label: '올인원 비교' },
-  { href: '#how-it-works', label: '진행 흐름' },
+  { href: '#why-room', label: 'Zoom 녹화의 한계' },
+  { href: '#compare', label: '화질·음질 비교' },
+  { href: '#features', label: '주요 기능' },
+  { href: '#positioning', label: '기존 툴과 비교' },
+  { href: '#how-it-works', label: '사용 방법' },
+  { href: '#webhook', label: '웹훅 연동' },
 ] as const;
 
 export interface LandingHeaderProps {

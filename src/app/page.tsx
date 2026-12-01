@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import { LandingScreen } from '@/screens/LandingScreen';
 
 export const metadata: Metadata = {
-  title: 'PodRoom — 원격 팟캐스트 분리 녹화실',
+  title: 'PodRoom — HD·고음질 온라인 팟캐스트 회의실',
   description:
-    '게스트는 설치나 로그인 없이 링크 하나로 들어옵니다. 각자 브라우저에서 48kHz 마이크·1080p 카메라·화면 공유를 분리 녹화하고, 시각을 0초에 맞춰 편집용 폴더로 내려받으세요.',
+    '게스트는 설치나 가입 없이 링크 하나로 입장합니다. 와이파이가 불안정해도 각자 브라우저에서 1080p·48kHz 원본 소스를 따로 녹화해, 편집 타임라인에 바로 올릴 폴더로 내려받으세요.',
 };
 
 export default function Page() {

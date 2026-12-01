@@ -13,11 +13,11 @@ export function BeforeAfterSection() {
             <div>
               <p className="font-mono text-xs font-medium tracking-[0.14em] text-zinc-500">SEE &amp; HEAR</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#09090B] break-keep sm:text-[36px] sm:leading-[1.16]">
-                직접 보고, 들어보세요.
+                와이파이가 불안정해도, 원본 소스는 다릅니다.
               </h2>
             </div>
             <p className="text-sm text-zinc-600 break-keep">
-              360p 통화 압축 vs 1080p 원본 · 울림 vs 48kHz 분리 사운드.
+              슬라이더를 밀고 오디오 버튼을 번갈아 눌러 차이를 확인하세요.
             </p>
           </div>
         </MotionReveal>

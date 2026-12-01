@@ -1,5 +1,6 @@
 // 회차·take·참가자 메타는 저장소(R2/로컬) JSON, 유저·소유권·작업 큐·웹훅은 D1/SQLite로 분리해 관리한다. API 라우트와 워커·CLI가 함께 쓴다.
 import { randomBytes } from 'node:crypto';
+import { formatEpisodeIdDate } from '@/shared/date';
 import {
   episodeIndexKey,
   episodeIndexPrefix,
@@ -24,8 +25,7 @@ import type {
 import type { Storage } from './storage';
 
 function newEpisodeId(now: Date): string {
-  const kst = new Date(now.getTime() + 9 * 3600_000).toISOString();
-  const yymmdd = kst.slice(2, 10).replaceAll('-', '');
+  const yymmdd = formatEpisodeIdDate(now);
   return `${yymmdd}-${randomBytes(3).toString('hex').slice(0, 4)}`;
 }
 

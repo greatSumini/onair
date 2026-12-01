@@ -1,6 +1,7 @@
 // GET /api/auth/google — state·nonce·PKCE 쿠키를 굽고 Google OAuth 동의 화면으로 리다이렉트한다.
 import {
   OAUTH_COOKIE_NAME,
+  OAUTH_STATE_TTL_SEC,
   buildSetCookieHeader,
   createGoogleAuthStart,
   resolveOrigin,
@@ -10,8 +11,6 @@ import { loadEnv } from '@/server/env';
 import { HttpError, handle } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
-
-const OAUTH_COOKIE_TTL_SEC = 600;
 
 export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
@@ -29,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
       location: authorizationUrl,
       'cache-control': 'no-store',
     });
-    headers.append('set-cookie', buildSetCookieHeader(OAUTH_COOKIE_NAME, stateCookieValue, OAUTH_COOKIE_TTL_SEC));
+    headers.append('set-cookie', buildSetCookieHeader(OAUTH_COOKIE_NAME, stateCookieValue, OAUTH_STATE_TTL_SEC));
 
     return new Response(null, { status: 302, headers });
   });

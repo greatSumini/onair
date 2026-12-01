@@ -8,20 +8,20 @@ const STEPS = [
   {
     step: '01',
     icon: Link2,
-    title: '회차 만들기',
-    description: '진행자 링크와 게스트 초대 링크가 즉시 발급됩니다.',
+    title: '방 만들고 링크만 공유',
+    description: '회차를 만들면 게스트 초대 링크가 바로 생성됩니다. 카톡이나 메일로 링크 하나만 보내세요.',
   },
   {
     step: '02',
     icon: Radio,
-    title: '링크 입장 & 분리 녹화',
-    description: '게스트는 설치 없이 입장하고, 4초 조각이 자동 업로드됩니다.',
+    title: '설치 없이 입장해 편하게 대화',
+    description: '게스트는 링크만 누르면 입장 완료. 대화하는 동안 각자 1080p·고음질 원본 소스가 4초마다 백업됩니다.',
   },
   {
     step: '03',
     icon: FolderDown,
-    title: '0초 싱크 폴더 저장',
-    description: '압축 해제 없이 타임라인용 WAV·MP4 폴더를 바로 받습니다.',
+    title: '사람별 폴더로 받아 바로 편집',
+    description: '수 GB ZIP을 풀 필요 없이 싱크가 맞춰진 폴더로 바로 저장하거나, 완료 웹훅으로 자동 전달합니다.',
   },
 ] as const;
 
@@ -32,7 +32,7 @@ export function WorkflowSection() {
         <MotionReveal>
           <p className="font-mono text-xs tracking-[0.14em] text-zinc-500">HOW IT WORKS</p>
           <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
-            녹화부터 폴더 저장까지, 3단계.
+            링크 보내고, 대화하고, 폴더로 받으면 끝.
           </h2>
         </MotionReveal>
 

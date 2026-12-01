@@ -48,7 +48,7 @@ export function VideoQualityCompare() {
     <div className="flex h-full flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-4 shadow-[0_20px_50px_rgba(9,9,11,0.08)] sm:p-5">
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold tracking-tight text-[#09090B]">화질 비교 · 드래그</h3>
+          <h3 className="text-base font-semibold tracking-tight text-[#09090B]">화질 비교 · 좌우로 밀어보세요</h3>
           <div className="inline-flex rounded-lg border border-black/[0.08] bg-[#F4F4F6] p-0.5 font-mono text-[11px]">
             <button
               type="button"
@@ -58,7 +58,7 @@ export function VideoQualityCompare() {
                 split >= 75 ? 'bg-[#09090B] text-white' : 'text-zinc-600 hover:text-[#09090B]',
               )}
             >
-              360p 통화
+              통화 녹화
             </button>
             <button
               type="button"
@@ -78,7 +78,7 @@ export function VideoQualityCompare() {
                 split <= 25 ? 'bg-[#09090B] text-white' : 'text-zinc-600 hover:text-[#09090B]',
               )}
             >
-              1080p 원본
+              원본 소스
             </button>
           </div>
         </div>
@@ -123,10 +123,10 @@ export function VideoQualityCompare() {
 
           {/* 좌/우 라벨 배지 */}
           <div className="pointer-events-none absolute top-3 left-3 rounded-lg border border-white/15 bg-black/75 px-2.5 py-1 font-mono text-[11px] font-medium text-amber-200 backdrop-blur-md">
-            통화 화면 · 360p 압축
+            화상회의 녹화본 (360p 압축)
           </div>
           <div className="pointer-events-none absolute top-3 right-3 rounded-lg border border-emerald-400/35 bg-black/80 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-300 backdrop-blur-md">
-            PodRoom · 1080p 원본
+            PodRoom 원본 소스 (1080p)
           </div>
 
           {/* 세로 분할선 + 중앙 드래그 핸들 */}
@@ -142,8 +142,8 @@ export function VideoQualityCompare() {
       </div>
 
       <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-zinc-500">
-        <span>360p 통화 스트림</span>
-        <span className="font-medium text-[#09090B]">로컬 1080p 30fps 원본</span>
+        <span>통화 화면 그대로 녹화</span>
+        <span className="font-medium text-[#09090B]">단독 컷·쇼츠로 확대해도 선명한 1080p</span>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 // Google OAuth 2.0(OIDC + PKCE + state + nonce) 검증과 HttpOnly 서명 세션 쿠키 관리.
 import { createHash, randomBytes } from 'node:crypto';
+import { secondsInDay, secondsInMinute } from 'date-fns/constants';
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { User } from '@/shared/types';
 import { findUserById } from './db';
@@ -7,8 +8,8 @@ import { loadEnv } from './env';
 
 export const SESSION_COOKIE_NAME = 'pr_session';
 export const OAUTH_COOKIE_NAME = 'pr_oauth';
-const SESSION_TTL_SEC = 7 * 24 * 3600;
-const OAUTH_STATE_TTL_SEC = 10 * 60;
+export const SESSION_TTL_SEC = 7 * secondsInDay;
+export const OAUTH_STATE_TTL_SEC = 10 * secondsInMinute;
 
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';

@@ -4,16 +4,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Pause, Play, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { formatTimecodeSeconds } from '@/shared/summary';
 import { StaticWaveform } from './primitives/StudioWaveform';
 
 type AudioMode = 'isolated' | 'echo';
-
-function formatSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
 
 export function AudioComparePlayer() {
   const [mode, setMode] = useState<AudioMode>('isolated');
@@ -174,7 +168,7 @@ export function AudioComparePlayer() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] text-zinc-400">
             <Volume2 className="h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
-            <span>AUDIO A/B SAMPLE</span>
+            <span>오디오 A/B 비교</span>
           </div>
           <span
             className={cn(
@@ -187,19 +181,19 @@ export function AudioComparePlayer() {
             {isIsolated ? (
               <>
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                <span>48kHz WAV · 분리 원본</span>
+                <span>PodRoom 원본 · 48kHz 분리음</span>
               </>
             ) : (
               <>
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                <span>화상회의 · 울림/압축</span>
+                <span>화상회의 녹음 · 울림/먹먹함</span>
               </>
             )}
           </span>
         </div>
 
         <h3 className="mt-3 text-base font-semibold tracking-tight text-zinc-50 break-keep">
-          울림 vs 48kHz 분리 사운드
+          재생 중에 두 버튼을 번갈아 눌러보세요
         </h3>
 
         {/* A/B 즉시 전환 스위치 */}
@@ -220,7 +214,7 @@ export function AudioComparePlayer() {
                 : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
-            기존 화상회의 (울림)
+            화상회의 녹음 (울림)
           </button>
           <button
             type="button"
@@ -234,7 +228,7 @@ export function AudioComparePlayer() {
                 : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
-            PodRoom (48kHz)
+            PodRoom 원본 소스
           </button>
         </div>
 
@@ -284,7 +278,7 @@ export function AudioComparePlayer() {
           ) : (
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           )}
-          <span>{playing ? '재생 정지' : '샘플 직접 듣기'}</span>
+          <span>{playing ? '재생 정지' : '직접 들어보기'}</span>
         </button>
 
         <div className="font-mono text-[11px] tabular-nums text-zinc-400">
@@ -292,7 +286,7 @@ export function AudioComparePlayer() {
             <span className="text-red-300">{error}</span>
           ) : (
             <span>
-              {formatSec(progress * duration)} / {formatSec(duration)}
+              {formatTimecodeSeconds(progress * duration)} / {formatTimecodeSeconds(duration)}
             </span>
           )}
         </div>

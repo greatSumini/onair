@@ -1,5 +1,6 @@
 // 회차 초대 링크 · 참가자 업로드 바인딩 · 로컬 업/다운로드 서명 토큰. 서버에서만 만들고 검증한다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { millisecondsInDay } from 'date-fns/constants';
 import type { GuestInviteClaims, LinkClaims, ParticipantClaims } from '@/shared/types';
 import { loadEnv } from './env';
 
@@ -69,7 +70,7 @@ export function verifyGuestInviteToken(
   return { episodeId: value.e, role: 'guest', inviteVersion: value.v, expMs: value.x };
 }
 
-export const GUEST_INVITE_TTL_MS = 7 * 24 * 3600_000;
+export const GUEST_INVITE_TTL_MS = 7 * millisecondsInDay;
 
 export const guestInvitePath = (
   episodeId: string,

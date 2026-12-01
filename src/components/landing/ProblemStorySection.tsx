@@ -16,13 +16,13 @@ export function ProblemStorySection() {
             <div>
               <p className="font-mono text-xs tracking-[0.14em] text-amber-400/90">WHY PODROOM</p>
               <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
-                아무렇게나 녹화하면,
+                1시간 녹화하고,
                 <br />
-                편집에서 두 배로 고생합니다.
+                편집에서 5시간 앓아본 적 있나요?
               </h2>
             </div>
             <p className="max-w-[300px] text-sm text-zinc-400 break-keep">
-              화상회의 녹화가 팟캐스트 편집을 망치는 3가지 이유.
+              Zoom·화상회의 녹화가 편집을 지옥으로 만드는 3가지 이유.
             </p>
           </div>
         </MotionReveal>
@@ -41,7 +41,7 @@ export function ProblemStorySection() {
                 <div className="mb-3 flex items-center justify-between text-amber-300">
                   <span className="inline-flex items-center gap-1.5">
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>ECHO LOOP</span>
+                    <span>소리 겹침 · 하울링</span>
                   </span>
                   <span className="text-zinc-500">01</span>
                 </div>
@@ -58,10 +58,10 @@ export function ProblemStorySection() {
 
               <div className="mt-5">
                 <h3 className="text-base font-semibold tracking-tight text-zinc-50 break-keep">
-                  스피커로 유입되는 울림
+                  맞장구·하울링이 내 목소리에 섞입니다
                 </h3>
                 <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                  상대 목소리가 내 마이크로 되울려 보정으로도 지우기 어렵습니다.
+                  상대방 목소리가 내 마이크로 되울려 들어가면 보정으로도 못 지우고, 결국 그 구간을 못 씁니다.
                 </p>
               </div>
             </StudioCard>
@@ -78,7 +78,7 @@ export function ProblemStorySection() {
               <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0D] p-4 font-mono text-[10.5px]">
                 <div className="mb-3 flex items-center justify-between text-zinc-400">
                   <span>zoom_recording.mp4</span>
-                  <span className="text-amber-300">화자 혼합</span>
+                  <span className="text-amber-300">화자 뭉침</span>
                 </div>
                 <div className="flex h-7 items-center gap-1 rounded-lg border border-white/[0.07] bg-[#15151B] px-2">
                   <span className="h-3.5 w-[28%] rounded-sm bg-zinc-600/80" />
@@ -89,21 +89,21 @@ export function ProblemStorySection() {
                 <div className="mt-2.5 flex items-center gap-3 text-[10px] text-zinc-500">
                   <span className="inline-flex items-center gap-1">
                     <Scissors className="h-3 w-3" aria-hidden="true" />
-                    수동 컷 분할
+                    볼륨 조절 불가
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Captions className="h-3 w-3" aria-hidden="true" />
-                    화자별 자막 구분
+                    수동 자막 구분
                   </span>
                 </div>
               </div>
 
               <div className="mt-5">
                 <h3 className="text-base font-semibold tracking-tight text-zinc-50 break-keep">
-                  합쳐진 트랙, 번거로운 컷·자막
+                  게스트 볼륨만 키우고 싶은데, 트랙이 하나입니다
                 </h3>
                 <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                  영상·음성이 하나로 섞여 화자를 구분하며 일일이 자르고 자막을 달아야 합니다.
+                  두 사람 소리가 하나로 합쳐져 한쪽 기침 소리만 뺄 수도 없고, 누가 말했는지 들으며 자막을 일일이 나눠야 합니다.
                 </p>
               </div>
             </StudioCard>
@@ -121,26 +121,26 @@ export function ProblemStorySection() {
                 <div className="mb-3 flex items-center justify-between text-zinc-400">
                   <span className="inline-flex items-center gap-1.5">
                     <VideoOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>CALL STREAM</span>
+                    <span>통화 화면 녹화</span>
                   </span>
-                  <span className="text-zinc-500">360p~720p</span>
+                  <span className="text-zinc-500">360p~720p 압축</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                   <div className="rounded-lg border border-white/[0.06] bg-[#141419] px-2.5 py-2 text-zinc-400">
-                    단독 컷 확대 시 뭉개짐
+                    단독 컷 확대 시 화질 깨짐
                   </div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#141419] px-2.5 py-2 text-zinc-400">
-                    순단 시 구간 유실
+                    끊김 그대로 박제
                   </div>
                 </div>
               </div>
 
               <div className="mt-5">
                 <h3 className="text-base font-semibold tracking-tight text-zinc-50 break-keep">
-                  압축된 저화질 상대 카메라
+                  와이파이가 불안정했던 하이라이트, 그대로 박제됩니다
                 </h3>
                 <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                  통화 스트림 그대로 녹화돼 회선이 흔들리면 화질이 깨지고 복구할 수 없습니다.
+                  통화 화면을 녹화하면 얼굴이 모자이크처럼 뭉개지고, 쇼츠·단독 컷으로 확대해도 화질이 깨져 쓸 수 없습니다.
                 </p>
               </div>
             </StudioCard>

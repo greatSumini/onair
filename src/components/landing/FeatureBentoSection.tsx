@@ -61,9 +61,9 @@ export function FeatureBentoSection() {
     <section id="features" className="scroll-mt-14 mx-auto w-full max-w-[1080px] px-5 py-20 sm:px-6 sm:py-24">
       <MotionReveal>
         <div>
-          <p className="font-mono text-xs tracking-[0.14em] text-zinc-500">CORE ENGINE</p>
+          <p className="font-mono text-xs tracking-[0.14em] text-zinc-500">WHAT YOU GET</p>
           <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
-            오직 깨끗한 원본에만 집중했습니다.
+            편집이 편해지는 원본 소스, 딱 네 가지만 챙겼습니다.
           </h2>
         </div>
       </MotionReveal>
@@ -78,12 +78,14 @@ export function FeatureBentoSection() {
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="rounded-md border border-white/[0.08] bg-[#0B0B0E] px-2.5 py-1 font-mono text-[11px] text-zinc-400">
-                  48kHz WAV · 1080p MP4
+                  화자별 WAV · 1080p MP4
                 </span>
               </div>
-              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">화자별 분리 녹화</h3>
+              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50 break-keep">
+                말 겹쳐도, 기침해도 트랙별로 깔끔하게
+              </h3>
               <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                통화 화면 대신 각자 마이크·카메라 원본만 따로 남깁니다.
+                통화 화면 대신 각자 마이크·카메라 원본 소스를 따로 남깁니다. 한쪽 볼륨 조절, 잡음 컷, 화자별 자막이 쉬워집니다.
               </p>
             </div>
 
@@ -103,12 +105,14 @@ export function FeatureBentoSection() {
                   <Link2 className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="rounded-md border border-white/[0.08] bg-[#0B0B0E] px-2.5 py-1 font-mono text-[11px] text-zinc-400">
-                  LINK ONLY
+                  설치·가입 없음
                 </span>
               </div>
-              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">게스트 설치·로그인 0초</h3>
+              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50 break-keep">
+                게스트에게 설치도, 따로 녹음도 부탁하지 마세요
+              </h3>
               <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                초대 링크 하나로 Chrome에서 바로 입장합니다.
+                카톡이나 메일로 링크 하나만 보내면 Chrome에서 바로 입장합니다. 바쁜 게스트에게 번거로운 세팅을 안내할 필요가 없습니다.
               </p>
             </div>
 
@@ -120,8 +124,8 @@ export function FeatureBentoSection() {
                 </span>
               </div>
               <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] text-zinc-500">
-                <span>설치 0 · 가입 0</span>
-                <span className="text-emerald-300">즉시 입장</span>
+                <span>설치 없음 · 회원가입 없음</span>
+                <span className="text-emerald-300">링크로 바로 입장</span>
               </div>
             </div>
           </StudioCard>
@@ -136,12 +140,14 @@ export function FeatureBentoSection() {
                   <CloudUpload className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="rounded-md border border-white/[0.08] bg-[#0B0B0E] px-2.5 py-1 font-mono text-[11px] text-zinc-400">
-                  4s OPFS
+                  4초마다 실시간 백업
                 </span>
               </div>
-              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">4초 조각 자동 이어 올림</h3>
+              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50 break-keep">
+                인터넷이 끊기거나 창이 닫혀도 안 날아갑니다
+              </h3>
               <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                연결이 끊겨도 OPFS 로컬 백업에서 빠진 조각만 복구합니다.
+                녹화하는 동안 4초마다 실시간으로 올라갑니다. 중간에 끊기거나 실수로 창이 닫혀도 브라우저에 백업돼, 같은 링크로 다시 열면 이어 올립니다.
               </p>
             </div>
 
@@ -188,13 +194,15 @@ export function FeatureBentoSection() {
                   )}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{synced ? '0.000s 정렬됨' : '0초로 맞추기'}</span>
+                  <span>{synced ? '자동 싱크 적용됨' : '싱크 맞춰보기'}</span>
                 </button>
               </div>
 
-              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">자동 0초 싱크 폴더</h3>
+              <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50 break-keep">
+                ‘하나, 둘, 셋 짝!’ 박수 싱크는 이제 끝
+              </h3>
               <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                모든 트랙을 00:00.000에 맞춰 내려받아 타임라인에 바로 얹습니다.
+                긴 녹화에도 입모양과 목소리가 밀리지 않게 시작점을 맞춰 드립니다. 편집 타임라인에 그대로 끌어다 놓기만 하세요.
               </p>
             </div>
 
@@ -222,7 +230,7 @@ export function FeatureBentoSection() {
                     >
                       <span className="truncate">{track.label}</span>
                       <span className={synced ? 'text-emerald-300' : 'text-zinc-500'}>
-                        {synced ? '0.000s' : `+${track.rawShift * 10}ms`}
+                        {synced ? '싱크 완료' : `+${track.rawShift * 10}ms 밀림`}
                       </span>
                     </motion.div>
                   </div>
