@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: '#features', label: '핵심 기술' },
   { href: '#positioning', label: '올인원 비교' },
   { href: '#how-it-works', label: '진행 흐름' },
+  { href: '#webhook', label: '웹훅 연동' },
 ] as const;
 
 export interface LandingHeaderProps {

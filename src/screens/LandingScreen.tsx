@@ -1,5 +1,5 @@
 'use client';
-// PodRoom 오픈베타 랜딩페이지 — 압축된 첫 화면 Hero + 실사 녹화실 스테이지 · 라이트 페이퍼 화질/소리 체험 · 비대칭 Bento · 올인원 대비 경량 포지셔닝 · 3단계 파이프라인 · 오픈베타 안내.
+// PodRoom 오픈베타 랜딩페이지 — 압축된 첫 화면 Hero + 실사 녹화실 스테이지 · 라이트 페이퍼 화질/소리 체험 · 비대칭 Bento · 올인원 대비 경량 포지셔닝 · 3단계 파이프라인 · 완료 웹훅 자동화 · 오픈베타 안내.
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -13,6 +13,7 @@ import { LandingHeader } from '@/components/landing/LandingHeader';
 import { PositioningSection } from '@/components/landing/PositioningSection';
 import { ProblemStorySection } from '@/components/landing/ProblemStorySection';
 import { StudioHeroPreview } from '@/components/landing/StudioHeroPreview';
+import { WebhookAutomationSection } from '@/components/landing/WebhookAutomationSection';
 import { WorkflowSection } from '@/components/landing/WorkflowSection';
 import { StudioBackdrop } from '@/components/landing/primitives/StudioBackdrop';
 import { StudioMark } from '@/components/ui/StudioMark';
@@ -165,6 +166,9 @@ export function LandingScreen(): ReactNode {
 
         {/* 3단계 연결 스튜디오 파이프라인 */}
         <WorkflowSection />
+
+        {/* 완료 웹훅 기반 AI 에이전트 · 자동화 서비스 분기 파이프라인 */}
+        <WebhookAutomationSection />
 
         {/* 오픈베타 스펙 스트립 + 파이널 전환 CTA */}
         <BetaGuideSection user={user} />

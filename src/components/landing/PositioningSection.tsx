@@ -35,6 +35,12 @@ const COMPARISON_ROWS = [
     allInOne: '종료 후 대기',
     podroom: '4초 OPFS 복구',
   },
+  {
+    feature: '자동화',
+    call: '수동 다운로드',
+    allInOne: '자체 AI 기능 한정',
+    podroom: '완료 웹훅 · 에이전트 연동',
+  },
 ] as const;
 
 const NLE_TOOLS = [
@@ -45,6 +51,8 @@ const NLE_TOOLS = [
   'Audition',
   'Logic Pro',
 ] as const;
+
+const AUTOMATION_TOOLS = ['AI Agents', 'n8n · Make', 'Webhook'] as const;
 
 export function PositioningSection() {
   return (
@@ -131,7 +139,7 @@ export function PositioningSection() {
           </StudioCard>
         </MotionReveal>
 
-        {/* NLE 호환 배지 */}
+        {/* NLE · 자동화 호환 배지 */}
         <MotionReveal delay={0.1}>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {NLE_TOOLS.map((tool) => (
@@ -141,6 +149,16 @@ export function PositioningSection() {
               >
                 {tool}
               </span>
+            ))}
+            {AUTOMATION_TOOLS.map((tool) => (
+              <a
+                key={tool}
+                href="#webhook"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-1.5 font-mono text-[11px] text-emerald-200 transition-colors hover:border-emerald-400/40 hover:bg-emerald-500/12"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                <span>{tool}</span>
+              </a>
             ))}
           </div>
         </MotionReveal>

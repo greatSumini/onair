@@ -21,7 +21,7 @@ const STEPS = [
     step: '03',
     icon: FolderDown,
     title: '0초 싱크 폴더 저장',
-    description: '압축 해제 없이 타임라인용 WAV·MP4 폴더를 바로 받습니다.',
+    description: '타임라인용 WAV·MP4 폴더로 바로 받거나, 완료 웹훅으로 자동 전달합니다.',
   },
 ] as const;
 
