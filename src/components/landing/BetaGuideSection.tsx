@@ -9,8 +9,8 @@ import { StudioCard } from './primitives/StudioCard';
 
 const BETA_SPECS = [
   { icon: Monitor, label: '지원 환경', value: 'Chrome 데스크톱' },
-  { icon: Users, label: '최대 인원', value: '회차당 4명' },
-  { icon: Clock, label: '파일 보관', value: '원본 7일 · 완성본 14일' },
+  { icon: Users, label: '최대 인원', value: '회차당 최대 4명' },
+  { icon: Clock, label: '파일 보관', value: '원본 7일 · 결과 폴더 14일' },
   { icon: Mail, label: '문의', value: 'support@podroom.now', href: 'mailto:support@podroom.now' },
 ] as const;
 
@@ -79,11 +79,14 @@ export function BetaGuideSection({ user }: BetaGuideSectionProps) {
 
             <div className="relative flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-3xl">
-                  다음 회차는 울림 없는 원본으로.
+                <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  오픈베타 무료
+                </span>
+                <h2 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-3xl">
+                  다음 녹화는 Zoom 대신, PodRoom 링크 하나만 보내보세요.
                 </h2>
                 <p className="mt-2 text-sm text-zinc-400 break-keep">
-                  오픈베타 승인제로 운영 중 · 게스트는 로그인 없이 링크로 바로 입장.
+                  30초 신청서만 남기시면 확인 후 순차 승인해 드리며, 게스트는 로그인 없이 링크로 바로 입장합니다.
                 </p>
               </div>
 

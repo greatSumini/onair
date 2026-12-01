@@ -34,7 +34,7 @@ const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
   },
 };
 
-const HERO_SPECS = ['48kHz WAV', '1080p MP4', '4s OPFS 조각', 'SYNC ≤ 40ms'] as const;
+const HERO_SPECS = ['화자별 WAV 오디오', '각자 1080p 원본 영상', '4초마다 실시간 백업', '박수 없이 자동 싱크'] as const;
 
 export function LandingScreen(): ReactNode {
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -70,17 +70,17 @@ export function LandingScreen(): ReactNode {
             <div className="mx-auto flex max-w-[740px] flex-col items-center text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.11] bg-[#131318]/90 px-3.5 py-1 text-xs font-medium text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-rec-pulse" aria-hidden="true" />
-                <span>오픈베타 신청 접수 중 · Chrome 데스크톱 전용</span>
+                <span>오픈베타 무료 · Chrome 데스크톱 지원</span>
               </div>
 
               <h1 className="mt-4 text-[30px] leading-[1.16] font-semibold tracking-tight text-zinc-50 break-keep sm:text-[48px] sm:leading-[1.12]">
-                원격 팟캐스트,
+                HD·고음질 그대로 저장되는
                 <br />
-                울림 없이 각자 원본 화질로.
+                온라인 팟캐스트 회의실
               </h1>
 
-              <p className="mt-3.5 max-w-[520px] text-[15px] leading-relaxed text-zinc-400 break-keep sm:text-[17px]">
-                게스트는 링크 하나로 입장. 각자 48kHz 마이크·1080p 카메라를 따로 녹화해 0초 싱크 폴더로 받으세요.
+              <p className="mt-3.5 max-w-[540px] text-[15px] leading-relaxed text-zinc-400 break-keep sm:text-[17px]">
+                게스트는 설치·가입 없이 링크 하나로 입장. 와이파이가 불안정해도 각자 원본 소스를 따로 녹화해, 편집 타임라인에 바로 올릴 폴더로 드립니다.
               </p>
 
               {/* 주요 CTA */}
@@ -101,16 +101,16 @@ export function LandingScreen(): ReactNode {
                     className="studio-shimmer-btn relative inline-flex h-11 items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-[#F4F4F6] px-5 text-sm font-semibold text-[#09090B] shadow-[0_1px_0_rgba(255,255,255,0.28)] transition-[background-color,transform] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                   >
                     <GoogleMark />
-                    <span>Google로 시작하고 베타 신청하기</span>
+                    <span>Google로 베타 신청하기</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 )}
 
                 <a
-                  href="#why-room"
+                  href="#compare"
                   className="inline-flex h-11 items-center justify-center rounded-xl border border-white/[0.11] bg-[#131318] px-4 text-sm font-medium text-zinc-300 transition-colors hover:border-white/[0.2] hover:bg-[#191920] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                 >
-                  왜 전용 룸이 필요한가요?
+                  화질·음질 차이 직접 보기
                 </a>
               </div>
 
@@ -183,7 +183,7 @@ export function LandingScreen(): ReactNode {
             <span className="text-zinc-700" aria-hidden="true">
               ·
             </span>
-            <span>원격 팟캐스트 분리 녹화실</span>
+            <span>HD·고음질 온라인 팟캐스트 회의실</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">

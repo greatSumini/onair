@@ -1,10 +1,11 @@
 'use client';
-// 완료 웹훅 & 자동화 파이프라인 섹션 — 녹화 완료 → 영상 가공 → AI 에이전트·자동화 서비스 분기 다이어그램 + 실제 페이로드/서명 콘솔.
+// 완료 웹훅 & 자동화 파이프라인 섹션 — 녹화 완료 → 원본 정리 → AI·자동화 분기 다이어그램 + 접이식 개발자 스펙.
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   Bot,
   Check,
   CheckCircle2,
+  ChevronDown,
   Code2,
   KeyRound,
   Layers,
@@ -27,7 +28,6 @@ interface AutomationBranch {
   id: BranchId;
   tag: string;
   title: string;
-  summary: string;
   actions: readonly string[];
   endpoint: string;
   responseTime: string;
@@ -39,8 +39,7 @@ const BRANCHES: readonly AutomationBranch[] = [
     id: 'agent',
     tag: 'AI AGENT',
     title: 'AI 편집 에이전트',
-    summary: '분리된 화자 WAV와 manifest를 받아 전사·자막·쇼츠 컷을 자동 생성합니다.',
-    actions: ['화자별 STT', '자막 · 타임코드', '쇼츠 하이라이트'],
+    actions: ['화자별 자막', '쇼츠 하이라이트', '내용 요약'],
     endpoint: 'https://agent.example.com/webhooks/podroom',
     responseTime: '128ms',
     icon: Bot,
@@ -49,18 +48,16 @@ const BRANCHES: readonly AutomationBranch[] = [
     id: 'automation',
     tag: 'n8n · Make',
     title: '자동화 서비스',
-    summary: '완성 파일을 Drive·NAS에 아카이빙하고 Slack·Discord로 팀 알림을 보냅니다.',
-    actions: ['Drive · NAS 백업', 'Slack · Discord 알림', 'Notion 회차 등록'],
+    actions: ['Drive · NAS 백업', 'Slack · Discord 알림', 'Notion 등록'],
     endpoint: 'https://n8n.example.com/webhook/podroom-done',
     responseTime: '94ms',
     icon: Workflow,
   },
   {
     id: 'server',
-    tag: 'CUSTOM SERVER',
+    tag: 'CUSTOM',
     title: '자체 서버 · 파이프라인',
-    summary: '사내 CMS 업로드나 추가 인코딩·배포 파이프라인을 별도 로그인 없이 실행합니다.',
-    actions: ['사내 CMS 연동', '배치 후처리', '배포 트리거'],
+    actions: ['사내 CMS 연동', '후처리 배치', '자동 배포'],
     endpoint: 'https://api.yourstudio.kr/hooks/episodes',
     responseTime: '112ms',
     icon: Server,
@@ -85,39 +82,18 @@ X-PodRoom-Event:     assemble.succeeded
 X-PodRoom-Delivery:  whd_9f1a4c8e2b701d35
 X-PodRoom-Timestamp: 1733059600
 X-PodRoom-Signature: sha256=<HMAC-SHA256>
-Authorization:       Bearer ••••••••  // 선택 설정
+Authorization:       Bearer ••••••••  // 선택 설정`;
 
-// Node.js 서명 검증
-const expected = 'sha256=' + crypto
-  .createHmac('sha256', SECRET)
-  .update(\`\${ts}.\${rawBody}\`)
-  .digest('hex');`;
-
-const WEBHOOK_FACTS = [
-  {
-    icon: CheckCircle2,
-    title: '로그인 없는 24시간 다운로드 링크',
-    detail: '파일별 Presigned URL과 sha256 체크섬을 함께 전달합니다.',
-  },
-  {
-    icon: KeyRound,
-    title: 'HMAC-SHA256 서명 & Bearer 인증',
-    detail: 'X-PodRoom-Signature 검증과 선택적 Authorization 헤더를 지원합니다.',
-  },
-  {
-    icon: RefreshCw,
-    title: '자동 3회 재시도 · 원클릭 재전송',
-    detail: '일시 오류 자동 재시도, 대시보드 테스트 및 결과 화면 수동 재전송.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'HTTPS 전용 · 사설 IP(SSRF) 차단',
-    detail: '안전한 공인 HTTPS URL로 전송하며, 수신 측에서 다중 분기할 수 있습니다.',
-  },
+const WEBHOOK_PILLS = [
+  { icon: CheckCircle2, label: '24시간 다운로드 링크' },
+  { icon: KeyRound, label: 'HMAC 서명 검증' },
+  { icon: RefreshCw, label: '자동 3회 재시도' },
+  { icon: ShieldCheck, label: 'HTTPS 전용' },
 ] as const;
 
 export function WebhookAutomationSection() {
   const [selectedBranch, setSelectedBranch] = useState<BranchId>('agent');
+  const [specOpen, setSpecOpen] = useState(false);
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('payload');
   const [pulseKey, setPulseKey] = useState(0);
   const [pingState, setPingState] = useState<'idle' | 'sending' | 'ok'>('idle');
@@ -172,14 +148,13 @@ export function WebhookAutomationSection() {
             <div>
               <p className="font-mono text-xs tracking-[0.14em] text-emerald-400/90">AUTOMATION · WEBHOOK</p>
               <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
-                영상 가공이 끝나면,
+                녹화가 끝나면,
                 <br />
                 AI와 자동화로 바로 이어집니다.
               </h2>
             </div>
-            <p className="max-w-[340px] text-sm text-zinc-400 break-keep">
-              합치기가 끝나면 <code className="font-mono text-zinc-200">manifest.json</code>과 24시간 다운로드 링크를
-              등록한 웹훅 URL로 즉시 전송합니다.
+            <p className="max-w-[320px] text-sm text-zinc-400 break-keep">
+              원본 소스가 준비되는 순간, 등록한 웹훅으로 다운로드 링크를 바로 보냅니다.
             </p>
           </div>
         </MotionReveal>
@@ -192,7 +167,7 @@ export function WebhookAutomationSection() {
             spread={44}
             proximity={92}
           >
-            {/* 상단 스튜디오 시그널 바 */}
+            {/* 상단 시그널 바 */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] bg-[#141419]/90 px-4 py-2.5 sm:px-5">
               <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">
@@ -200,10 +175,6 @@ export function WebhookAutomationSection() {
                   <span>POST</span>
                 </span>
                 <span className="text-zinc-300">assemble.succeeded</span>
-                <span className="hidden text-zinc-700 sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span className="hidden text-zinc-500 sm:inline">대시보드에서 URL 1회 등록</span>
               </div>
 
               <div className="flex items-center gap-2">
@@ -241,12 +212,11 @@ export function WebhookAutomationSection() {
               </div>
             </div>
 
-            {/* 메인 파이프라인 스테이지: 녹화 완료 → 영상 가공 → 자동화 갈래로 직접 분기 */}
+            {/* 메인 파이프라인 스테이지: 녹화 완료 → 원본 정리 → 3갈래 자동화 */}
             <div
               ref={stageRef}
               className="relative overflow-hidden bg-[#0A0A0E] px-4 py-6 sm:px-6 sm:py-8"
             >
-              {/* 배경 미세 스튜디오 도트 매트릭스 */}
               <div
                 className="pointer-events-none absolute inset-0 opacity-[0.28]"
                 style={{
@@ -258,7 +228,6 @@ export function WebhookAutomationSection() {
                 aria-hidden="true"
               />
 
-              {/* 데스크톱 동적 SVG 곡선 빔 (녹화 완료 → 영상 가공 → 3갈래 자동화로 직결, 별도 웹훅 노드 없음) */}
               <div className="hidden lg:block" aria-hidden="true">
                 <SignalBeam
                   containerRef={stageRef}
@@ -283,7 +252,7 @@ export function WebhookAutomationSection() {
                 ))}
               </div>
 
-              <div className="relative z-10 grid grid-cols-1 items-center gap-4 lg:grid-cols-[205px_240px_1fr] lg:gap-14">
+              <div className="relative z-10 grid grid-cols-1 items-center gap-4 lg:grid-cols-[195px_235px_1fr] lg:gap-14">
                 {/* 01. 녹화 완료 */}
                 <div
                   ref={recordRef}
@@ -296,12 +265,9 @@ export function WebhookAutomationSection() {
                     <span className="font-mono text-[10px] tracking-widest text-zinc-500">01</span>
                   </div>
                   <h3 className="mt-3 text-sm font-semibold tracking-tight text-zinc-50">녹화 완료</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
-                    화자별 4초 원본 조각 업로드 종료
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[10px]">
                     <span className="rounded border border-white/[0.08] bg-[#0B0B0E] px-2 py-0.5 text-zinc-300">
-                      48kHz WAV
+                      WAV 오디오
                     </span>
                     <span className="rounded border border-white/[0.08] bg-[#0B0B0E] px-2 py-0.5 text-zinc-300">
                       1080p MP4
@@ -316,7 +282,7 @@ export function WebhookAutomationSection() {
                   </div>
                 </div>
 
-                {/* 02. 영상 가공 (분기 허브) */}
+                {/* 02. 원본 정리 */}
                 <div
                   ref={assembleRef}
                   className="rounded-xl border border-emerald-500/30 bg-[#131419]/95 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(52,211,153,0.18)]"
@@ -330,18 +296,15 @@ export function WebhookAutomationSection() {
                       02
                     </span>
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold tracking-tight text-zinc-50">영상 가공</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
-                    0초 싱크 정렬 · 트랙 합치기 완료 즉시 출력
-                  </p>
-                  <div className="mt-3 space-y-1 font-mono text-[10.5px]">
+                  <h3 className="mt-3 text-sm font-semibold tracking-tight text-zinc-50">원본 정리</h3>
+                  <div className="mt-2.5 space-y-1 font-mono text-[10.5px]">
                     <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0B0B0E] px-2.5 py-1 text-zinc-300">
-                      <span>mic.wav · cam.mp4</span>
-                      <span className="text-emerald-300">0.000s</span>
+                      <span>화자별 WAV·MP4</span>
+                      <span className="text-emerald-300">자동 싱크</span>
                     </div>
                     <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0B0B0E] px-2.5 py-1 text-zinc-300">
-                      <span>manifest.json</span>
-                      <span className="text-zinc-500">+ 24h URL</span>
+                      <span>다운로드 링크</span>
+                      <span className="text-zinc-500">즉시 전송</span>
                     </div>
                   </div>
                 </div>
@@ -351,13 +314,13 @@ export function WebhookAutomationSection() {
                   <div className="h-4 w-px bg-emerald-400/45" />
                   <div className="flex items-center gap-2 font-mono text-[10px] text-emerald-300/90">
                     <span className="h-px w-8 bg-emerald-400/35" />
-                    <span>자동화 갈래</span>
+                    <span>자동화 연결</span>
                     <span className="h-px w-8 bg-emerald-400/35" />
                   </div>
                   <div className="h-4 w-px bg-emerald-400/35" />
                 </div>
 
-                {/* 03. 자동화 분기 갈래 (AI 에이전트 · 자동화 서비스 · 자체 서버) */}
+                {/* 03. 자동화 분기 갈래 */}
                 <div className="space-y-2.5" role="group" aria-label="자동화 연결 대상 예시">
                   {BRANCHES.map((branch) => {
                     const Icon = branch.icon;
@@ -404,9 +367,7 @@ export function WebhookAutomationSection() {
                           </span>
                         </div>
 
-                        <p className="mt-2 text-xs leading-relaxed text-zinc-400 break-keep">{branch.summary}</p>
-
-                        <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[10px]">
+                        <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[10.5px]">
                           {branch.actions.map((act) => (
                             <span
                               key={act}
@@ -414,7 +375,7 @@ export function WebhookAutomationSection() {
                                 'rounded border px-2 py-0.5 transition-colors',
                                 active
                                   ? 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200/90'
-                                  : 'border-white/[0.06] bg-[#0B0B0E] text-zinc-500',
+                                  : 'border-white/[0.06] bg-[#0B0B0E] text-zinc-400',
                               )}
                             >
                               {act}
@@ -428,76 +389,86 @@ export function WebhookAutomationSection() {
               </div>
             </div>
 
-            {/* 하단 실제 페이로드 · 서명 검증 인스펙터 */}
+            {/* 하단 요약 바 + 개발자용 페이로드·서명 접이식 토글 */}
             <div className="border-t border-white/[0.07] bg-[#0D0D11]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5 sm:px-5">
-                <div className="flex min-w-0 items-center gap-2 font-mono text-[11px]">
-                  <Code2 className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                  <span className="truncate text-zinc-300">{activeBranch.endpoint}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {WEBHOOK_PILLS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <span
+                        key={item.label}
+                        className="inline-flex items-center gap-1.5 text-xs text-zinc-400"
+                      >
+                        <Icon className="h-3.5 w-3.5 text-emerald-400/90" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </span>
+                    );
+                  })}
                 </div>
 
-                <div
-                  role="tablist"
-                  aria-label="웹훅 스펙 보기"
-                  className="inline-flex rounded-lg border border-white/[0.08] bg-[#09090C] p-0.5 font-mono text-[11px]"
+                <button
+                  type="button"
+                  aria-expanded={specOpen}
+                  onClick={() => setSpecOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/[0.2] hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={consoleTab === 'payload'}
-                    data-testid="webhook-tab-payload"
-                    onClick={() => setConsoleTab('payload')}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
-                      consoleTab === 'payload'
-                        ? 'bg-white/[0.1] text-zinc-50'
-                        : 'text-zinc-400 hover:text-zinc-200',
-                    )}
-                  >
-                    전송 페이로드
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={consoleTab === 'security'}
-                    data-testid="webhook-tab-security"
-                    onClick={() => setConsoleTab('security')}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
-                      consoleTab === 'security'
-                        ? 'bg-white/[0.1] text-zinc-50'
-                        : 'text-zinc-400 hover:text-zinc-200',
-                    )}
-                  >
-                    헤더 · 서명 검증
-                  </button>
-                </div>
+                  <Code2 className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                  <span>{specOpen ? '웹훅 스펙 접기' : '페이로드 · 서명 예시'}</span>
+                  <ChevronDown
+                    className={cn('h-3.5 w-3.5 text-zinc-400 transition-transform duration-200', specOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 divide-y divide-white/[0.06] lg:grid-cols-[1fr_320px] lg:divide-x lg:divide-y-0">
-                <div className="flex p-4 sm:p-5">
+              {specOpen && (
+                <div className="border-t border-white/[0.06] px-4 py-4 sm:px-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[11px] text-zinc-400">{activeBranch.endpoint}</span>
+                    <div
+                      role="tablist"
+                      aria-label="웹훅 스펙 보기"
+                      className="inline-flex rounded-lg border border-white/[0.08] bg-[#09090C] p-0.5 font-mono text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={consoleTab === 'payload'}
+                        data-testid="webhook-tab-payload"
+                        onClick={() => setConsoleTab('payload')}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
+                          consoleTab === 'payload'
+                            ? 'bg-white/[0.1] text-zinc-50'
+                            : 'text-zinc-400 hover:text-zinc-200',
+                        )}
+                      >
+                        전송 페이로드
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={consoleTab === 'security'}
+                        data-testid="webhook-tab-security"
+                        onClick={() => setConsoleTab('security')}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
+                          consoleTab === 'security'
+                            ? 'bg-white/[0.1] text-zinc-50'
+                            : 'text-zinc-400 hover:text-zinc-200',
+                        )}
+                      >
+                        헤더 · 서명
+                      </button>
+                    </div>
+                  </div>
+
                   <pre className="w-full overflow-x-auto rounded-xl border border-white/[0.06] bg-[#09090C] p-4 font-mono text-[11px] leading-relaxed text-zinc-300">
                     <code>{consoleTab === 'payload' ? PAYLOAD_PREVIEW : SECURITY_PREVIEW}</code>
                   </pre>
                 </div>
-
-                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-1">
-                  {WEBHOOK_FACTS.map((fact) => {
-                    const Icon = fact.icon;
-                    return (
-                      <div key={fact.title} className="flex items-start gap-2.5">
-                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-emerald-300">
-                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-zinc-200">{fact.title}</div>
-                          <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500 break-keep">{fact.detail}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              )}
             </div>
           </StudioCard>
         </MotionReveal>

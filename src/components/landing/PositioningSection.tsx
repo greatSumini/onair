@@ -6,40 +6,40 @@ import { StudioCard } from './primitives/StudioCard';
 
 const COMPARISON_ROWS = [
   {
-    feature: '초점',
-    call: '통화 혼합 녹화',
-    allInOne: '편집·호스팅 번들',
-    podroom: '분리 원본 전용',
+    feature: '목적',
+    call: '회의용 통화 화면 녹화',
+    allInOne: 'AI 편집·클립·호스팅 올인원',
+    podroom: '편집용 원본 소스 녹화 전용',
   },
   {
-    feature: '게스트',
-    call: '설치·로그인 필요',
-    allInOne: '계정 안내 부담',
-    podroom: '링크 1개 · 0초',
+    feature: '게스트 입장',
+    call: '앱 설치·로그인 필요',
+    allInOne: '브라우저 입장 (기능 많아 무거움)',
+    podroom: '링크 하나로 가볍게 바로 입장',
   },
   {
-    feature: '편집',
-    call: '수동 컷·자막',
-    allInOne: '웹 에디터 종속',
-    podroom: '쓰던 툴 직투입',
+    feature: '편집 방식',
+    call: '한 트랙 뭉침 · 수동 컷/자막',
+    allInOne: '자체 웹 에디터 중심',
+    podroom: '쓰던 편집 툴에 그대로 올려 편집',
   },
   {
-    feature: '내보내기',
-    call: '단일 저화질 파일',
-    allInOne: '개별 · ZIP 받기',
-    podroom: '0초 폴더 직저장',
+    feature: '파일 받기',
+    call: '저화질 단일 파일',
+    allInOne: '파일 개별 다운 · 수 GB ZIP 해제',
+    podroom: '압축 해제 없이 사람별 폴더째 저장',
   },
   {
-    feature: '순단 복구',
-    call: '구간 유실',
-    allInOne: '종료 후 대기',
-    podroom: '4초 OPFS 복구',
+    feature: '끊김 대응',
+    call: '와이파이 불안정 시 구간 깨짐',
+    allInOne: '업로드 멈춤 시 재시도 번거로움',
+    podroom: '4초 실시간 백업 · 재접속 이어올림',
   },
   {
     feature: '자동화',
     call: '수동 다운로드',
     allInOne: '자체 AI 기능 한정',
-    podroom: '완료 웹훅 · 에이전트 연동',
+    podroom: '완료 웹훅 · AI 에이전트 연동',
   },
 ] as const;
 
@@ -48,6 +48,7 @@ const NLE_TOOLS = [
   'DaVinci Resolve',
   'Final Cut Pro',
   'CapCut',
+  'Vrew',
   'Audition',
   'Logic Pro',
 ] as const;
@@ -65,11 +66,11 @@ export function PositioningSection() {
               <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
                 편집은 쓰던 툴로.
                 <br />
-                원본만 완벽하게.
+                원본 소스만 완벽하게.
               </h2>
             </div>
-            <p className="max-w-[320px] text-sm text-zinc-400 break-keep">
-              무거운 올인원 번들 없이 익숙한 타임라인에 바로 얹으세요.
+            <p className="max-w-[340px] text-sm text-zinc-400 break-keep">
+              안 쓰는 AI 편집 기능까지 묶인 무거운 올인원 툴 대신, 쓰던 타임라인에 바로 얹으세요.
             </p>
           </div>
         </MotionReveal>
@@ -141,7 +142,10 @@ export function PositioningSection() {
 
         {/* NLE · 자동화 호환 배지 */}
         <MotionReveal delay={0.1}>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <p className="mt-6 text-center text-xs text-zinc-500 break-keep">
+            지금 쓰시는 편집 툴·자동화 도구에 그대로 이어 쓰세요
+          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             {NLE_TOOLS.map((tool) => (
               <span
                 key={tool}

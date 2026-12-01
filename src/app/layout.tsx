@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: 'PodRoom — 원격 팟캐스트 분리 녹화실',
-  description: '게스트 설치·로그인 없이 링크 하나로 48kHz 마이크·1080p 카메라·화면 공유를 분리 녹화하고 0초 싱크로 합치는 원격 팟캐스트 스튜디오.',
+  title: 'PodRoom — HD·고음질 온라인 팟캐스트 회의실',
+  description: '게스트는 설치·가입 없이 링크 하나로 입장. 와이파이가 불안정해도 각자 1080p·고음질 원본 소스를 따로 녹화해 편집 타임라인에 바로 올릴 폴더로 드립니다.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
