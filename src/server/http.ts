@@ -14,8 +14,15 @@ export class HttpError extends Error {
   }
 }
 
-export function json<T>(value: T, status = 200): Response {
-  return Response.json(value, { status, headers: { 'cache-control': 'no-store' } });
+export function json<T>(value: T, status = 200, headers?: Record<string, string | string[]>): Response {
+  const resHeaders = new Headers({ 'cache-control': 'no-store' });
+  if (headers) {
+    for (const [k, v] of Object.entries(headers)) {
+      if (Array.isArray(v)) for (const item of v) resHeaders.append(k, item);
+      else resHeaders.set(k, v);
+    }
+  }
+  return Response.json(value, { status, headers: resHeaders });
 }
 
 /** 라우트 본문을 감싼다. HttpError는 그 상태로, 나머지는 500으로 `{error}`를 돌려준다 */
@@ -37,7 +44,7 @@ export async function readJson<T>(request: Request): Promise<T> {
   }
 }
 
-/** 토큰이 이 회차의 것인지 확인하고 claims를 돌려준다. 아니면 403 */
+/** 토큰이 이 회차의 것인지 확인하고 claims를 돌려준다. 아니면 403 (레거시 회차 호환용) */
 export function requireLink(token: string | null | undefined, episodeId: string): LinkClaims {
   const claims = verifyLinkToken(token);
   if (!claims || claims.episodeId !== episodeId) throw new HttpError(403, '링크가 올바르지 않습니다');
@@ -56,41 +63,101 @@ export function requireAdmin(request: Request): void {
 }
 
 /** 쿠키 기반 mutation CSRF 방어: Origin 헤더가 있으면 요청 호스트와 일치해야 한다 */
-export function assertSameOrigin(_request: Request): void {
-  throw new Error('미구현');
+export function assertSameOrigin(request: Request): void {
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite === 'cross-site') {
+    throw new HttpError(403, '허용되지 않은 교차 출처 요청입니다');
+  }
+  const origin = request.headers.get('origin');
+  if (!origin) return;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    throw new HttpError(403, 'Origin 헤더가 올바르지 않습니다');
+  }
+  const expectedHost = (
+    request.headers.get('x-forwarded-host') ??
+    request.headers.get('host') ??
+    new URL(request.url).host
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (originHost !== expectedHost) {
+    throw new HttpError(403, '허용되지 않은 출처입니다');
+  }
 }
 
 /** 로그인된 최신 DB 유저. 없으면 401 */
-export async function requireSession(_request: Request): Promise<User> {
-  void getSessionUser;
-  throw new Error('미구현');
+export async function requireSession(request: Request): Promise<User> {
+  const user = await getSessionUser(request);
+  if (!user) throw new HttpError(401, '로그인이 필요합니다');
+  return user;
 }
 
 /** 로그인 + 최신 DB status === 'approved' 유저. 미승인이면 403 */
-export async function requireApprovedUser(_request: Request): Promise<User> {
-  throw new Error('미구현');
+export async function requireApprovedUser(request: Request): Promise<User> {
+  const user = await requireSession(request);
+  if (user.status !== 'approved') {
+    throw new HttpError(403, '오픈베타 승인된 계정만 사용할 수 있습니다');
+  }
+  return user;
 }
 
 /** 로그인 + isAdmin 유저. 아니면 403 */
-export async function requireAdminUser(_request: Request): Promise<User> {
-  throw new Error('미구현');
+export async function requireAdminUser(request: Request): Promise<User> {
+  const user = await requireSession(request);
+  if (!user.isAdmin) throw new HttpError(403, '운영자만 접근할 수 있습니다');
+  return user;
 }
 
 /** 승인된 진행자 세션 + 해당 회차 소유권 검사. 실패 시 401/403/404 */
 export async function requireEpisodeOwner(
-  _request: Request,
-  _episodeId: string,
+  request: Request,
+  episodeId: string,
 ): Promise<{ user: User; access: EpisodeAccess }> {
-  void getEpisodeAccess;
-  throw new Error('미구현');
+  const user = await requireApprovedUser(request);
+  const access = await getEpisodeAccess(episodeId);
+  if (!access) throw new HttpError(404, '회차 소유권 정보가 없습니다');
+  if (access.ownerId !== user.id && !user.isAdmin) {
+    throw new HttpError(403, '이 회차의 진행자만 할 수 있습니다');
+  }
+  return { user, access };
 }
 
-/** 회차 접근 권한 해석: 소유자 진행자 세션 → 'host', 유효한 게스트 초대 토큰 → 'guest', 아니면 403 */
+/**
+ * 회차 접근 권한 해석:
+ * 1) 승인된 로그인 세션이 회차 소유자(또는 운영자)이면 'host'
+ * 2) 유효한 게스트 초대 토큰(만료 + inviteVersion 일치)이면 'guest'
+ * 3) 소유권 레코드(episode_access)가 없는 레거시 R2 회차에 한해 기존 링크 토큰 fallback 허용
+ */
 export async function resolveEpisodeRole(
-  _request: Request,
-  _episodeId: string,
-  _inviteToken?: string | null,
+  request: Request,
+  episodeId: string,
+  inviteToken?: string | null,
 ): Promise<{ role: Role; user: User | null; access: EpisodeAccess | null }> {
-  void verifyGuestInviteToken;
-  throw new Error('미구현');
+  const access = await getEpisodeAccess(episodeId);
+  const user = await getSessionUser(request);
+
+  if (access) {
+    // 게스트 초대 토큰이 명시적으로 붙어 있고 소유자가 아닌 경우, 또는 소유자라도 테스트상 초대 토큰으로 들어올 수 있음
+    // 단, 소유자가 토큰 없이 들어오면 host
+    if (!inviteToken && user && user.status === 'approved' && (access.ownerId === user.id || user.isAdmin)) {
+      return { role: 'host', user, access };
+    }
+    const guestClaims = verifyGuestInviteToken(inviteToken);
+    if (guestClaims && guestClaims.episodeId === episodeId && guestClaims.inviteVersion === access.inviteVersion) {
+      return { role: 'guest', user: null, access };
+    }
+    // 소유자가 만료되지 않은 페이지/토큰으로 접근했을 때 세션으로 host 허용
+    if (user && user.status === 'approved' && (access.ownerId === user.id || user.isAdmin)) {
+      return { role: 'host', user, access };
+    }
+    throw new HttpError(403, '초대 링크가 올바르지 않거나 만료되었습니다');
+  }
+
+  // 레거시 회차(episode_access 없음): 기존 서명 링크 토큰만 허용
+  const legacy = requireLink(inviteToken, episodeId);
+  return { role: legacy.role, user, access: null };
 }

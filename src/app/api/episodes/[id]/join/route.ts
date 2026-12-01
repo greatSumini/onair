@@ -42,6 +42,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return json<JoinResponse>({
       role,
       episode,
+      participantId: body.participantId ?? '',
+      participantToken: '',
       livekitUrl: livekit.url,
       livekitToken: await accessToken.toJwt(),
     });

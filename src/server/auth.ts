@@ -1,10 +1,19 @@
 // Google OAuth 2.0(OIDC + PKCE + state + nonce) 검증과 HttpOnly 서명 세션 쿠키 관리.
+import { createHash, randomBytes } from 'node:crypto';
+import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { User } from '@/shared/types';
-import { findUserById, upsertGoogleUser } from './db';
+import { findUserById } from './db';
 import { loadEnv } from './env';
 
 export const SESSION_COOKIE_NAME = 'pr_session';
 export const OAUTH_COOKIE_NAME = 'pr_oauth';
+const SESSION_TTL_SEC = 7 * 24 * 3600;
+const OAUTH_STATE_TTL_SEC = 10 * 60;
+
+const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
+const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
 export interface OAuthStartResult {
   authorizationUrl: string;
@@ -18,55 +27,227 @@ export interface GoogleProfile {
   picture: string | null;
 }
 
-export async function createGoogleAuthStart(_nextPath: string, _origin: string): Promise<OAuthStartResult> {
-  void loadEnv;
-  throw new Error('미구현');
+function sessionKey(): Uint8Array {
+  return new TextEncoder().encode(loadEnv().sessionSecret);
 }
 
-export async function verifyOAuthStateCookie(_cookieValue: string | undefined): Promise<{
+function resolveRedirectUri(origin: string): string {
+  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI;
+  const cleanOrigin = origin.replace(/\/$/, '');
+  return `${cleanOrigin || loadEnv().appOrigin}/api/auth/google/callback`;
+}
+
+export function sanitizeNextPath(next: string | null | undefined): string {
+  if (!next || typeof next !== 'string') return '/dashboard';
+  const trimmed = next.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return '/dashboard';
+  }
+  return trimmed.slice(0, 200);
+}
+
+export async function createGoogleAuthStart(nextPath: string, origin: string): Promise<OAuthStartResult> {
+  const { google } = loadEnv();
+  if (!google.clientId) {
+    throw new Error('GOOGLE_CLIENT_ID가 설정되지 않았습니다');
+  }
+  const state = randomBytes(24).toString('base64url');
+  const nonce = randomBytes(24).toString('base64url');
+  const codeVerifier = randomBytes(32).toString('base64url');
+  const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
+  const safeNext = sanitizeNextPath(nextPath);
+
+  const stateCookieValue = await new SignJWT({
+    s: state,
+    n: nonce,
+    v: codeVerifier,
+    next: safeNext,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('podroom')
+    .setAudience('podroom-oauth')
+    .setIssuedAt()
+    .setExpirationTime(`${OAUTH_STATE_TTL_SEC}s`)
+    .sign(sessionKey());
+
+  const params = new URLSearchParams({
+    client_id: google.clientId,
+    redirect_uri: resolveRedirectUri(origin),
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    nonce,
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
+    prompt: 'select_account',
+  });
+
+  return {
+    authorizationUrl: `${GOOGLE_AUTH_ENDPOINT}?${params.toString()}`,
+    stateCookieValue,
+  };
+}
+
+export async function verifyOAuthStateCookie(cookieValue: string | undefined): Promise<{
   state: string;
   nonce: string;
   codeVerifier: string;
   nextPath: string;
 } | null> {
-  throw new Error('미구현');
+  if (!cookieValue) return null;
+  try {
+    const { payload } = await jwtVerify(cookieValue, sessionKey(), {
+      algorithms: ['HS256'],
+      issuer: 'podroom',
+      audience: 'podroom-oauth',
+    });
+    if (
+      typeof payload.s !== 'string' ||
+      typeof payload.n !== 'string' ||
+      typeof payload.v !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      state: payload.s,
+      nonce: payload.n,
+      codeVerifier: payload.v,
+      nextPath: sanitizeNextPath(typeof payload.next === 'string' ? payload.next : null),
+    };
+  } catch {
+    return null;
+  }
 }
 
-export async function exchangeGoogleCodeAndVerify(_input: {
+export async function verifyGoogleIdToken(
+  idToken: string,
+  expectedNonce: string,
+  jwks: Parameters<typeof jwtVerify>[1] = GOOGLE_JWKS,
+): Promise<GoogleProfile> {
+  const { google } = loadEnv();
+  const { payload } = await jwtVerify(idToken, jwks, {
+    issuer: GOOGLE_ISSUERS,
+    audience: google.clientId,
+  });
+  if (payload.nonce !== expectedNonce) {
+    throw new Error('OAuth nonce가 일치하지 않습니다');
+  }
+  if (payload.email_verified !== true) {
+    throw new Error('이메일 인증이 완료된 Google 계정만 사용할 수 있습니다');
+  }
+  if (typeof payload.sub !== 'string' || !payload.sub || typeof payload.email !== 'string' || !payload.email) {
+    throw new Error('Google 계정 정보(sub/email)가 비어 있습니다');
+  }
+  return {
+    googleSub: payload.sub,
+    email: payload.email.toLowerCase(),
+    name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : payload.email,
+    picture: typeof payload.picture === 'string' && payload.picture.startsWith('https://') ? payload.picture : null,
+  };
+}
+
+export async function exchangeGoogleCodeAndVerify(input: {
   code: string;
   codeVerifier: string;
   expectedNonce: string;
   origin: string;
 }): Promise<GoogleProfile> {
-  void upsertGoogleUser;
-  throw new Error('미구현');
+  const { google } = loadEnv();
+  if (!google.clientId || !google.clientSecret) {
+    throw new Error('Google OAuth 클라이언트 설정이 누락됐습니다');
+  }
+  const body = new URLSearchParams({
+    code: input.code,
+    client_id: google.clientId,
+    client_secret: google.clientSecret,
+    redirect_uri: resolveRedirectUri(input.origin),
+    grant_type: 'authorization_code',
+    code_verifier: input.codeVerifier,
+  });
+  const tokenRes = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    cache: 'no-store',
+  });
+  if (!tokenRes.ok) {
+    throw new Error(`Google 토큰 교환 실패 (${tokenRes.status})`);
+  }
+  const tokenJson = (await tokenRes.json()) as { id_token?: unknown };
+  if (typeof tokenJson.id_token !== 'string' || !tokenJson.id_token) {
+    throw new Error('Google 응답에 id_token이 없습니다');
+  }
+  return verifyGoogleIdToken(tokenJson.id_token, input.expectedNonce);
 }
 
-export async function signSessionToken(_userId: string): Promise<string> {
-  throw new Error('미구현');
+export async function signSessionToken(userId: string): Promise<string> {
+  return new SignJWT({ uid: userId })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('podroom')
+    .setAudience('podroom-session')
+    .setIssuedAt()
+    .setExpirationTime(`${SESSION_TTL_SEC}s`)
+    .sign(sessionKey());
 }
 
-export async function verifySessionToken(_token: string | undefined): Promise<{ userId: string } | null> {
-  throw new Error('미구현');
+export async function verifySessionToken(token: string | undefined): Promise<{ userId: string } | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, sessionKey(), {
+      algorithms: ['HS256'],
+      issuer: 'podroom',
+      audience: 'podroom-session',
+    });
+    if (typeof payload.uid !== 'string' || !payload.uid) return null;
+    return { userId: payload.uid };
+  } catch {
+    return null;
+  }
 }
 
-export function readCookie(_request: Request, _name: string): string | undefined {
-  throw new Error('미구현');
+export function readCookie(request: Request, name: string): string | undefined {
+  const header = request.headers.get('cookie');
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      const raw = part.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return raw;
+      }
+    }
+  }
+  return undefined;
 }
 
-export function buildSetCookieHeader(_name: string, _value: string, _maxAgeSec: number): string {
-  throw new Error('미구현');
+function isSecureCookie(): boolean {
+  return process.env.NODE_ENV === 'production' || loadEnv().appOrigin.startsWith('https://');
 }
 
-export function buildClearCookieHeader(_name: string): string {
-  throw new Error('미구현');
+export function buildSetCookieHeader(name: string, value: string, maxAgeSec = SESSION_TTL_SEC): string {
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSec))}`,
+  ];
+  if (isSecureCookie()) parts.push('Secure');
+  return parts.join('; ');
 }
 
-export async function getSessionUser(_request: Request): Promise<User | null> {
-  void findUserById;
-  throw new Error('미구현');
+export function buildClearCookieHeader(name: string): string {
+  return buildSetCookieHeader(name, '', 0);
 }
 
-export function sanitizeNextPath(_next: string | null | undefined): string {
-  throw new Error('미구현');
+/** 세션 쿠키의 userId로 매 요청마다 최신 DB 유저를 조회한다(승인 취소 즉시 반영) */
+export async function getSessionUser(request: Request): Promise<User | null> {
+  const token = readCookie(request, SESSION_COOKIE_NAME);
+  const claims = await verifySessionToken(token);
+  if (!claims) return null;
+  return findUserById(claims.userId);
 }

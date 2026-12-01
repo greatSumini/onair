@@ -7,26 +7,30 @@ function sign(body: string): string {
   return createHmac('sha256', loadEnv().linkSecret).update(body).digest('base64url');
 }
 
+function verifySignedPayload<T>(token: string | null | undefined, prefix: string): T | null {
+  if (!token) return null;
+  const [body, mac] = token.split('.');
+  if (!body || !mac) return null;
+  const expected = Buffer.from(sign(`${prefix}${body}`));
+  const given = Buffer.from(mac);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  try {
+    return JSON.parse(Buffer.from(body, 'base64url').toString()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export function signLinkToken(claims: LinkClaims): string {
   const body = Buffer.from(JSON.stringify({ e: claims.episodeId, r: claims.role })).toString('base64url');
   return `${body}.${sign(body)}`;
 }
 
-/** 서명이 틀리거나 형식이 다르면 null */
+/** 서명이 틀리거나 형식이 다르면 null (레거시 링크 토큰 검증) */
 export function verifyLinkToken(token: string | null | undefined): LinkClaims | null {
-  if (!token) return null;
-  const [body, mac] = token.split('.');
-  if (!body || !mac) return null;
-  const expected = Buffer.from(sign(body));
-  const given = Buffer.from(mac);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  try {
-    const value = JSON.parse(Buffer.from(body, 'base64url').toString()) as { e: string; r: Role };
-    if (typeof value.e !== 'string' || (value.r !== 'host' && value.r !== 'guest')) return null;
-    return { episodeId: value.e, role: value.r };
-  } catch {
-    return null;
-  }
+  const value = verifySignedPayload<{ e?: unknown; r?: unknown }>(token, '');
+  if (!value || typeof value.e !== 'string' || (value.r !== 'host' && value.r !== 'guest')) return null;
+  return { episodeId: value.e, role: value.r };
 }
 
 export const episodePath = (episodeId: string, role: Role) =>
@@ -39,24 +43,64 @@ export const signDevUpload = (key: string) => sign(`dev-upload:${key}`);
 export const signDevDownload = (key: string) => sign(`dev-download:${key}`);
 
 /** 게스트 전용 초대 토큰 서명(만료 시각 · 초대 버전 포함) */
-export function signGuestInviteToken(_claims: Omit<GuestInviteClaims, 'role'>): string {
-  throw new Error('미구현');
+export function signGuestInviteToken(claims: Omit<GuestInviteClaims, 'role'>): string {
+  const body = Buffer.from(
+    JSON.stringify({ e: claims.episodeId, v: claims.inviteVersion, x: claims.expMs }),
+  ).toString('base64url');
+  return `${body}.${sign(`guest:${body}`)}`;
 }
 
 /** 게스트 초대 토큰 검증(만료 포함). 실패 시 null */
-export function verifyGuestInviteToken(_token: string | null | undefined, _nowMs?: number): GuestInviteClaims | null {
-  throw new Error('미구현');
+export function verifyGuestInviteToken(
+  token: string | null | undefined,
+  nowMs = Date.now(),
+): GuestInviteClaims | null {
+  const value = verifySignedPayload<{ e?: unknown; v?: unknown; x?: unknown }>(token, 'guest:');
+  if (
+    !value ||
+    typeof value.e !== 'string' ||
+    typeof value.v !== 'number' ||
+    !Number.isInteger(value.v) ||
+    value.v < 1 ||
+    typeof value.x !== 'number' ||
+    value.x <= nowMs
+  ) {
+    return null;
+  }
+  return { episodeId: value.e, role: 'guest', inviteVersion: value.v, expMs: value.x };
 }
 
-export const guestInvitePath = (episodeId: string, inviteVersion: number, expMs: number) =>
-  `/${episodeId}?t=${signGuestInviteToken({ episodeId, inviteVersion, expMs })}`;
+export const GUEST_INVITE_TTL_MS = 7 * 24 * 3600_000;
+
+export const guestInvitePath = (
+  episodeId: string,
+  inviteVersion: number,
+  expMs = Date.now() + GUEST_INVITE_TTL_MS,
+) => `/${episodeId}?t=${signGuestInviteToken({ episodeId, inviteVersion, expMs })}`;
 
 /** join 성공 시 서버가 발급하는 참가자 업로드 바인딩 토큰 */
-export function signParticipantToken(_claims: ParticipantClaims): string {
-  throw new Error('미구현');
+export function signParticipantToken(claims: ParticipantClaims): string {
+  const body = Buffer.from(
+    JSON.stringify({ e: claims.episodeId, p: claims.participantId, r: claims.role, x: claims.expMs }),
+  ).toString('base64url');
+  return `${body}.${sign(`part:${body}`)}`;
 }
 
 /** 참가자 토큰 검증(만료 포함). 실패 시 null */
-export function verifyParticipantToken(_token: string | null | undefined, _nowMs?: number): ParticipantClaims | null {
-  throw new Error('미구현');
+export function verifyParticipantToken(
+  token: string | null | undefined,
+  nowMs = Date.now(),
+): ParticipantClaims | null {
+  const value = verifySignedPayload<{ e?: unknown; p?: unknown; r?: unknown; x?: unknown }>(token, 'part:');
+  if (
+    !value ||
+    typeof value.e !== 'string' ||
+    typeof value.p !== 'string' ||
+    (value.r !== 'host' && value.r !== 'guest') ||
+    typeof value.x !== 'number' ||
+    value.x <= nowMs
+  ) {
+    return null;
+  }
+  return { episodeId: value.e, participantId: value.p, role: value.r, expMs: value.x };
 }

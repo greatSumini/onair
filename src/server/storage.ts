@@ -1,19 +1,21 @@
-// 조각·회차 정보를 두는 저장소. 배포는 Cloudflare R2, 개발은 로컬 폴더이고 둘이 같은 인터페이스다. API 라우트와 CLI가 함께 쓴다.
+// 조각·회차·완성본을 두는 저장소. 배포는 Cloudflare R2, 개발은 로컬 폴더이고 둘이 같은 인터페이스다. API·워커·CLI가 함께 쓴다.
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { loadEnv, type Env } from './env';
-import { signDevUpload } from './token';
+import { signDevDownload, signDevUpload } from './token';
 
 export interface StoredObject {
   key: string;
@@ -42,13 +44,16 @@ export interface Storage {
   deleteMany(keys: string[]): Promise<void>;
 }
 
+export function resolveLocalStoragePath(dir: string, key: string): string {
+  const root = resolve(dir);
+  const full = resolve(root, key);
+  if (full !== root && !full.startsWith(root + sep)) throw new Error('저장소 밖 경로');
+  return full;
+}
+
 function localStorage(dir: string): Storage {
   const root = resolve(dir);
-  const pathOf = (key: string) => {
-    const full = resolve(root, key);
-    if (full !== root && !full.startsWith(root + sep)) throw new Error('저장소 밖 경로');
-    return full;
-  };
+  const pathOf = (key: string) => resolveLocalStoragePath(root, key);
   async function walk(folder: string, out: StoredObject[]): Promise<void> {
     const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
     for (const entry of entries) {
@@ -80,26 +85,38 @@ function localStorage(dir: string): Storage {
     async presignPut(key) {
       return `/api/dev-upload?key=${encodeURIComponent(key)}&sig=${signDevUpload(key)}`;
     },
-    async presignGet(_key, _downloadFilename) {
-      throw new Error('미구현');
+    async presignGet(key, downloadFilename) {
+      const params = new URLSearchParams({ key, sig: signDevDownload(key) });
+      if (downloadFilename) params.set('name', downloadFilename);
+      return `/api/dev-download?${params.toString()}`;
     },
-    async uploadFile(_filePath, _key, _contentType) {
-      throw new Error('미구현');
+    async uploadFile(filePath, key) {
+      const dest = pathOf(key);
+      await mkdir(dirname(dest), { recursive: true });
+      await pipeline(createReadStream(filePath), createWriteStream(dest));
+      return (await stat(dest)).size;
     },
-    async head(_key) {
-      throw new Error('미구현');
+    async head(key) {
+      const info = await stat(pathOf(key)).catch(() => null);
+      return info && info.isFile() ? { size: info.size } : null;
     },
     async downloadTo(key, filePath) {
-      const bytes = await storage.getBytes(key);
-      if (!bytes) throw new Error(`없는 객체: ${key}`);
+      const src = pathOf(key);
+      const info = await stat(src).catch(() => null);
+      if (!info || !info.isFile()) throw new Error(`없는 객체: ${key}`);
       await mkdir(dirname(filePath), { recursive: true });
-      await writeFile(filePath, bytes);
+      await pipeline(createReadStream(src), createWriteStream(filePath));
     },
     async deleteMany(keys) {
       for (const key of keys) await rm(pathOf(key), { force: true });
     },
   };
   return storage;
+}
+
+function contentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
 function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
@@ -111,7 +128,7 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
   const Bucket = config.bucket;
   const isMissing = (error: unknown) => {
     const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-    return e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404;
+    return e?.name === 'NoSuchKey' || e?.name === 'NotFound' || e?.$metadata?.httpStatusCode === 404;
   };
   const storage: Storage = {
     kind: 'r2',
@@ -143,14 +160,41 @@ function r2Storage(config: Extract<Env['storage'], { kind: 'r2' }>): Storage {
       return out;
     },
     presignPut: (key) => getSignedUrl(client, new PutObjectCommand({ Bucket, Key: key }), { expiresIn: 3600 }),
-    presignGet: async (_key, _downloadFilename) => {
-      throw new Error('미구현');
+    presignGet: (key, downloadFilename) =>
+      getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket,
+          Key: key,
+          ...(downloadFilename ? { ResponseContentDisposition: contentDisposition(downloadFilename) } : {}),
+        }),
+        { expiresIn: 3600 },
+      ),
+    async uploadFile(filePath, key, contentType) {
+      const { size } = await stat(filePath);
+      const upload = new Upload({
+        client,
+        params: {
+          Bucket,
+          Key: key,
+          Body: createReadStream(filePath),
+          ...(contentType ? { ContentType: contentType } : {}),
+        },
+        partSize: 16 * 1024 * 1024,
+        queueSize: 4,
+        leavePartsOnError: false,
+      });
+      await upload.done();
+      return size;
     },
-    uploadFile: async (_filePath, _key, _contentType) => {
-      throw new Error('미구현');
-    },
-    head: async (_key) => {
-      throw new Error('미구현');
+    async head(key) {
+      try {
+        const res = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return { size: res.ContentLength ?? 0 };
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
     },
     async downloadTo(key, filePath) {
       const res = await client.send(new GetObjectCommand({ Bucket, Key: key }));
@@ -176,4 +220,8 @@ export function getStorage(): Storage {
   const env = loadEnv();
   cached = env.storage.kind === 'r2' ? r2Storage(env.storage) : localStorage(env.storage.dir);
   return cached;
+}
+
+export function resetStorageForTest(): void {
+  cached = null;
 }
