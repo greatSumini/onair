@@ -458,10 +458,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       set({ notice: errorText(error) });
       return;
     }
-    if (!picked) {
-      set({ notice: '화면 전체는 공유할 수 없습니다. 창이나 탭을 골라 주세요.' });
-      return;
-    }
+    // 사용자가 고르기 창을 닫았다
+    if (!picked) return;
     screen = picked;
     picked.onEnded(() => void stopShare());
     set({ sharing: true, notice: null });

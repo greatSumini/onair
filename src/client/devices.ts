@@ -54,7 +54,8 @@ const isPermissionError = (error: unknown) =>
 
 /**
  * 권한을 한 번 요청한 뒤(라벨이 비어 있을 때만 getUserMedia로 잠깐 열고 닫는다) 입력 장치 목록을 돌려준다.
- * deviceId가 'default'·'communications'인 중복 항목은 뺀다. 권한이 거부되면 throw(메시지는 사람이 읽을 한국어).
+ * deviceId가 'default'·'communications'인 중복 항목은 빼고, 시스템 기본 장치를 맨 앞에 "(시스템 기본)"을 붙여 둔다.
+ * 권한이 거부되면 throw(메시지는 사람이 읽을 한국어).
  */
 export async function listDevices(): Promise<{ mics: DeviceOption[]; cams: DeviceOption[] }> {
   if (!navigator.mediaDevices?.enumerateDevices) {
@@ -93,12 +94,19 @@ export async function listDevices(): Promise<{ mics: DeviceOption[]; cams: Devic
   const pick = (kind: MediaDeviceKind, fallbackName: string): DeviceOption[] => {
     const seen = new Set<string>();
     const options: DeviceOption[] = [];
-    for (const device of devices) {
+    // 'default' 항목은 OS에 지금 기본으로 설정된 장치를 가리킨다. 같은 groupId의 실제 장치를 맨 앞에 둬,
+    // 저장된 선택이 없을 때 목록 첫 항목(맥에서는 iPhone 연속성 마이크일 수 있다)이 아니라 시스템 기본을 고르게 한다.
+    const systemDefault = devices.find((d) => d.kind === kind && d.deviceId === 'default');
+    const isSystemDefault = (d: MediaDeviceInfo) =>
+      Boolean(systemDefault?.groupId) && d.groupId === systemDefault?.groupId && d.deviceId !== 'default';
+    const ordered = [...devices.filter((d) => isSystemDefault(d)), ...devices.filter((d) => !isSystemDefault(d))];
+    for (const device of ordered) {
       if (device.kind !== kind) continue;
       if (device.deviceId === 'default' || device.deviceId === 'communications') continue;
       if (!device.deviceId || seen.has(device.deviceId)) continue;
       seen.add(device.deviceId);
-      options.push({ deviceId: device.deviceId, label: device.label || `${fallbackName} ${options.length + 1}` });
+      const label = device.label || `${fallbackName} ${options.length + 1}`;
+      options.push({ deviceId: device.deviceId, label: isSystemDefault(device) ? `${label} (시스템 기본)` : label });
     }
     return options;
   };

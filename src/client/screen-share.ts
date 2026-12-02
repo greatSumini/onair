@@ -1,10 +1,10 @@
-// 화면 공유 고르기. 창·탭만 고를 수 있게 한다(화면 전체는 알림·메신저가 찍힌다).
+// 화면 공유 고르기. 화면 전체·창·탭을 모두 고를 수 있다(녹화실 탭 자신은 뺀다).
 
 export interface PickedScreen {
   video: MediaStreamTrack;
   /** 탭 소리 등. 사용자가 소리 공유를 안 골랐거나 창 공유면 null */
   audio: MediaStreamTrack | null;
-  /** 'window' | 'browser'(탭) */
+  /** 'monitor'(화면 전체) | 'window' | 'browser'(탭) */
   surface: string;
   /** 사용자가 브라우저의 "공유 중지"를 누르거나 창이 닫혀 트랙이 끝났을 때 한 번 부른다 */
   onEnded(callback: () => void): void;
@@ -23,8 +23,8 @@ const MAC_PERMISSION_MESSAGE =
   '시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 기록에서 Google Chrome을 켠 뒤, Chrome을 완전히 종료했다가 다시 열어 주세요.';
 
 /**
- * getDisplayMedia로 창·탭을 고르게 한다: monitorTypeSurfaces 'exclude', selfBrowserSurface 'exclude', 소리는 요청하되 없어도 된다.
- * 프레임은 30fps ideal, 해상도는 원본 그대로. 그래도 화면 전체(displaySurface 'monitor')가 골라졌으면 트랙을 멈추고 null을 돌려준다.
+ * getDisplayMedia로 화면 전체·창·탭을 고르게 한다: monitorTypeSurfaces 'include', selfBrowserSurface 'exclude', 소리는 요청하되 없어도 된다.
+ * 프레임은 30fps ideal, 해상도는 원본 그대로.
  * 사용자가 취소했으면 null. 맥 화면 기록 권한이 없어 실패했으면 throw(사람이 읽을 한국어 메시지 — 시스템 설정 위치 안내).
  */
 export async function pickScreen(): Promise<PickedScreen | null> {
@@ -32,7 +32,7 @@ export async function pickScreen(): Promise<PickedScreen | null> {
     // 해상도 제약을 주지 않아 원본 해상도로 받는다
     video: { frameRate: { ideal: 30 } },
     audio: true,
-    monitorTypeSurfaces: 'exclude',
+    monitorTypeSurfaces: 'include',
     selfBrowserSurface: 'exclude',
   };
 
@@ -57,11 +57,6 @@ export async function pickScreen(): Promise<PickedScreen | null> {
   }
 
   const surface = video.getSettings().displaySurface ?? '';
-  if (surface === 'monitor') {
-    video.stop();
-    audio?.stop();
-    return null;
-  }
 
   const endedCallbacks: (() => void)[] = [];
   let ended = false;
