@@ -126,7 +126,7 @@ export async function requireAdminUser(request: Request): Promise<User> {
 }
 
 /**
- * `Authorization: Bearer prk_…` 개인 API 키로 승인된 유저를 찾는다(/api/v1 · MCP 전용, 쿠키는 보지 않는다).
+ * `Authorization: Bearer oak_…` 개인 API 키로 승인된 유저를 찾는다(/api/v1 · MCP 전용, 쿠키는 보지 않는다).
  * 키가 없거나 폐기됐으면 401, 분당 호출 상한을 넘으면 429, 승인이 취소된 계정이면 403.
  * 키가 새도 남의 회차·한도 우회로 번지지 않게 운영자 권한은 키에 싣지 않는다(isAdmin=false).
  */

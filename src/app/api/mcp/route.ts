@@ -16,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
       return json<ApiError>(
         { error: error.message, ...error.extra },
         error.status,
-        error.status === 401 ? { 'www-authenticate': 'Bearer realm="podroom"' } : undefined,
+        error.status === 401 ? { 'www-authenticate': 'Bearer realm="onair"' } : undefined,
       );
     }
     console.error(error);

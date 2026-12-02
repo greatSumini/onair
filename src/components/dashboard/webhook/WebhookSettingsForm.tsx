@@ -132,7 +132,7 @@ export function WebhookSettingsForm({
           data-testid="webhook-url"
           type="url"
           maxLength={WEBHOOK_URL_MAX}
-          placeholder="https://your-agent.example.com/webhooks/podroom"
+          placeholder="https://your-agent.example.com/webhooks/onair"
           invalid={Boolean(errors.url)}
           className="font-mono text-xs"
           {...register('url')}

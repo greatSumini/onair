@@ -1,4 +1,4 @@
-// 운영자 CLI 진입점(저장소 키를 직접 쥔 운영 도구 — 사용자용 공개 CLI는 packages/podroom): pull(받기·합치기) · clean(저장소 정리) · list(회차 목록) · selftest(자동 시험). `pnpm ops <명령>`
+// 운영자 CLI 진입점(저장소 키를 직접 쥔 운영 도구 — 사용자용 공개 CLI는 packages/onair): pull(받기·합치기) · clean(저장소 정리) · list(회차 목록) · selftest(자동 시험). `pnpm ops <명령>`
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

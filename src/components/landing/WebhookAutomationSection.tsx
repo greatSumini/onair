@@ -40,7 +40,7 @@ const BRANCHES: readonly AutomationBranch[] = [
     tag: 'AI AGENT',
     title: 'AI 편집 에이전트',
     actions: ['화자별 자막', '쇼츠 하이라이트', '내용 요약'],
-    endpoint: 'https://agent.example.com/webhooks/podroom',
+    endpoint: 'https://agent.example.com/webhooks/onair',
     responseTime: '128ms',
     icon: Bot,
   },
@@ -49,7 +49,7 @@ const BRANCHES: readonly AutomationBranch[] = [
     tag: 'n8n · Make',
     title: '자동화 서비스',
     actions: ['Drive · NAS 백업', 'Slack · Discord 알림', 'Notion 등록'],
-    endpoint: 'https://n8n.example.com/webhook/podroom-done',
+    endpoint: 'https://n8n.example.com/webhook/onair-done',
     responseTime: '94ms',
     icon: Workflow,
   },
@@ -78,11 +78,11 @@ const PAYLOAD_PREVIEW = `{
 }`;
 
 const SECURITY_PREVIEW = `// 요청 헤더 (HTTPS POST · SSRF 차단)
-X-PodRoom-Event:     assemble.succeeded
-X-PodRoom-Delivery:  whd_9f1a4c8e2b701d35
-X-PodRoom-Timestamp: 1733059600
-X-PodRoom-Signature: sha256=<HMAC-SHA256>
-Authorization:       Bearer ••••••••  // 선택 설정`;
+X-OnAir-Event:     assemble.succeeded
+X-OnAir-Delivery:  whd_9f1a4c8e2b701d35
+X-OnAir-Timestamp: 1733059600
+X-OnAir-Signature: sha256=<HMAC-SHA256>
+Authorization:     Bearer ••••••••  // 선택 설정`;
 
 const WEBHOOK_PILLS = [
   { icon: CheckCircle2, label: '24시간 다운로드 링크' },

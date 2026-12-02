@@ -681,11 +681,11 @@ export async function deliverWebhook(input: {
     const timestampSec = Math.floor(Date.now() / 1000);
     const headers: Record<string, string> = {
       'Content-Type': 'application/json; charset=utf-8',
-      'User-Agent': 'PodRoom-Webhook/1.0',
-      'X-PodRoom-Event': input.payload.event,
-      'X-PodRoom-Delivery': input.payload.deliveryId,
-      'X-PodRoom-Timestamp': String(timestampSec),
-      'X-PodRoom-Signature': signWebhookPayload(input.config.signingSecret, timestampSec, rawBody),
+      'User-Agent': 'OnAir-Webhook/1.0',
+      'X-OnAir-Event': input.payload.event,
+      'X-OnAir-Delivery': input.payload.deliveryId,
+      'X-OnAir-Timestamp': String(timestampSec),
+      'X-OnAir-Signature': signWebhookPayload(input.config.signingSecret, timestampSec, rawBody),
     };
     if (input.config.authHeader) {
       headers.Authorization = input.config.authHeader;

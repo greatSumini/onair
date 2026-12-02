@@ -87,7 +87,7 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
     const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const adminPage = await adminContext.newPage();
     const adminLoginRes = await adminPage.request.post(`${baseUrl}/api/auth/dev-login`, {
-      data: { email: 'admin@podroom.local', name: '운영자', asAdmin: true },
+      data: { email: 'admin@onair.local', name: '운영자', asAdmin: true },
     });
     if (!adminLoginRes.ok()) throw new Error(`운영자 dev-login 실패 (${adminLoginRes.status()})`);
 

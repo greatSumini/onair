@@ -48,7 +48,7 @@ export function WebhookSecretBox({
         <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
           <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
           <span>HMAC 서명 시크릿</span>
-          <code className="font-mono text-[11px] text-zinc-500">X-PodRoom-Signature</code>
+          <code className="font-mono text-[11px] text-zinc-500">X-OnAir-Signature</code>
         </div>
         <button
           type="button"

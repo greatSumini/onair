@@ -179,7 +179,7 @@ async function runUnitAndServiceChecks(): Promise<void> {
       `프로덕션 검증은 ${badUrl} 을 거부해야 한다`,
     );
   }
-  const okProd = await validateWebhookUrl('https://93.184.216.34/webhooks/podroom', { allowDevLoopback: false });
+  const okProd = await validateWebhookUrl('https://93.184.216.34/webhooks/onair', { allowDevLoopback: false });
   assert.equal(okProd.pinnedAddress, '93.184.216.34');
   assert.equal(okProd.pinnedFamily, 4);
 
@@ -226,15 +226,15 @@ async function runUnitAndServiceChecks(): Promise<void> {
     assert.equal(testDelivery.httpStatus, 200);
     assert.equal(testDelivery.event, 'webhook.test');
     const lastTestReq = receiver.received.at(-1)!;
-    assert.equal(lastTestReq.headers['x-podroom-event'], 'webhook.test');
-    assert.equal(lastTestReq.headers['x-podroom-delivery'], testDelivery.id);
+    assert.equal(lastTestReq.headers['x-onair-event'], 'webhook.test');
+    assert.equal(lastTestReq.headers['x-onair-delivery'], testDelivery.id);
     assert.equal(lastTestReq.headers.authorization, 'Bearer super-secret-agent-token-9999');
     assert.equal(
       verifyWebhookSignature(
         saved.signingSecret,
-        Number(lastTestReq.headers['x-podroom-timestamp']),
+        Number(lastTestReq.headers['x-onair-timestamp']),
         lastTestReq.rawBody,
-        String(lastTestReq.headers['x-podroom-signature']),
+        String(lastTestReq.headers['x-onair-signature']),
       ),
       true,
     );
@@ -345,7 +345,7 @@ async function runUnitAndServiceChecks(): Promise<void> {
     assert.equal(largeDel.httpStatus, 200);
     assert.ok(largeDel.responseSnippet && largeDel.responseSnippet.length <= 300);
 
-    // 503 일시 장애 → 3회 재시도 후 복구 + 동일 X-PodRoom-Delivery 멱등 ID
+    // 503 일시 장애 → 3회 재시도 후 복구 + 동일 X-OnAir-Delivery 멱등 ID
     receiver.resetFlaky();
     const flakyCfg = await upsertUserWebhook({
       userId: user.id,
@@ -368,7 +368,7 @@ async function runUnitAndServiceChecks(): Promise<void> {
     assert.equal(flakyDel.httpStatus, 200);
     const flakyReqs = receiver.received.slice(beforeFlakyCount);
     assert.equal(flakyReqs.length, 3);
-    assert.ok(flakyReqs.every((r) => r.headers['x-podroom-delivery'] === `whd_flaky_${stamp}`));
+    assert.ok(flakyReqs.every((r) => r.headers['x-onair-delivery'] === `whd_flaky_${stamp}`));
 
     // 302 리다이렉트 차단 (따라가지 않고 즉시 실패)
     const redirCfg = await upsertUserWebhook({
@@ -445,7 +445,7 @@ async function runUnitAndServiceChecks(): Promise<void> {
     });
     const failDel = await dispatchAssembleFailedWebhook({ storage, job: failedJob });
     assert.ok(failDel && failDel.state === 'succeeded' && failDel.event === 'assemble.failed');
-    assert.equal(receiver.received.at(-1)?.headers['x-podroom-event'], 'assemble.failed');
+    assert.equal(receiver.received.at(-1)?.headers['x-onair-event'], 'assemble.failed');
 
     // 비활성화 상태에서는 자동 발송 생략, 수동 재전송(force)은 동작
     await upsertUserWebhook({
@@ -506,7 +506,7 @@ async function runUnitAndServiceChecks(): Promise<void> {
       ownerId: user.id,
     });
 
-    const workRoot = mkdtempSync(join(tmpdir(), 'podroom-worker-wh-'));
+    const workRoot = mkdtempSync(join(tmpdir(), 'onair-worker-wh-'));
     try {
       const processed = await runWorkerOnce({ workerId: 'wh-e2e-worker', workRoot });
       assert.equal(processed, true);
@@ -517,14 +517,14 @@ async function runUnitAndServiceChecks(): Promise<void> {
     const doneWorkerJob = (await getAssembleJobById(workerJob.id))!;
     assert.equal(doneWorkerJob.state, 'succeeded');
     const autoReq = receiver.received.at(-1)!;
-    assert.equal(autoReq.headers['x-podroom-event'], 'assemble.succeeded');
+    assert.equal(autoReq.headers['x-onair-event'], 'assemble.succeeded');
     assert.equal(autoReq.headers.authorization, 'Bearer worker-auto-token-1234');
     assert.equal(
       verifyWebhookSignature(
         activeCfg.signingSecret,
-        Number(autoReq.headers['x-podroom-timestamp']),
+        Number(autoReq.headers['x-onair-timestamp']),
         autoReq.rawBody,
-        String(autoReq.headers['x-podroom-signature']),
+        String(autoReq.headers['x-onair-signature']),
       ),
       true,
     );

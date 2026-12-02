@@ -9,37 +9,37 @@ const COMPARISON_ROWS = [
     feature: '목적',
     call: '회의용 통화 화면 녹화',
     allInOne: 'AI 편집·클립·호스팅 올인원',
-    podroom: '편집용 원본 소스 녹화 전용',
+    onair: '편집용 원본 소스 녹화 전용',
   },
   {
     feature: '게스트 입장',
     call: '앱 설치·로그인 필요',
     allInOne: '브라우저 입장 (기능 많아 무거움)',
-    podroom: '링크 하나로 가볍게 바로 입장',
+    onair: '링크 하나로 가볍게 바로 입장',
   },
   {
     feature: '편집 방식',
     call: '한 트랙 뭉침 · 수동 컷/자막',
     allInOne: '자체 웹 에디터 중심',
-    podroom: '쓰던 편집 툴에 그대로 올려 편집',
+    onair: '쓰던 편집 툴에 그대로 올려 편집',
   },
   {
     feature: '파일 받기',
     call: '저화질 단일 파일',
     allInOne: '파일 개별 다운 · 수 GB ZIP 해제',
-    podroom: '압축 해제 없이 사람별 폴더째 저장',
+    onair: '압축 해제 없이 사람별 폴더째 저장',
   },
   {
     feature: '끊김 대응',
     call: '와이파이 불안정 시 구간 깨짐',
     allInOne: '업로드 멈춤 시 재시도 번거로움',
-    podroom: '4초 실시간 백업 · 재접속 이어올림',
+    onair: '4초 실시간 백업 · 재접속 이어올림',
   },
   {
     feature: '자동화',
     call: '수동 다운로드',
     allInOne: '자체 AI 기능 한정',
-    podroom: '완료 웹훅 · AI 에이전트 연동',
+    onair: '완료 웹훅 · AI 에이전트 연동',
   },
 ] as const;
 
@@ -83,7 +83,7 @@ export function PositioningSection() {
                 <span className="font-mono text-xs text-zinc-400">{row.feature}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-200">
                   <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                  <span>{row.podroom}</span>
+                  <span>{row.onair}</span>
                 </span>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-500">
@@ -106,7 +106,7 @@ export function PositioningSection() {
                   <th className="w-[30%] bg-white/[0.04] px-5 py-3.5 font-semibold text-zinc-100">
                     <span className="inline-flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-                      <span>PodRoom</span>
+                      <span>OnAir</span>
                     </span>
                   </th>
                 </tr>
@@ -130,7 +130,7 @@ export function PositioningSection() {
                     <td className="bg-white/[0.04] px-5 py-3.5 text-xs font-medium text-zinc-100">
                       <span className="inline-flex items-center gap-2">
                         <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                        <span>{row.podroom}</span>
+                        <span>{row.onair}</span>
                       </span>
                     </td>
                   </tr>

@@ -1,4 +1,4 @@
-// 공개 API(/api/v1) · MCP(/api/mcp) · CLI(packages/podroom) E2E 검증.
+// 공개 API(/api/v1) · MCP(/api/mcp) · CLI(packages/onair) E2E 검증.
 // 사용: 격리 환경으로 띄운 로컬 서버와 **같은** STORAGE/DB 환경값으로 실행한다(합치기 완료를 워커 대신 흉내 내려고 DB·저장소를 직접 만진다).
 //   STORAGE=local DB=sqlite LOCAL_STORAGE_DIR=/tmp/x/data LOCAL_DB_FILE=/tmp/x/db.sqlite pnpm verify:api --url http://localhost:3299
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ import type {
 } from '@/shared/types';
 
 const run = promisify(execFile);
-const CLI = resolve(import.meta.dirname, '../packages/podroom/bin/podroom.mjs');
+const CLI = resolve(import.meta.dirname, '../packages/onair/bin/onair.mjs');
 
 let passed = 0;
 const pass = (label: string) => {
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   assert.equal(createdRes.status, 200);
   const created = (await createdRes.json()) as CreateApiKeyResponse;
   const hostKey = created.rawKey;
-  assert.match(hostKey, /^prk_/);
+  assert.match(hostKey, /^oak_/);
   const listed = (await (await web(hostCookie, 'GET', '/api/keys')).json()) as ApiKeysResponse;
   assert.equal(listed.keys.length, 1);
   assert.ok(!JSON.stringify(listed).includes(hostKey), '키 목록에 원문이 나오면 안 된다');
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
 
   // ── v1 인증 ──
   assert.equal((await v1(null, 'GET', '/me')).status, 401);
-  assert.equal((await v1('prk_wrong', 'GET', '/me')).status, 401);
+  assert.equal((await v1('oak_wrong', 'GET', '/me')).status, 401);
   assert.equal((await fetch(`${baseUrl}/api/v1/me`, { headers: { cookie: hostCookie } })).status, 401, '세션 쿠키만으로는 v1을 못 부른다');
   const me = (await (await v1(hostKey, 'GET', '/me')).json()) as ApiMeResponse;
   assert.equal(me.user.email, `api-host-${stamp}@sec.local`);
@@ -188,7 +188,7 @@ async function main(): Promise<void> {
   const storage = getStorage();
   const job = await claimNextAssembleJob('verify-api-worker');
   assert.equal(job?.id, queued.job?.id, '검증 서버와 같은 DB를 봐야 한다(LOCAL_DB_FILE 확인)');
-  const scratch = await mkdtemp(join(tmpdir(), 'podroom-verify-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'onair-verify-'));
   const fixtures = [
     { path: 'manifest.json', body: JSON.stringify({ version: 1, episode: { id: epId } }) },
     { path: '진행자/mic.wav', body: 'RIFF-fake-wav-'.repeat(1000) },
@@ -244,7 +244,7 @@ async function main(): Promise<void> {
   };
   const textOf = (result: unknown) => JSON.parse((result as { content: { text: string }[] }).content[0].text);
   const mcp = await connect(hostKey);
-  assert.equal(mcp.getServerVersion()?.name, 'podroom');
+  assert.equal(mcp.getServerVersion()?.name, 'onair');
   assert.ok(mcp.getInstructions()?.includes('녹화 자체는 사람이'));
   const tools = (await mcp.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(tools, [
@@ -285,13 +285,13 @@ async function main(): Promise<void> {
   pass('[mcp] 업무 오류는 isError 도구 응답으로 · 남의 회차 403');
 
   // ── CLI ──
-  const home = await mkdtemp(join(tmpdir(), 'podroom-cli-home-'));
-  const cliEnv = { ...process.env, PODROOM_URL: baseUrl, XDG_CONFIG_HOME: home, PODROOM_API_KEY: '' };
+  const home = await mkdtemp(join(tmpdir(), 'onair-cli-home-'));
+  const cliEnv = { ...process.env, ONAIR_URL: baseUrl, XDG_CONFIG_HOME: home, ONAIR_API_KEY: '' };
   const cli = (...args: string[]) => run(process.execPath, [CLI, ...args], { env: cliEnv });
   await assert.rejects(() => cli('list'), /API 키가 없습니다/);
-  await assert.rejects(() => cli('login', '--key', 'prk_wrong'), /올바르지 않거나/);
+  await assert.rejects(() => cli('login', '--key', 'oak_wrong'), /올바르지 않거나/);
   assert.match((await cli('login', '--key', hostKey)).stdout, /로그인했습니다/);
-  const saved = JSON.parse(await readFile(join(home, 'podroom', 'config.json'), 'utf8'));
+  const saved = JSON.parse(await readFile(join(home, 'onair', 'config.json'), 'utf8'));
   assert.equal(saved.apiKey, hostKey);
   assert.match((await cli('whoami')).stdout, /이번 달 회차 2\/10/);
   assert.match((await cli('list')).stdout, new RegExp(epId));

@@ -26,7 +26,7 @@ function isAbortError(error: unknown): boolean {
 
 function sanitizeFolderName(folderName: string): string {
   const safe = folderName.replace(/[/\\:*?"<>|]/g, '_').trim();
-  if (!safe || safe === '.' || safe === '..') return 'podroom-result';
+  if (!safe || safe === '.' || safe === '..') return 'onair-result';
   return safe;
 }
 
@@ -55,7 +55,7 @@ export async function saveResultFolder(
   let pickedDir: FileSystemDirectoryHandle;
   try {
     pickedDir = await window.showDirectoryPicker({
-      id: 'podroom-results',
+      id: 'onair-results',
       mode: 'readwrite',
       startIn: 'downloads',
     });

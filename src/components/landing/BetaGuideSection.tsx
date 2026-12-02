@@ -11,7 +11,7 @@ const BETA_SPECS = [
   { icon: Monitor, label: '지원 환경', value: 'Chrome 데스크톱' },
   { icon: Users, label: '최대 인원', value: '회차당 최대 4명' },
   { icon: Clock, label: '파일 보관', value: '원본 7일 · 결과 폴더 14일' },
-  { icon: Mail, label: '문의', value: 'support@podroom.now', href: 'mailto:support@podroom.now' },
+  { icon: Mail, label: '문의', value: 'support@onair.so', href: 'mailto:support@onair.so' },
 ] as const;
 
 export interface BetaGuideSectionProps {
@@ -83,7 +83,7 @@ export function BetaGuideSection({ user }: BetaGuideSectionProps) {
                   오픈베타 무료
                 </span>
                 <h2 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-3xl">
-                  다음 녹화는 Zoom 대신, PodRoom 링크 하나만 보내보세요.
+                  다음 녹화는 Zoom 대신, OnAir 링크 하나만 보내보세요.
                 </h2>
                 <p className="mt-2 text-sm text-zinc-400 break-keep">
                   30초 신청서만 남기시면 확인 후 순차 승인해 드리며, 게스트는 로그인 없이 링크로 바로 입장합니다.

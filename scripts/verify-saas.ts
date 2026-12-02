@@ -121,12 +121,12 @@ async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
   assert.equal(csrfRes.status, 403, '교차 출처 Origin mutation은 403이어야 한다');
   console.log('✓ [http] 교차 출처 Origin CSRF 차단 (403)');
 
-  // 4) OAuth 콜백 state/쿠키 불일치 거부 + pr_oauth 쿠키 삭제
+  // 4) OAuth 콜백 state/쿠키 불일치 거부 + onair_oauth 쿠키 삭제
   const oauthFail = await fetch(`${baseUrl}/api/auth/google/callback?code=fake&state=wrong`);
   assert.equal(oauthFail.status, 400);
   const oauthSetCookies = oauthFail.headers.getSetCookie?.().join('; ') ?? '';
-  assert.ok(oauthSetCookies.includes('pr_oauth=') && oauthSetCookies.includes('Max-Age=0'), 'pr_oauth 쿠키가 즉시 만료되어야 한다');
-  console.log('✓ [http] OAuth 콜백 state 불일치 거부(400) + pr_oauth 즉시 만료');
+  assert.ok(oauthSetCookies.includes('onair_oauth=') && oauthSetCookies.includes('Max-Age=0'), 'onair_oauth 쿠키가 즉시 만료되어야 한다');
+  console.log('✓ [http] OAuth 콜백 state 불일치 거부(400) + onair_oauth 즉시 만료');
 
   // 회차 생성 + 녹화 시작
   const epRes = await fetch(`${baseUrl}/api/episodes`, {

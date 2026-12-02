@@ -1,6 +1,6 @@
 'use client';
 // 21st.dev @manuarora700/glowing-effect (#1567) 기반 포인터 추적 적응형 보더 글로우.
-// PodRoom 모노크롬 방송 장비 톤(브러시드 실버/에메랄드/앰버) 및 React 19 + Tailwind v4 환경에 맞게 정제.
+// OnAir 모노크롬 방송 장비 톤(브러시드 실버/에메랄드/앰버) 및 React 19 + Tailwind v4 환경에 맞게 정제.
 import { memo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { animate } from 'motion/react';
 import { cn } from '@/lib/cn';

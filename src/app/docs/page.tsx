@@ -5,12 +5,12 @@ import { ArrowLeft, BookOpen } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
 export const metadata: Metadata = {
-  title: 'API · MCP · CLI 문서 — PodRoom',
+  title: 'API · MCP · CLI 문서 — OnAir',
   description:
-    'PodRoom을 AI 에이전트(MCP), 터미널(CLI), 스크립트(REST API)에서 쓰는 방법. 회차 만들기, 게스트 초대 링크, 결과물 합치기와 다운로드.',
+    'OnAir를 AI 에이전트(MCP), 터미널(CLI), 스크립트(REST API)에서 쓰는 방법. 회차 만들기, 게스트 초대 링크, 결과물 합치기와 다운로드.',
 };
 
-const ORIGIN = 'https://podroom.now';
+const ORIGIN = 'https://onair.so';
 
 const MCP_TOOLS = [
   ['list_episodes', '내 회차 목록과 이번 달 한도'],
@@ -25,16 +25,16 @@ const MCP_TOOLS = [
 ] as const;
 
 const CLI_COMMANDS = [
-  ['podroom login', 'API 키 저장 (~/.config/podroom/config.json)'],
-  ['podroom whoami', '키 주인과 이번 달 한도'],
-  ['podroom list', '내 회차 목록'],
-  ['podroom create "EP03 · 주제"', '회차 만들기 → 진행자·게스트 링크'],
-  ['podroom status <회차 id>', 'take · 참가자 · 업로드 현황'],
-  ['podroom invite rotate <회차 id>', '게스트 초대 링크 재발급'],
-  ['podroom assemble <회차 id> --wait', '결과물 합치기 요청 후 끝날 때까지 대기'],
-  ['podroom download <회차 id> --out ./ep03', '결과 파일을 폴더로 받기 (sha256 검증)'],
-  ['podroom webhook set <url>', '완료 웹훅 저장 (get · test · delete)'],
-  ['podroom update', 'CLI를 최신 버전으로 업데이트'],
+  ['onair login', 'API 키 저장 (~/.config/onair/config.json)'],
+  ['onair whoami', '키 주인과 이번 달 한도'],
+  ['onair list', '내 회차 목록'],
+  ['onair create "EP03 · 주제"', '회차 만들기 → 진행자·게스트 링크'],
+  ['onair status <회차 id>', 'take · 참가자 · 업로드 현황'],
+  ['onair invite rotate <회차 id>', '게스트 초대 링크 재발급'],
+  ['onair assemble <회차 id> --wait', '결과물 합치기 요청 후 끝날 때까지 대기'],
+  ['onair download <회차 id> --out ./ep03', '결과 파일을 폴더로 받기 (sha256 검증)'],
+  ['onair webhook set <url>', '완료 웹훅 저장 (get · test · delete)'],
+  ['onair update', 'CLI를 최신 버전으로 업데이트'],
 ] as const;
 
 const ENDPOINTS = [
@@ -60,7 +60,7 @@ const ERRORS = [
 
 const CURL_SAMPLE = `# 회차 만들기
 curl -X POST ${ORIGIN}/api/v1/episodes \\
-  -H "Authorization: Bearer $PODROOM_API_KEY" \\
+  -H "Authorization: Bearer $ONAIR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"name":"EP03 · AI 커닝페이퍼"}'
 
@@ -74,8 +74,8 @@ curl -X POST ${ORIGIN}/api/v1/episodes \\
 }
 
 # 녹화가 끝난 뒤 합치기 요청 → 상태 조회
-curl -X POST ${ORIGIN}/api/v1/episodes/261201-k3f9/assemble -H "Authorization: Bearer $PODROOM_API_KEY"
-curl ${ORIGIN}/api/v1/episodes/261201-k3f9/assemble -H "Authorization: Bearer $PODROOM_API_KEY"
+curl -X POST ${ORIGIN}/api/v1/episodes/261201-k3f9/assemble -H "Authorization: Bearer $ONAIR_API_KEY"
+curl ${ORIGIN}/api/v1/episodes/261201-k3f9/assemble -H "Authorization: Bearer $ONAIR_API_KEY"
 
 # 상태 응답 (job.state: queued → running → succeeded | failed)
 {
@@ -91,9 +91,9 @@ curl ${ORIGIN}/api/v1/episodes/261201-k3f9/assemble -H "Authorization: Bearer $P
 
 const MCP_JSON = `{
   "mcpServers": {
-    "podroom": {
+    "onair": {
       "url": "${ORIGIN}/api/mcp",
-      "headers": { "Authorization": "Bearer prk_…" }
+      "headers": { "Authorization": "Bearer oak_…" }
     }
   }
 }`;
@@ -160,7 +160,7 @@ export default function DocsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
       <TopBar
-        title="PodRoom"
+        title="OnAir"
         subtitle="API · MCP · CLI"
         homeHref="/"
         right={
@@ -218,7 +218,7 @@ export default function DocsPage() {
               <Link href="/dashboard#api-keys" className="text-zinc-200 underline underline-offset-4">
                 대시보드
               </Link>
-              의 &ldquo;API 키&rdquo;에서 키를 만듭니다. 키는 <C>prk_</C>로 시작하고 만든 직후 한 번만 보입니다. 계정당 5개까지
+              의 &ldquo;API 키&rdquo;에서 키를 만듭니다. 키는 <C>oak_</C>로 시작하고 만든 직후 한 번만 보입니다. 계정당 5개까지
               만들 수 있고, 폐기하면 그 즉시 쓸 수 없습니다.
             </P>
             <P>
@@ -232,11 +232,11 @@ export default function DocsPage() {
               등록합니다.
             </P>
             <div className="mt-4 text-xs font-medium text-zinc-300">Claude Code</div>
-            <Code>{`claude mcp add --transport http podroom ${ORIGIN}/api/mcp \\\n  --header "Authorization: Bearer prk_…"`}</Code>
+            <Code>{`claude mcp add --transport http onair ${ORIGIN}/api/mcp \\\n  --header "Authorization: Bearer oak_…"`}</Code>
             <div className="mt-4 text-xs font-medium text-zinc-300">Cursor 등 JSON 설정을 쓰는 클라이언트</div>
             <Code>{MCP_JSON}</Code>
             <P>
-              연결한 뒤 &ldquo;PodRoom에 EP03 회차 만들고 게스트 링크 줘&rdquo;, &ldquo;어제 녹화 합쳐서 ./ep03 폴더로
+              연결한 뒤 &ldquo;OnAir에 EP03 회차 만들고 게스트 링크 줘&rdquo;, &ldquo;어제 녹화 합쳐서 ./ep03 폴더로
               받아 줘&rdquo;처럼 시키면 됩니다.
             </P>
             <Table head={['도구', '하는 일']} rows={MCP_TOOLS} />
@@ -249,21 +249,20 @@ export default function DocsPage() {
             <div className="mt-4 text-xs font-medium text-zinc-300">Windows (PowerShell)</div>
             <Code>{`irm ${ORIGIN}/install.ps1 | iex`}</Code>
             <P>
-              <C>~/.local/bin/podroom</C>(Windows는 <C>%LOCALAPPDATA%\podroom\bin</C>)에 설치하고 PATH에 추가합니다. 받은
-              파일은 sha256으로 확인합니다. 새 버전은 <C>podroom update</C>로 받습니다. Node.js 20 이상이 이미 있으면{' '}
-              <C>npx podroom</C>이나 <C>npm i -g podroom</C>으로도 같은 CLI를 씁니다.
+              <C>~/.local/bin/onair</C>(Windows는 <C>%LOCALAPPDATA%\onair\bin</C>)에 설치하고 PATH에 추가합니다. 받은
+              파일은 sha256으로 확인합니다. 새 버전은 <C>onair update</C>로 받습니다.
             </P>
-            <Code>{`podroom login                # 키 붙여넣기 (또는 PODROOM_API_KEY 환경값)\npodroom create "EP03 · AI 커닝페이퍼"\n# … 녹화 …\npodroom assemble 261201-k3f9 --wait\npodroom download 261201-k3f9 --out ./ep03`}</Code>
+            <Code>{`onair login                # 키 붙여넣기 (또는 ONAIR_API_KEY 환경값)\nonair create "EP03 · AI 커닝페이퍼"\n# … 녹화 …\nonair assemble 261201-k3f9 --wait\nonair download 261201-k3f9 --out ./ep03`}</Code>
             <Table head={['명령', '하는 일']} rows={CLI_COMMANDS} />
             <P>
               모든 명령에 <C>--json</C>을 붙이면 API 응답 그대로 출력해 스크립트에서 쓰기 좋습니다. 전체 옵션은{' '}
-              <C>podroom --help</C>.
+              <C>onair --help</C>.
             </P>
           </Section>
 
           <Section id="api" title="4. REST API">
             <P>
-              기본 주소는 <C>{ORIGIN}/api/v1</C>, 모든 요청에 <C>Authorization: Bearer prk_…</C> 헤더를 붙입니다. 요청·응답은
+              기본 주소는 <C>{ORIGIN}/api/v1</C>, 모든 요청에 <C>Authorization: Bearer oak_…</C> 헤더를 붙입니다. 요청·응답은
               JSON이고 시각은 epoch 밀리초(<C>…AtMs</C>)입니다.
             </P>
             <Table head={['메서드', '경로', '설명']} rows={ENDPOINTS} />

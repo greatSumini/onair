@@ -26,7 +26,7 @@ import { formatBytes } from '@/shared/summary';
 
 const BUN_VERSION = '1.4.5';
 const ROOT = resolve(import.meta.dirname, '..');
-const ENTRY = join(ROOT, 'packages/podroom/bin/podroom.mjs');
+const ENTRY = join(ROOT, 'packages/onair/bin/onair.mjs');
 
 async function sha256Of(filePath: string): Promise<string> {
   const hash = createHash('sha256');
@@ -41,19 +41,19 @@ async function main(): Promise<void> {
   const envFile = values.env ?? ['.env.cli', '.env.local'].find((f) => existsSync(f));
   if (envFile) process.loadEnvFile(envFile);
 
-  const version = (JSON.parse(readFileSync(join(ROOT, 'packages/podroom/package.json'), 'utf8')) as { version: string }).version;
+  const version = (JSON.parse(readFileSync(join(ROOT, 'packages/onair/package.json'), 'utf8')) as { version: string }).version;
   if (!readFileSync(ENTRY, 'utf8').includes(`const VERSION = '${version}';`)) {
-    throw new Error(`podroom.mjs의 VERSION이 package.json(${version})과 다릅니다`);
+    throw new Error(`onair.mjs의 VERSION이 package.json(${version})과 다릅니다`);
   }
   if (process.platform !== 'darwin') throw new Error('macOS에서 실행해 주세요(Intel mac 빌드 재서명에 codesign이 필요합니다)');
 
   const storage = getStorage();
-  console.log(`podroom ${version} · 저장소 ${storage.kind}${values.dry ? ' · dry' : ''}`);
+  console.log(`onair ${version} · 저장소 ${storage.kind}${values.dry ? ' · dry' : ''}`);
   if (!values.dry && !values.force && (await storage.getJson(cliManifestKey(version)))) {
-    throw new Error(`${version}은 이미 배포됐습니다. packages/podroom의 버전을 올리거나 --force를 붙이세요`);
+    throw new Error(`${version}은 이미 배포됐습니다. packages/onair의 버전을 올리거나 --force를 붙이세요`);
   }
 
-  const work = await mkdtemp(join(tmpdir(), 'podroom-release-'));
+  const work = await mkdtemp(join(tmpdir(), 'onair-release-'));
   try {
     const manifest: CliReleaseManifest = { version, publishedAtMs: Date.now(), files: {} };
     for (const [platform, target] of Object.entries(CLI_PLATFORMS) as [CliPlatform, string][]) {
@@ -61,7 +61,7 @@ async function main(): Promise<void> {
       execFileSync(
         'npx',
         ['-y', `bun@${BUN_VERSION}`, 'build', '--compile', '--minify', `--target=${target}`,
-          '--define', 'process.env.PODROOM_STANDALONE="1"', ENTRY, '--outfile', out],
+          '--define', 'process.env.ONAIR_STANDALONE="1"', ENTRY, '--outfile', out],
         { stdio: ['ignore', 'ignore', 'inherit'], cwd: work },
       );
       if (platform.startsWith('darwin')) {

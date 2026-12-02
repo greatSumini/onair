@@ -1,6 +1,6 @@
 // CLI 단일 실행 파일 릴리스의 계약: 플랫폼 목록 · 저장소 키 · manifest 모양. 서버 라우트와 scripts/release-cli.ts가 같이 쓴다.
 
-/** 설치 스크립트·`podroom update`가 고르는 플랫폼 id → Bun 컴파일 타깃 */
+/** 설치 스크립트·`onair update`가 고르는 플랫폼 id → Bun 컴파일 타깃 */
 export const CLI_PLATFORMS = {
   'darwin-arm64': 'bun-darwin-arm64',
   'darwin-x64': 'bun-darwin-x64-baseline',
@@ -19,7 +19,7 @@ export const isCliPlatform = (value: unknown): value is CliPlatform =>
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 export const isCliVersion = (value: unknown): value is string => typeof value === 'string' && VERSION_RE.test(value);
 
-export const cliFileName = (platform: CliPlatform) => `podroom-${platform}${platform.startsWith('windows') ? '.exe' : ''}`;
+export const cliFileName = (platform: CliPlatform) => `onair-${platform}${platform.startsWith('windows') ? '.exe' : ''}`;
 /** 녹화 조각(`episodes/`) · 완성본(`results/`)과 분리된 prefix — 보관 기간 자동 만료 규칙의 대상이 아니다 */
 export const cliBinaryKey = (version: string, platform: CliPlatform) => `cli/${version}/${cliFileName(platform)}`;
 export const cliManifestKey = (version: string) => `cli/${version}/manifest.json`;

@@ -6,7 +6,7 @@ on:
     inputs:
       origin:
         description: 설치 스크립트를 받을 주소
-        default: https://podroom.now
+        default: https://onair.so
 permissions: {}
 jobs:
   unix:
@@ -20,11 +20,11 @@ jobs:
         run: curl -fsSL "${{ inputs.origin }}/install.sh" | sh
       - name: 실행 · 서명 · 서버 호출
         run: |
-          P="$HOME/.local/bin/podroom"
+          P="$HOME/.local/bin/onair"
           "$P" --version
           file "$P"
           if [ "$(uname -s)" = Darwin ]; then codesign --verify "$P" && echo "codesign ok"; fi
-          OUT=$(PODROOM_API_KEY=prk_invalid "$P" whoami 2>&1 || true)
+          OUT=$(ONAIR_API_KEY=oak_invalid "$P" whoami 2>&1 || true)
           echo "$OUT"
           echo "$OUT" | grep -q "API 키가 올바르지 않거나" # 서버까지 닿아 401을 받았다
           "$P" update
@@ -36,8 +36,8 @@ jobs:
         run: |
           apk add -q libstdc++ libgcc
           wget -qO- "${{ inputs.origin }}/install.sh" | sh
-          "$HOME/.local/bin/podroom" --version
-          "$HOME/.local/bin/podroom" update
+          "$HOME/.local/bin/onair" --version
+          "$HOME/.local/bin/onair" update
   windows:
     strategy:
       fail-fast: false
@@ -52,15 +52,15 @@ jobs:
         run: irm "${{ inputs.origin }}/install.ps1" | iex
       - name: 실행 · 서버 호출 · PATH
         run: |
-          $exe = Join-Path $env:LOCALAPPDATA 'podroom\bin\podroom.exe'
+          $exe = Join-Path $env:LOCALAPPDATA 'onair\bin\onair.exe'
           & $exe --version
           if ($LASTEXITCODE -ne 0) { throw 'version 실패' }
-          $env:PODROOM_API_KEY = 'prk_invalid'
+          $env:ONAIR_API_KEY = 'oak_invalid'
           # PowerShell 5.1은 네이티브 stderr를 오류로 올린다 — cmd에서 합쳐 받는다
           $out = (cmd /c "`"$exe`" whoami 2>&1" | Out-String)
           Write-Host $out
           if ($out -notmatch 'API') { throw '서버 호출 실패' }
           $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-          if ($userPath -notlike '*podroom\bin*') { throw 'PATH 미등록' }
+          if ($userPath -notlike '*onair\bin*') { throw 'PATH 미등록' }
           & $exe update
           if ($LASTEXITCODE -ne 0) { throw 'update 실패' }

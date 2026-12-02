@@ -1,5 +1,5 @@
 'use client';
-// PodRoom 오픈베타 랜딩페이지 — 압축된 첫 화면 Hero + 실사 녹화실 스테이지 · 라이트 페이퍼 화질/소리 체험 · 비대칭 Bento · 올인원 대비 경량 포지셔닝 · 3단계 파이프라인 · 완료 웹훅 자동화 · 오픈베타 안내.
+// OnAir 오픈베타 랜딩페이지 — 압축된 첫 화면 Hero + 실사 녹화실 스테이지 · 라이트 페이퍼 화질/소리 체험 · 비대칭 Bento · 올인원 대비 경량 포지셔닝 · 3단계 파이프라인 · 완료 웹훅 자동화 · 오픈베타 안내.
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -179,7 +179,7 @@ export function LandingScreen(): ReactNode {
         <div className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-4 px-5 py-8 text-xs text-zinc-500 sm:flex-row sm:items-center sm:px-6">
           <div className="flex items-center gap-2.5">
             <StudioMark />
-            <span className="font-medium text-zinc-300">PodRoom</span>
+            <span className="font-medium text-zinc-300">OnAir</span>
             <span className="text-zinc-700" aria-hidden="true">
               ·
             </span>
@@ -194,10 +194,10 @@ export function LandingScreen(): ReactNode {
               이용약관
             </Link>
             <a
-              href="mailto:support@podroom.now"
+              href="mailto:support@onair.so"
               className="font-mono text-zinc-400 transition-colors hover:text-zinc-100"
             >
-              support@podroom.now
+              support@onair.so
             </a>
           </div>
         </div>

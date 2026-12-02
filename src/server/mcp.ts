@@ -23,7 +23,7 @@ import type {
   WebhookDelivery,
 } from '@/shared/types';
 
-const INSTRUCTIONS = `PodRoom(podroom.now)은 원격 팟캐스트 분리 녹화실입니다. 사람마다 마이크·카메라·화면 공유를 따로 원본 화질로 녹화합니다.
+const INSTRUCTIONS = `OnAir(onair.so)는 원격 팟캐스트 분리 녹화실입니다. 사람마다 마이크·카메라·화면 공유를 따로 원본 화질로 녹화합니다.
 이 서버로 할 수 있는 일은 녹화 앞(회차 만들기·게스트 초대 링크)과 뒤(결과물 합치기·다운로드 주소·완료 웹훅)입니다.
 녹화 자체는 사람이 Chrome으로 방에 들어가 진행자가 화면에서 시작·정지합니다. 이 서버로는 녹화를 켜거나 끌 수 없습니다.
 흐름: create_episode → hostUrl은 진행자(로그인된 본인)가 열고 guestUrl은 게스트에게 전달 → 녹화 종료 → request_assemble → get_assemble_status가 succeeded가 되면 files[].downloadUrl로 받기.
@@ -107,7 +107,7 @@ const takeId = z.string().optional().describe('take id (예: t01). 빼면 마지
 
 /** 인증이 끝난 유저 한 명에게 묶인 MCP 서버를 만든다(요청마다 새로 만드는 무상태 서버) */
 export function buildMcpServer(user: User): McpServer {
-  const server = new McpServer({ name: 'podroom', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'onair', version: '1.0.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     'list_episodes',
@@ -233,7 +233,7 @@ export function buildMcpServer(user: User): McpServer {
     {
       title: '완료 웹훅 설정',
       description:
-        '합치기가 끝나면 manifest와 24시간 유효한 다운로드 링크를 JSON POST로 받을 URL을 저장한다(계정당 1개, 덮어쓴다). https 공개 주소만 된다. 응답의 signingSecret으로 X-PodRoom-Signature를 검증한다.',
+        '합치기가 끝나면 manifest와 24시간 유효한 다운로드 링크를 JSON POST로 받을 URL을 저장한다(계정당 1개, 덮어쓴다). https 공개 주소만 된다. 응답의 signingSecret으로 X-OnAir-Signature를 검증한다.',
       inputSchema: {
         url: z.string().describe('웹훅을 받을 https URL'),
         events: z

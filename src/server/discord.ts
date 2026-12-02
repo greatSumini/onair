@@ -13,7 +13,7 @@ function cleanLine(text: string, maxLen: number): string {
 
 export function buildBetaApplicationPayload(user: User, application: BetaApplication): DiscordWebhookPayload {
   const lines = [
-    '**새 오픈베타 신청서 (PodRoom)**',
+    '**새 오픈베타 신청서 (OnAir)**',
     `- 신청자: ${cleanLine(user.name, 60)} (${cleanLine(user.email, 120)})`,
     `- 채널/프로그램: ${cleanLine(application.channelName, 80)}`,
     `- 인원 · 빈도: ${application.peopleCount}명 · ${cleanLine(application.frequency, 40)}`,

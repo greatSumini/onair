@@ -1,4 +1,4 @@
-// GET /install.ps1 — Windows용 CLI 설치 스크립트. `irm https://podroom.now/install.ps1 | iex`
+// GET /install.ps1 — Windows용 CLI 설치 스크립트. `irm https://onair.so/install.ps1 | iex`
 import { installScript } from '@/server/cli-release';
 
 export const dynamic = 'force-dynamic';

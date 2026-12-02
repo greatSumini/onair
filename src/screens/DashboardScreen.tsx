@@ -211,7 +211,7 @@ export function DashboardScreen(): React.ReactNode {
   if (meLoading) {
     return (
       <div className="flex min-h-screen flex-col bg-[#09090B]">
-        <TopBar title="PodRoom" subtitle="진행자 대시보드" homeHref="/" />
+        <TopBar title="OnAir" subtitle="진행자 대시보드" homeHref="/" />
         <StateMessage kind="loading" title="계정 정보를 확인하는 중…" />
       </div>
     );
@@ -221,7 +221,7 @@ export function DashboardScreen(): React.ReactNode {
   if (meError) {
     return (
       <div className="flex min-h-screen flex-col bg-[#09090B]">
-        <TopBar title="PodRoom" subtitle="진행자 대시보드" homeHref="/" />
+        <TopBar title="OnAir" subtitle="진행자 대시보드" homeHref="/" />
         <StateMessage
           kind="error"
           title="계정 정보를 불러오지 못했습니다"
@@ -247,7 +247,7 @@ export function DashboardScreen(): React.ReactNode {
   if (!me || me.user === null) {
     return (
       <div className="flex min-h-screen flex-col bg-[#09090B]">
-        <TopBar title="PodRoom" subtitle="진행자 대시보드" homeHref="/" />
+        <TopBar title="OnAir" subtitle="진행자 대시보드" homeHref="/" />
         <main className="flex flex-1 items-center justify-center px-6 py-12">
           <div className="w-full max-w-[420px] rounded-2xl border border-white/[0.08] bg-[#141418] p-7 text-center shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
             <div className="mx-auto mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200">
@@ -299,7 +299,7 @@ export function DashboardScreen(): React.ReactNode {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B]">
       <TopBar
-        title="PodRoom"
+        title="OnAir"
         subtitle="진행자 대시보드"
         role="host"
         homeHref="/"

@@ -1,4 +1,4 @@
-// GET /install.sh — macOS · Linux용 CLI 설치 스크립트. `curl -fsSL https://podroom.now/install.sh | sh`
+// GET /install.sh — macOS · Linux용 CLI 설치 스크립트. `curl -fsSL https://onair.so/install.sh | sh`
 import { installScript } from '@/server/cli-release';
 
 export const dynamic = 'force-dynamic';

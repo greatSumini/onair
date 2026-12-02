@@ -3,7 +3,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { ApiKeyInfo } from '@/shared/types';
 import { getDb } from './db';
 
-export const API_KEY_PREFIX = 'prk_';
+export const API_KEY_PREFIX = 'oak_';
+/** 기존 PodRoom 시절 발급된 prk_ 키도 계속 인증을 허용한다 */
+export const ACCEPTED_API_KEY_PREFIXES = [API_KEY_PREFIX, 'prk_'] as const;
 export const MAX_ACTIVE_API_KEYS = 5;
 /** 키 하나가 1분(고정 창) 동안 부를 수 있는 횟수 */
 export const API_KEY_RATE_LIMIT_PER_MIN = 120;
@@ -90,7 +92,9 @@ export async function authenticateApiKey(
   rawKey: string | null | undefined,
   nowMs = Date.now(),
 ): Promise<ApiKeyAuthResult> {
-  if (!rawKey || !rawKey.startsWith(API_KEY_PREFIX) || rawKey.length > 200) return { ok: false, reason: 'invalid' };
+  if (!rawKey || !ACCEPTED_API_KEY_PREFIXES.some((prefix) => rawKey.startsWith(prefix)) || rawKey.length > 200) {
+    return { ok: false, reason: 'invalid' };
+  }
   const windowStart = Math.floor(nowMs / RATE_WINDOW_MS) * RATE_WINDOW_MS;
   const { results } = await getDb().query<ApiKeyRow>(
     `UPDATE api_keys

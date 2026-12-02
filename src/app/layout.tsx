@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: 'PodRoom — HD·고음질 온라인 팟캐스트 회의실',
+  title: 'OnAir — HD·고음질 온라인 팟캐스트 회의실',
   description: '게스트는 설치·가입 없이 링크 하나로 입장. 와이파이가 불안정해도 각자 1080p·고음질 원본 소스를 따로 녹화해 편집 타임라인에 바로 올릴 폴더로 드립니다.',
 };
 

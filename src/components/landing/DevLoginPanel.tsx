@@ -7,7 +7,7 @@ import { api } from '@/client/api';
 
 export function DevLoginPanel() {
   const [devOpen, setDevOpen] = useState(false);
-  const [devEmail, setDevEmail] = useState('dev@podroom.local');
+  const [devEmail, setDevEmail] = useState('dev@onair.local');
   const [devSecret, setDevSecret] = useState('');
   const [devBusy, setDevBusy] = useState<'user' | 'admin' | null>(null);
   const [devError, setDevError] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function DevLoginPanel() {
               data-testid="dev-login-email"
               value={devEmail}
               onChange={(e) => setDevEmail(e.target.value)}
-              placeholder="dev@podroom.local"
+              placeholder="dev@onair.local"
               aria-label="개발용 이메일"
               className="h-9 w-full rounded-xl border border-white/[0.1] bg-[#0B0B0E] px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
             />

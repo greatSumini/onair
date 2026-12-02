@@ -14,7 +14,7 @@ export function ProblemStorySection() {
         <MotionReveal>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <p className="font-mono text-xs tracking-[0.14em] text-amber-400/90">WHY PODROOM</p>
+              <p className="font-mono text-xs tracking-[0.14em] text-amber-400/90">WHY ONAIR</p>
               <h2 className="mt-2.5 text-2xl font-semibold tracking-tight text-zinc-50 break-keep sm:text-[36px] sm:leading-[1.16]">
                 1시간 녹화하고,
                 <br />

@@ -37,7 +37,7 @@ export function BetaApplyScreen({
 
   const top = (
     <TopBar
-      title="PodRoom"
+      title="OnAir"
       subtitle="오픈베타 신청"
       homeHref="/"
       right={

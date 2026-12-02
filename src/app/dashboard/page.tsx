@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 
 export const metadata: Metadata = {
-  title: '진행자 대시보드 — PodRoom',
-  description: '회차를 만들고 게스트 초대 링크를 발급하는 PodRoom 진행자 대시보드입니다.',
+  title: '진행자 대시보드 — OnAir',
+  description: '회차를 만들고 게스트 초대 링크를 발급하는 OnAir 진행자 대시보드입니다.',
   robots: { index: false },
 };
 

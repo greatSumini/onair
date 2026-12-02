@@ -66,7 +66,7 @@ export function loadEnv(): Env {
     throw new Error('프로덕션에서는 DB=d1-gateway가 필수입니다');
   }
 
-  const appOrigin = (process.env.APP_ORIGIN ?? (production ? 'https://podroom.now' : 'http://localhost:3210')).replace(/\/$/, '');
+  const appOrigin = (process.env.APP_ORIGIN ?? (production ? 'https://onair.so' : 'http://localhost:3210')).replace(/\/$/, '');
 
   return {
     linkSecret: secret('LINK_SECRET', 'dev-link-secret'),

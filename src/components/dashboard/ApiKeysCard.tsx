@@ -20,7 +20,7 @@ export function ApiKeysCard(): React.ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [origin, setOrigin] = useState('https://podroom.now');
+  const [origin, setOrigin] = useState('https://onair.so');
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
@@ -97,8 +97,8 @@ export function ApiKeysCard(): React.ReactNode {
 
   const limitReached = keys.length >= maxKeys;
   const keyForSnippet = fresh?.rawKey ?? '<API 키>';
-  const mcpCommand = `claude mcp add --transport http podroom ${origin}/api/mcp --header "Authorization: Bearer ${keyForSnippet}"`;
-  const cliCommand = `podroom login --key ${keyForSnippet}`;
+  const mcpCommand = `claude mcp add --transport http onair ${origin}/api/mcp --header "Authorization: Bearer ${keyForSnippet}"`;
+  const cliCommand = `onair login --key ${keyForSnippet}`;
 
   const copyButton = (id: string, text: string, label = '복사') => (
     <button

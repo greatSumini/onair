@@ -46,7 +46,7 @@ export function LandingHeader({ user }: LandingHeaderProps) {
           className="inline-flex min-w-0 items-center gap-2.5 rounded-lg transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
           <StudioMark live />
-          <span className="text-[15px] font-semibold tracking-tight text-zinc-100">PodRoom</span>
+          <span className="text-[15px] font-semibold tracking-tight text-zinc-100">OnAir</span>
           <span className="hidden rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-zinc-400 sm:inline-flex">
             OPEN BETA
           </span>

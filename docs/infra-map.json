@@ -2,7 +2,7 @@
  "nodes": [
   {
    "name": "Web",
-   "note": "(랜딩 · 녹화실 · 어드민)\npodroom.now",
+   "note": "(랜딩 · 녹화실 · 어드민)\nonair.so",
    "zone": "client",
    "stack": "Next.js, OPFS",
    "deploy": "Vercel",
@@ -15,9 +15,9 @@
   },
   {
    "name": "Agent · CLI",
-   "note": "(MCP 클라이언트 · npm podroom · 스크립트)\nAPI 키 인증",
+   "note": "(MCP 클라이언트 · onair CLI · 스크립트)\nAPI 키 인증",
    "zone": "client",
-   "stack": "MCP, Node.js",
+   "stack": "MCP, CLI",
    "deploy": "사용자 PC",
    "to": [
     "Server",
@@ -29,7 +29,7 @@
   },
   {
    "name": "Server",
-   "note": "(API · 인증 · 토큰 · URL · MCP)\npodroom.now/api",
+   "note": "(API · 인증 · 토큰 · URL · MCP)\nonair.so/api",
    "zone": "server",
    "stack": "Next.js",
    "deploy": "Vercel",

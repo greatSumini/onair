@@ -356,7 +356,7 @@ export interface AssembleStatusResponse {
 export interface ApiKeyInfo {
   id: string;
   name: string;
-  /** 식별용 앞·뒤 일부 (`prk_ab12…wxyz`). 원문은 발급 직후 한 번만 보인다 */
+  /** 식별용 앞·뒤 일부 (`oak_ab12…wxyz`, 기존 `prk_` 포함). 원문은 발급 직후 한 번만 보인다 */
   keyHint: string;
   createdAtMs: number;
   lastUsedAtMs: number | null;

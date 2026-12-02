@@ -6,8 +6,8 @@ import type { User } from '@/shared/types';
 import { findUserById } from './db';
 import { loadEnv } from './env';
 
-export const SESSION_COOKIE_NAME = 'pr_session';
-export const OAUTH_COOKIE_NAME = 'pr_oauth';
+export const SESSION_COOKIE_NAME = 'onair_session';
+export const OAUTH_COOKIE_NAME = 'onair_oauth';
 export const SESSION_TTL_SEC = 7 * secondsInDay;
 export const OAUTH_STATE_TTL_SEC = 10 * secondsInMinute;
 
@@ -80,8 +80,8 @@ export async function createGoogleAuthStart(nextPath: string, origin: string): P
     next: safeNext,
   })
     .setProtectedHeader({ alg: 'HS256' })
-    .setIssuer('podroom')
-    .setAudience('podroom-oauth')
+    .setIssuer('onair')
+    .setAudience('onair-oauth')
     .setIssuedAt()
     .setExpirationTime(`${OAUTH_STATE_TTL_SEC}s`)
     .sign(sessionKey());
@@ -114,8 +114,8 @@ export async function verifyOAuthStateCookie(cookieValue: string | undefined): P
   try {
     const { payload } = await jwtVerify(cookieValue, sessionKey(), {
       algorithms: ['HS256'],
-      issuer: 'podroom',
-      audience: 'podroom-oauth',
+      issuer: 'onair',
+      audience: 'onair-oauth',
     });
     if (
       typeof payload.s !== 'string' ||
@@ -200,8 +200,8 @@ export async function exchangeGoogleCodeAndVerify(input: {
 export async function signSessionToken(userId: string): Promise<string> {
   return new SignJWT({ uid: userId })
     .setProtectedHeader({ alg: 'HS256' })
-    .setIssuer('podroom')
-    .setAudience('podroom-session')
+    .setIssuer('onair')
+    .setAudience('onair-session')
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SEC}s`)
     .sign(sessionKey());
@@ -212,8 +212,8 @@ export async function verifySessionToken(token: string | undefined): Promise<{ u
   try {
     const { payload } = await jwtVerify(token, sessionKey(), {
       algorithms: ['HS256'],
-      issuer: 'podroom',
-      audience: 'podroom-session',
+      issuer: 'onair',
+      audience: 'onair-session',
       requiredClaims: ['exp', 'iat'],
     });
     if (typeof payload.uid !== 'string' || !payload.uid) return null;

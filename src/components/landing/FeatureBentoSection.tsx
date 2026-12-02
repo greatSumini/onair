@@ -118,7 +118,7 @@ export function FeatureBentoSection() {
 
             <div className="mt-6 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#141418] px-3 py-2 font-mono text-[11px]">
-                <span className="truncate text-zinc-300">podroom.now/ep03?t=k9x•••</span>
+                <span className="truncate text-zinc-300">onair.so/ep03?t=k9x•••</span>
                 <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-zinc-200">
                   초대
                 </span>

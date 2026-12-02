@@ -103,7 +103,7 @@ export function VideoQualityCompare() {
           {/* 우측(배경): 선명한 1080p 로컬 원본 */}
           <img
             src="/landing/studio-guest.jpg"
-            alt="PodRoom 로컬 1080p 원본 카메라 화질"
+            alt="OnAir 로컬 1080p 원본 카메라 화질"
             draggable={false}
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[54%_22%]"
           />
@@ -126,7 +126,7 @@ export function VideoQualityCompare() {
             화상회의 녹화본 (360p 압축)
           </div>
           <div className="pointer-events-none absolute top-3 right-3 rounded-lg border border-emerald-400/35 bg-black/80 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-300 backdrop-blur-md">
-            PodRoom 원본 소스 (1080p)
+            OnAir 원본 소스 (1080p)
           </div>
 
           {/* 세로 분할선 + 중앙 드래그 핸들 */}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, it } from 'node:test';
 import {
   API_KEY_RATE_LIMIT_PER_MIN,
@@ -31,7 +32,7 @@ describe('개인 API 키 발급 · 검증 · 폐기 · 호출 제한', () => {
   it('발급한 원문으로 인증되고, DB에는 원문이 아니라 해시만 남는다', async () => {
     const owner = await createOwner();
     const { key, rawKey } = await createApiKey(owner.id, '내 맥북');
-    assert.match(rawKey, /^prk_[A-Za-z0-9_-]{43}$/);
+    assert.match(rawKey, /^oak_[A-Za-z0-9_-]{43}$/);
     assert.equal(key.lastUsedAtMs, null);
     assert.ok(!key.keyHint.includes(rawKey.slice(8, -4)), '힌트에 키 가운데 부분이 들어가면 안 된다');
 
@@ -44,9 +45,23 @@ describe('개인 API 키 발급 · 검증 · 폐기 · 호출 제한', () => {
     assert.equal((await listApiKeys(owner.id))[0].lastUsedAtMs, 1_000_000);
   });
 
+  it('기존 prk_ 접두사로 발급된 레거시 API 키도 계속 인증된다', async () => {
+    const owner = await createOwner('legacy');
+    const legacyRawKey = `prk_${'A'.repeat(43)}`;
+    const hash = createHash('sha256').update(legacyRawKey).digest('hex');
+    await getDb().execute(
+      `INSERT INTO api_keys (id, user_id, name, key_hash, key_hint, created_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      ['key_legacy_1', owner.id, '레거시 키', hash, 'prk_AAAA…AAAA', 1_000_000],
+    );
+
+    const auth = await authenticateApiKey(legacyRawKey, 2_000_000);
+    assert.deepEqual(auth, { ok: true, userId: owner.id, keyId: 'key_legacy_1' });
+  });
+
   it('형식이 다르거나 없는 키는 invalid', async () => {
     await createOwner();
-    for (const bad of [null, undefined, '', 'prk_', 'prk_nope', 'Bearer x', `prk_${'a'.repeat(300)}`]) {
+    for (const bad of [null, undefined, '', 'oak_', 'oak_nope', 'prk_', 'prk_nope', 'Bearer x', `oak_${'a'.repeat(300)}`]) {
       assert.deepEqual(await authenticateApiKey(bad), { ok: false, reason: 'invalid' });
     }
   });

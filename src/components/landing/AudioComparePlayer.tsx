@@ -1,6 +1,6 @@
 'use client';
 // Web Audio API 기반 샘플 단위 동기화 A/B 오디오 비교 플레이어.
-// 재생 중 [기존 통화·울림] ↔ [PodRoom 48kHz 원본] 전환 시 25ms 클릭-프리 크로스페이드로 즉시 비교한다.
+// 재생 중 [기존 통화·울림] ↔ [OnAir 48kHz 원본] 전환 시 25ms 클릭-프리 크로스페이드로 즉시 비교한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Pause, Play, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -181,7 +181,7 @@ export function AudioComparePlayer() {
             {isIsolated ? (
               <>
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                <span>PodRoom 원본 · 48kHz 분리음</span>
+                <span>OnAir 원본 · 48kHz 분리음</span>
               </>
             ) : (
               <>
@@ -228,7 +228,7 @@ export function AudioComparePlayer() {
                 : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
-            PodRoom 원본 소스
+            OnAir 원본 소스
           </button>
         </div>
 
