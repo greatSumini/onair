@@ -30,7 +30,7 @@
 - **Vercel**: 프로젝트 `podcast-room` → `https://onair.so` (`www.onair.so`·`podroom.now`는 Vercel 도메인 설정에서 `onair.so`로 308 리다이렉트, 안정 녹화 백업 태그 `v0-recording-stable`)
 - **Cloudflare** (`cursormatfia@gmail.com`):
   - 존 `onair.so` (Free): `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com` — 둘 다 DNS only(프록시를 켜면 Vercel 인증서 발급이 막힌다)
-  - Email Routing: `support@onair.so` → `cursormatfia@gmail.com`
+  - Email Routing: `support@onair.so` → `cursormatfia@gmail.com` (MX·SPF·DKIM은 Email Routing이 넣은 잠금 레코드, 나머지 주소는 catch-all 비활성)
   - D1 `podcast-room` (`d1c4c756-1e70-4feb-90a1-7d8b7e9ab81b`)
   - Worker `podroom-d1-gateway` (`https://podroom-d1-gateway.greatsumini.workers.dev`)
   - R2 `podcast-room` (APAC · CORS `https://onair.so`, `http://localhost:3210` `GET/PUT/HEAD` · 전용 토큰 `podcast-room-prod`)
