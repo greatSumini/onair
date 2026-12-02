@@ -89,9 +89,10 @@ case ":$PATH:" in
 esac
 `;
 
-const INSTALL_PS1 = String.raw`# PodRoom CLI 설치 (Windows PowerShell)
+// PowerShell 5.1은 내려받은 스크립트의 한글·BOM을 제대로 읽지 못한다 — 이 스크립트는 ASCII로만 쓴다.
+const INSTALL_PS1 = String.raw`# PodRoom CLI installer (Windows PowerShell)
 #   irm __ORIGIN__/install.ps1 | iex
-# 설치 위치: %LOCALAPPDATA%\podroom\bin\podroom.exe. 업데이트: podroom update
+# Installs to %LOCALAPPDATA%\podroom\bin\podroom.exe. Update with: podroom update
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $origin = '__ORIGIN__'
@@ -101,31 +102,31 @@ $dir = Join-Path $env:LOCALAPPDATA 'podroom\bin'
 $info = ([string](Invoke-RestMethod "$origin/api/cli/latest?platform=$platform&format=text")).Trim() -split ' '
 $version = $info[0]
 $sha = $info[1]
-if (-not $version -or -not $sha) { throw '배포 정보가 올바르지 않습니다' }
+if (-not $version -or -not $sha) { throw 'Could not read release info.' }
 
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $tmp = Join-Path $dir 'podroom.exe.download'
-Write-Host "PodRoom CLI $version ($platform) 받는 중…"
-Invoke-WebRequest "$origin/api/cli/download/$platform?v=$version" -OutFile $tmp -UseBasicParsing
+Write-Host "Downloading PodRoom CLI $version ($platform)..."
+Invoke-WebRequest "$origin/api/cli/download/$($platform)?v=$version" -OutFile $tmp -UseBasicParsing
 $got = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
 if ($got -ne $sha) {
   Remove-Item -Force $tmp
-  throw '받은 파일이 손상됐습니다(sha256 불일치). 다시 시도해 주세요'
+  throw 'Downloaded file is corrupted (sha256 mismatch). Please try again.'
 }
 $exe = Join-Path $dir 'podroom.exe'
 Move-Item -Force $tmp $exe
 & $exe --version | Out-Null
-if ($LASTEXITCODE -ne 0) { throw '설치한 파일이 실행되지 않습니다' }
-Write-Host "설치했습니다: $exe"
+if ($LASTEXITCODE -ne 0) { throw 'Installed file does not run.' }
+Write-Host "Installed: $exe"
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (-not $userPath) { $userPath = '' }
 if (($userPath -split ';') -notcontains $dir) {
   [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $dir).TrimStart(';'), 'User')
   $env:Path = "$env:Path;$dir"
-  Write-Host "PATH 에 $dir 를 추가했습니다. 새 터미널에서도 podroom 을 쓸 수 있습니다."
+  Write-Host "Added $dir to PATH. Open a new terminal to use 'podroom'."
 }
-Write-Host '시작: podroom login'
+Write-Host 'Next: podroom login'
 `;
 
 export function installScript(kind: 'sh' | 'ps1'): string {
