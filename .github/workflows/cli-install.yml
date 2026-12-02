@@ -56,7 +56,8 @@ jobs:
           & $exe --version
           if ($LASTEXITCODE -ne 0) { throw 'version 실패' }
           $env:PODROOM_API_KEY = 'prk_invalid'
-          $out = (& $exe whoami 2>&1 | Out-String)
+          # PowerShell 5.1은 네이티브 stderr를 오류로 올린다 — cmd에서 합쳐 받는다
+          $out = (cmd /c "`"$exe`" whoami 2>&1" | Out-String)
           Write-Host $out
           if ($out -notmatch 'API') { throw '서버 호출 실패' }
           $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
