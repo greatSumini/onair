@@ -214,7 +214,6 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
       <ControlDock
         session={session}
         state={state}
-        settingsOpen={settingsOpen}
         specLabel={specLabel}
         onOpenSettings={() => setSettingsOpen(true)}
         onLeaveClick={() => (take ? setConfirmLeave(true) : onLeave())}

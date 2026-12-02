@@ -1,5 +1,5 @@
-'use client';
-// 녹화실 하단 스튜디오 컨트롤 독(전체 업로드 헬스 · 마이크/카메라/공유/설정/나가기 · 로컬 녹화 규격).
+"use client";
+// 녹화실 하단 스튜디오 컨트롤 독(전체 업로드 헬스 · 마이크/카메라(⌄ 장치 고르기)/공유/나가기 · 로컬 녹화 규격).
 import {
   CloudAlert,
   CloudCheck,
@@ -9,18 +9,20 @@ import {
   MonitorOff,
   MonitorUp,
   PhoneOff,
-  SlidersHorizontal,
   Video,
   VideoOff,
-} from 'lucide-react';
-import type { Peer } from '@/client/call';
-import type { Session, SessionState } from '@/client/session';
-import { uploadStatusLabel, type UploadStatusView } from '@/client/upload-status';
+} from "lucide-react";
+import type { Peer } from "@/client/call";
+import type { Session, SessionState } from "@/client/session";
+import {
+  uploadStatusLabel,
+  type UploadStatusView,
+} from "@/client/upload-status";
+import { DeviceMenu } from "./DeviceMenu";
 
 export interface ControlDockProps {
   session: Session;
   state: SessionState;
-  settingsOpen: boolean;
   specLabel: string;
   onOpenSettings: () => void;
   onLeaveClick: () => void;
@@ -29,7 +31,6 @@ export interface ControlDockProps {
 export function ControlDock({
   session,
   state,
-  settingsOpen,
   specLabel,
   onOpenSettings,
   onLeaveClick,
@@ -39,11 +40,15 @@ export function ControlDock({
     .map((peer) => ({ peer, view: peerUpload[peer.id] }))
     .filter(
       (item): item is { peer: Peer; view: UploadStatusView } =>
-        item.view !== null && item.view !== undefined && item.view.state !== 'ok',
+        item.view !== null &&
+        item.view !== undefined &&
+        item.view.state !== "ok",
     );
-  const firstOffline = peerIssues.find((x) => x.view.state === 'offline');
-  const firstLagging = peerIssues.find((x) => x.view.state === 'lagging');
-  const anyKnownUpload = peers.some((p) => peerUpload[p.id] !== null && peerUpload[p.id] !== undefined);
+  const firstOffline = peerIssues.find((x) => x.view.state === "offline");
+  const firstLagging = peerIssues.find((x) => x.view.state === "lagging");
+  const anyKnownUpload = peers.some(
+    (p) => peerUpload[p.id] !== null && peerUpload[p.id] !== undefined,
+  );
 
   return (
     <footer className="flex h-[76px] shrink-0 items-center justify-between gap-4 border-t border-white/[0.07] bg-[#0B0B0E]/95 px-6 backdrop-blur-md">
@@ -52,13 +57,16 @@ export function ControlDock({
         {firstOffline ? (
           <span className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-300">
             <CloudOff className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{firstOffline.peer.displayName} 업로드 끊김</span>
+            <span className="truncate">
+              {firstOffline.peer.displayName} 업로드 끊김
+            </span>
           </span>
         ) : firstLagging ? (
           <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/12 px-3 py-1.5 text-xs font-medium text-amber-300">
             <CloudAlert className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate tabular-nums">
-              {firstLagging.peer.displayName} {uploadStatusLabel(firstLagging.view)}
+              {firstLagging.peer.displayName}{" "}
+              {uploadStatusLabel(firstLagging.view)}
             </span>
           </span>
         ) : anyKnownUpload ? (
@@ -73,33 +81,59 @@ export function ControlDock({
 
       {/* 중앙: 하드웨어 감성 컨트롤 독 */}
       <div className="mx-auto flex items-center gap-1.5 rounded-2xl border border-white/[0.09] bg-[#141418] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-        <button
-          type="button"
-          data-testid="toggle-mic"
-          onClick={session.toggleMic}
-          className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-            micMuted
-              ? 'border-red-500/35 bg-red-500/15 text-red-300 hover:bg-red-500/25'
-              : 'border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]'
-          }`}
-        >
-          {micMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          <span>{micMuted ? '음소거됨' : '마이크'}</span>
-        </button>
+        <div className="flex items-center">
+          <button
+            type="button"
+            data-testid="toggle-mic"
+            onClick={session.toggleMic}
+            className={`inline-flex h-10 items-center gap-2 rounded-l-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              micMuted
+                ? "border-r-0 border-red-500/35 bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                : "border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]"
+            }`}
+          >
+            {micMuted ? (
+              <MicOff className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+            <span>{micMuted ? "음소거됨" : "마이크"}</span>
+          </button>
+          <DeviceMenu
+            kind="mic"
+            session={session}
+            state={state}
+            alert={micMuted}
+            onOpenSettings={onOpenSettings}
+          />
+        </div>
 
-        <button
-          type="button"
-          data-testid="toggle-cam"
-          onClick={session.toggleCam}
-          className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-            camOff
-              ? 'border-red-500/35 bg-red-500/15 text-red-300 hover:bg-red-500/25'
-              : 'border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]'
-          }`}
-        >
-          {camOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-          <span>{camOff ? '카메라 꺼짐' : '카메라'}</span>
-        </button>
+        <div className="flex items-center">
+          <button
+            type="button"
+            data-testid="toggle-cam"
+            onClick={session.toggleCam}
+            className={`inline-flex h-10 items-center gap-2 rounded-l-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              camOff
+                ? "border-r-0 border-red-500/35 bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                : "border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]"
+            }`}
+          >
+            {camOff ? (
+              <VideoOff className="h-4 w-4" />
+            ) : (
+              <Video className="h-4 w-4" />
+            )}
+            <span>{camOff ? "카메라 꺼짐" : "카메라"}</span>
+          </button>
+          <DeviceMenu
+            kind="cam"
+            session={session}
+            state={state}
+            alert={camOff}
+            onOpenSettings={onOpenSettings}
+          />
+        </div>
 
         <button
           type="button"
@@ -107,26 +141,16 @@ export function ControlDock({
           onClick={() => void session.toggleShare()}
           className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
             sharing
-              ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-              : 'border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]'
+              ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+              : "border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]"
           }`}
         >
-          {sharing ? <MonitorOff className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
-          <span>{sharing ? '공유 중지' : '화면 공유'}</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="open-device-settings"
-          onClick={onOpenSettings}
-          className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-            settingsOpen
-              ? 'border-white/[0.18] bg-white/[0.1] text-white'
-              : 'border-transparent bg-transparent text-zinc-200 hover:bg-white/[0.07]'
-          }`}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          <span>장치 설정</span>
+          {sharing ? (
+            <MonitorOff className="h-4 w-4" />
+          ) : (
+            <MonitorUp className="h-4 w-4" />
+          )}
+          <span>{sharing ? "공유 중지" : "화면 공유"}</span>
         </button>
 
         <span className="mx-1 h-5 w-px bg-white/[0.1]" aria-hidden="true" />
