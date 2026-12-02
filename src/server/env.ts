@@ -106,8 +106,8 @@ export function loadEnv(): Env {
     discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL?.trim() || null,
     mail: {
       resendApiKey: process.env.RESEND_API_KEY?.trim() || null,
-      from: process.env.MAIL_FROM?.trim() || 'PodRoom <no-reply@vibemafiaclub.com>',
-      replyTo: process.env.MAIL_REPLY_TO?.trim() || null,
+      from: process.env.MAIL_FROM?.trim() || 'OnAir <no-reply@vibemafiaclub.com>',
+      replyTo: process.env.MAIL_REPLY_TO?.trim() || 'support@onair.so',
     },
     devLogin: {
       // 프로덕션 및 Vercel 환경에서는 무조건 비활성(fail-closed)

@@ -59,7 +59,7 @@ export function buildApprovalEmail(
   const channel = application ? oneLine(application.channelName, 60) : '';
   const dashboardUrl = `${ctx.appOrigin}/dashboard`;
   const docsUrl = `${ctx.appOrigin}/docs`;
-  const subject = `[PodRoom] 오픈베타 승인 — ${name}님, 지금 바로 녹화를 시작할 수 있어요`;
+  const subject = `[OnAir] 오픈베타 승인 — ${name}님, 지금 바로 녹화를 시작할 수 있어요`;
   const lead = channel
     ? `신청해 주신 <strong style="color:${C.text};">${escapeHtml(channel)}</strong> 녹화를 지금 바로 시작할 수 있어요.`
     : '지금 바로 첫 녹화를 시작할 수 있어요.';
@@ -117,7 +117,7 @@ export function buildApprovalEmail(
         <tr>
           <td style="padding:0 4px 24px 4px;">
             <span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${C.rec};vertical-align:middle;"></span>
-            <span style="font-size:17px;font-weight:700;color:${C.text};vertical-align:middle;margin-left:8px;">PodRoom</span>
+            <span style="font-size:17px;font-weight:700;color:${C.text};vertical-align:middle;margin-left:8px;">OnAir</span>
           </td>
         </tr>
         <tr>
@@ -127,7 +127,7 @@ export function buildApprovalEmail(
                 <td style="border:1px solid ${C.line};border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:${C.ok};background:${C.page};">● 오픈베타 승인됨</td>
               </tr>
             </table>
-            <h1 style="margin:20px 0 0 0;font-size:24px;line-height:34px;font-weight:700;color:${C.text};">${escapeHtml(name)}님,<br>PodRoom 오픈베타에 승인됐어요</h1>
+            <h1 style="margin:20px 0 0 0;font-size:24px;line-height:34px;font-weight:700;color:${C.text};">${escapeHtml(name)}님,<br>OnAir 오픈베타에 승인됐어요</h1>
             <p style="margin:14px 0 0 0;font-size:15px;line-height:24px;color:${C.sub};">${lead}</p>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;">
               <tr>
@@ -150,7 +150,7 @@ export function buildApprovalEmail(
         <tr>
           <td style="padding:22px 4px 0 4px;font-size:12px;line-height:19px;color:${C.dim};">
             API · MCP · CLI로 녹화 완료를 자동화하려면 <a href="${escapeHtml(docsUrl)}" target="_blank" style="color:${C.sub};text-decoration:underline;">사용법 문서</a>를 참고하세요.<br>
-            이 메일은 PodRoom 오픈베타 신청을 승인하면서 한 번 보내 드리는 안내예요.
+            이 메일은 OnAir 오픈베타 신청을 승인하면서 한 번 보내 드리는 안내예요.
           </td>
         </tr>
       </table>
@@ -161,7 +161,7 @@ export function buildApprovalEmail(
 </html>`;
 
   const text = [
-    `${name}님, PodRoom 오픈베타에 승인됐어요.`,
+    `${name}님, OnAir 오픈베타에 승인됐어요.`,
     channel ? `신청해 주신 ${channel} 녹화를 지금 바로 시작할 수 있어요.` : '지금 바로 첫 녹화를 시작할 수 있어요.',
     '',
     `대시보드: ${dashboardUrl}`,
