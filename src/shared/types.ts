@@ -325,6 +325,8 @@ export interface AdminDecisionRequest {
 }
 export interface AdminDecisionResponse {
   user: User;
+  /** 이번 요청으로 처음 승인됐을 때만 채운다. 승인 안내 메일 발송 결과 */
+  approvalEmail?: { sent: boolean; reason: string | null };
 }
 
 /** POST /api/episodes/[id]/assemble */

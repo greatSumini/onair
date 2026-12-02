@@ -146,6 +146,9 @@ export function AdminScreen(): React.ReactNode {
             }
           : prev,
       );
+      if (res.approvalEmail && !res.approvalEmail.sent) {
+        setActionError(`승인은 됐지만 안내 메일을 보내지 못했습니다: ${res.approvalEmail.reason ?? '알 수 없는 오류'}`);
+      }
     } catch (err) {
       if (err instanceof ApiCallError && (err.status === 401 || err.status === 403)) {
         setDeniedStatus(err.status);
