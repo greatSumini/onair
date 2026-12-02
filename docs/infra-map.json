@@ -14,8 +14,22 @@
    ]
   },
   {
+   "name": "Agent · CLI",
+   "note": "(MCP 클라이언트 · npm podroom · 스크립트)\nAPI 키 인증",
+   "zone": "client",
+   "stack": "MCP, Node.js",
+   "deploy": "사용자 PC",
+   "to": [
+    "Server",
+    "Storage"
+   ],
+   "risks": [
+    "키 유출 시 녹화 원본 다운로드 가능"
+   ]
+  },
+  {
    "name": "Server",
-   "note": "(API · 인증 · 토큰 · URL)\npodroom.now/api",
+   "note": "(API · 인증 · 토큰 · URL · MCP)\npodroom.now/api",
    "zone": "server",
    "stack": "Next.js",
    "deploy": "Vercel",
@@ -86,7 +100,7 @@
   },
   {
    "name": "Database",
-   "note": "(유저 · 신청서 · 권한 · 작업 큐)",
+   "note": "(유저 · 신청서 · 권한 · 작업 큐 · API 키)",
    "zone": "external",
    "deploy": "Cloudflare D1"
   }

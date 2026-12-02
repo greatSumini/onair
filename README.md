@@ -5,6 +5,18 @@
 - 서비스: `https://podroom.now` (오픈베타 · Chrome 전용)
 - 기획 · 설계 결정: [`docs/PLAN.md`](docs/PLAN.md)
 - 인프라 맵: [`docs/infra-map.json`](docs/infra-map.json)
+- 사용자용 API · MCP · CLI 문서: `https://podroom.now/docs` (원본 `src/app/docs/page.tsx`)
+
+## API · MCP · CLI (사용자용)
+
+세 입구 모두 대시보드에서 발급한 개인 API 키(`prk_…`, D1 `api_keys`에 해시만 저장)로 인증하고, 업무 로직은 `src/server/service.ts` 한 곳을 부른다. 웹 라우트(`/api/*`, 세션 쿠키)도 같은 함수를 쓴다.
+
+- REST API: `/api/v1/*` (`src/app/api/v1`)
+- MCP: `/api/mcp` — 무상태 Streamable HTTP, 도구 정의는 `src/server/mcp.ts`
+- CLI: npm 패키지 `podroom` (`packages/podroom`, 의존성 없음). 배포: `cd packages/podroom && npm publish`
+- 운영자용 `pnpm ops`(`cli/`)는 저장소 키를 직접 쥔 별개 도구다(pull · clean · selftest)
+- 녹화 시작·정지는 세 입구에 넣지 않는다(참가자가 모르는 채 녹화되는 것을 막는다)
+- 검증: 격리 환경으로 띄운 로컬 서버에 `pnpm verify:api --url http://localhost:3299` (서버와 같은 `STORAGE`·`DB`·`LOCAL_*` 환경값 필요)
 
 ## 외부 인프라 설정 (코드에 없는 운영 매핑)
 
@@ -20,5 +32,5 @@
 
 ## 로컬 실행 · 검증 지름길
 
-- 개발 서버·워커·검증은 `package.json` 스크립트(`dev`, `livekit`, `worker`, `cli`, `check`, `verify:saas`)를 쓴다.
-- `.env.local`/`.env.cli`가 있는 환경에서 로컬 E2E(`pnpm cli selftest`, `pnpm verify:saas`)를 격리 실행할 때는 커맨드라인에 `STORAGE=local DB=sqlite LOCAL_STORAGE_DIR=... LOCAL_DB_FILE=...`를 명시해야 운영/로컬 데이터를 오염시키지 않는다.
+- 개발 서버·워커·검증은 `package.json` 스크립트(`dev`, `livekit`, `worker`, `ops`, `check`, `verify:saas`, `verify:api`)를 쓴다.
+- `.env.local`/`.env.cli`가 있는 환경에서 로컬 E2E(`pnpm ops selftest`, `pnpm verify:saas`)를 격리 실행할 때는 커맨드라인에 `STORAGE=local DB=sqlite LOCAL_STORAGE_DIR=... LOCAL_DB_FILE=...`를 명시해야 운영/로컬 데이터를 오염시키지 않는다.

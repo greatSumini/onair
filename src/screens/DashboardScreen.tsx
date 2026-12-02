@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
+import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
 import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
 import { FormErrorBanner } from '@/components/ui/form';
@@ -585,6 +586,9 @@ export function DashboardScreen(): React.ReactNode {
 
         {/* 완료 웹훅 (AI 에이전트 연동) */}
         <WebhookSettingsCard />
+
+        {/* API 키 (API · MCP · CLI) */}
+        <ApiKeysCard />
       </main>
 
       {/* 게스트 초대 링크 재발급 확인 모달 */}

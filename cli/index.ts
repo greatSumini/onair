@@ -1,4 +1,4 @@
-// CLI 진입점: pull(받기·합치기) · clean(저장소 정리) · list(회차 목록) · selftest(자동 시험). `pnpm cli <명령>`
+// 운영자 CLI 진입점(저장소 키를 직접 쥔 운영 도구 — 사용자용 공개 CLI는 packages/podroom): pull(받기·합치기) · clean(저장소 정리) · list(회차 목록) · selftest(자동 시험). `pnpm ops <명령>`
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -62,10 +62,10 @@ export async function runPull(options: RunPullOptions): Promise<string> {
 }
 
 const HELP = `사용법
-  pnpm cli list                              회차 목록
-  pnpm cli pull <회차 id> [--take t01] [--out 폴더]   조각을 받아 결과 폴더를 만든다
-  pnpm cli clean <회차 id> [--yes] [--all]    저장소의 조각을 지운다(--yes 없으면 목록만)
-  pnpm cli selftest [--url 주소] [--people 3] [--seconds 20] [--scenario default|device-loss] [--headed]
+  pnpm ops list                              회차 목록
+  pnpm ops pull <회차 id> [--take t01] [--out 폴더]   조각을 받아 결과 폴더를 만든다
+  pnpm ops clean <회차 id> [--yes] [--all]    저장소의 조각을 지운다(--yes 없으면 목록만)
+  pnpm ops selftest [--url 주소] [--people 3] [--seconds 20] [--scenario default|device-loss] [--headed]
 
 저장소 설정은 .env.cli(없으면 .env.local)에서 읽는다. 없으면 로컬 폴더(.data)를 쓴다.`;
 

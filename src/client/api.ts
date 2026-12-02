@@ -4,10 +4,13 @@ import type {
   AdminDecisionRequest,
   AdminDecisionResponse,
   ApiError,
+  ApiKeysResponse,
   AssembleRequest,
   AssembleStatusResponse,
   BetaApplyRequest,
   BetaApplyResponse,
+  CreateApiKeyRequest,
+  CreateApiKeyResponse,
   CreateEpisodeRequest,
   DevLoginRequest,
   DevLoginResponse,
@@ -96,6 +99,11 @@ export const api = {
     }),
   deleteWebhookSettings: () => call<{ ok: true }>('/api/webhooks/settings', { method: 'DELETE' }),
   testWebhook: () => post<TestWebhookResponse>('/api/webhooks/test', {}),
+
+  // ── 개인 API 키 (/api/v1 · MCP · CLI 인증) ──
+  listApiKeys: () => call<ApiKeysResponse>('/api/keys'),
+  createApiKey: (body: CreateApiKeyRequest) => post<CreateApiKeyResponse>('/api/keys', body),
+  revokeApiKey: (keyId: string) => call<{ ok: true }>(`/api/keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' }),
 };
 
 /** 이 브라우저의 서버 발급 참가자 토큰 보관(재입장 시 같은 seat 복구용) */

@@ -1,14 +1,17 @@
 // API 라우트 공통: JSON 응답, 오류 형식, Zod 본문 검증, Origin/CSRF · 세션 · 권한 · 초대 토큰 검사.
 import type { z } from 'zod';
 import type { ApiError, EpisodeAccess, LinkClaims, Role, User } from '@/shared/types';
+import { authenticateApiKey } from './api-keys';
 import { getSessionUser } from './auth';
-import { getEpisodeAccess } from './db';
+import { findUserById, getEpisodeAccess } from './db';
 import { verifyGuestInviteToken, verifyLinkToken } from './token';
 
 export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** 오류 본문에 함께 실을 값(code · incompleteTracks) */
+    public extra?: Omit<ApiError, 'error'>,
   ) {
     super(message);
   }
@@ -30,7 +33,7 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof HttpError) return json<ApiError>({ error: error.message }, error.status);
+    if (error instanceof HttpError) return json<ApiError>({ error: error.message, ...error.extra }, error.status);
     console.error(error);
     return json<ApiError>({ error: '서버 오류' }, 500);
   }
@@ -122,18 +125,45 @@ export async function requireAdminUser(request: Request): Promise<User> {
   return user;
 }
 
+/**
+ * `Authorization: Bearer prk_…` 개인 API 키로 승인된 유저를 찾는다(/api/v1 · MCP 전용, 쿠키는 보지 않는다).
+ * 키가 없거나 폐기됐으면 401, 분당 호출 상한을 넘으면 429, 승인이 취소된 계정이면 403.
+ * 키가 새도 남의 회차·한도 우회로 번지지 않게 운영자 권한은 키에 싣지 않는다(isAdmin=false).
+ */
+export async function requireApiUser(request: Request): Promise<User> {
+  const header = request.headers.get('authorization') ?? '';
+  const rawKey = /^Bearer\s+/i.test(header) ? header.replace(/^Bearer\s+/i, '').trim() : '';
+  if (!rawKey) throw new HttpError(401, 'API 키가 필요합니다. Authorization: Bearer <키> 헤더를 보내 주세요', { code: 'API_KEY_REQUIRED' });
+  const auth = await authenticateApiKey(rawKey);
+  if (!auth.ok) {
+    if (auth.reason === 'rate-limited') {
+      throw new HttpError(429, '호출이 너무 잦습니다. 1분 뒤에 다시 시도해 주세요', { code: 'RATE_LIMITED' });
+    }
+    throw new HttpError(401, 'API 키가 올바르지 않거나 폐기되었습니다', { code: 'API_KEY_INVALID' });
+  }
+  const user = await findUserById(auth.userId);
+  if (!user) throw new HttpError(401, 'API 키가 올바르지 않거나 폐기되었습니다', { code: 'API_KEY_INVALID' });
+  if (user.status !== 'approved') throw new HttpError(403, '오픈베타 승인된 계정만 사용할 수 있습니다');
+  return { ...user, isAdmin: false };
+}
+
+/** 이미 확인된 유저가 이 회차의 소유자(또는 운영자)인지 검사한다. 실패 시 403/404 */
+export async function assertEpisodeOwner(user: User, episodeId: string): Promise<EpisodeAccess> {
+  const access = await getEpisodeAccess(episodeId);
+  if (!access) throw new HttpError(404, '회차 소유권 정보가 없습니다');
+  if (access.ownerId !== user.id && !user.isAdmin) {
+    throw new HttpError(403, '이 회차의 진행자만 할 수 있습니다');
+  }
+  return access;
+}
+
 /** 승인된 진행자 세션 + 해당 회차 소유권 검사. 실패 시 401/403/404 */
 export async function requireEpisodeOwner(
   request: Request,
   episodeId: string,
 ): Promise<{ user: User; access: EpisodeAccess }> {
   const user = await requireApprovedUser(request);
-  const access = await getEpisodeAccess(episodeId);
-  if (!access) throw new HttpError(404, '회차 소유권 정보가 없습니다');
-  if (access.ownerId !== user.id && !user.isAdmin) {
-    throw new HttpError(403, '이 회차의 진행자만 할 수 있습니다');
-  }
-  return { user, access };
+  return { user, access: await assertEpisodeOwner(user, episodeId) };
 }
 
 /**

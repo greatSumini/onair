@@ -202,6 +202,10 @@ export interface EpisodeWithLinks {
   hostPath: string;
   /** 게스트 초대 경로 (`/{id}?t=…` — 만료·버전 포함 guest 토큰) */
   guestPath: string;
+  /** hostPath의 전체 주소 (API·MCP·CLI가 그대로 열 수 있게) */
+  hostUrl: string;
+  /** guestPath의 전체 주소 — 게스트에게 그대로 전달하는 링크 */
+  guestUrl: string;
 }
 /** GET /api/episodes  (승인된 진행자 세션) */
 export interface ListEpisodesResponse {
@@ -263,6 +267,7 @@ export interface UploadUrlResponse {
 /** POST /api/episodes/[id]/invite/rotate */
 export interface RotateInviteResponse {
   guestPath: string;
+  guestUrl: string;
   inviteVersion: number;
 }
 
@@ -324,10 +329,13 @@ export interface AdminDecisionResponse {
 
 /** POST /api/episodes/[id]/assemble */
 export interface AssembleRequest {
-  takeId: string;
+  /** /api/v1 · MCP에서는 생략하면 마지막 take */
+  takeId?: string;
   idempotencyKey?: string;
   /** 업로드 미완료 트랙이 있어도 강제로 합치기를 등록한다 */
   force?: boolean;
+  /** /api/v1 전용: 이미 합치기가 끝난 take를 처음부터 다시 합친다(빼면 끝난 결과를 그대로 돌려준다) */
+  redo?: boolean;
 }
 /** GET & POST /api/episodes/[id]/assemble */
 export interface AssembleStatusResponse {
@@ -341,6 +349,37 @@ export interface AssembleStatusResponse {
   webhookConfigured?: boolean;
   /** 이 작업(job.id)에 대해 발송된 최근 웹훅 기록 */
   webhookDeliveries?: WebhookDelivery[];
+}
+
+// ── 개인 API 키 (/api/v1 · MCP · CLI 인증) ───────────────────
+
+export interface ApiKeyInfo {
+  id: string;
+  name: string;
+  /** 식별용 앞·뒤 일부 (`prk_ab12…wxyz`). 원문은 발급 직후 한 번만 보인다 */
+  keyHint: string;
+  createdAtMs: number;
+  lastUsedAtMs: number | null;
+}
+/** GET /api/keys */
+export interface ApiKeysResponse {
+  keys: ApiKeyInfo[];
+  maxKeys: number;
+}
+/** POST /api/keys */
+export interface CreateApiKeyRequest {
+  name: string;
+}
+export interface CreateApiKeyResponse {
+  key: ApiKeyInfo;
+  /** 키 원문. 이 응답에서만 볼 수 있다 */
+  rawKey: string;
+}
+
+/** GET /api/v1/me */
+export interface ApiMeResponse {
+  user: { id: string; email: string; name: string };
+  quota: { usedThisMonth: number; monthlyLimit: number; maxParticipants: number };
 }
 
 // ── 웹훅 설정 · 전송 기록 · 페이로드 ─────────────────────────
@@ -405,7 +444,7 @@ export interface TestWebhookResponse {
 
 /** POST /api/episodes/[id]/assemble/webhook */
 export interface ResendAssembleWebhookRequest {
-  takeId: string;
+  takeId?: string;
 }
 export interface ResendAssembleWebhookResponse {
   delivery: WebhookDelivery;

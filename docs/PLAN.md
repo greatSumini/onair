@@ -26,11 +26,12 @@
 | 오픈베타 신청서 승인제 + 한도(월 10회 · 최대 4명 · 보관 7/14일) | 누구나 바로 녹화하면 LiveKit·R2 과금과 맥미니 합치기 대기열이 통제되지 않아 승인제로 제한 |
 | 합치기는 Mac mini Media Worker(아웃바운드 폴링), 로컬 CLI는 비상 fallback 유지 | Vercel 실행 시간·디스크 한계와 집 네트워크 포트 개방을 피하면서 무료 Apple Silicon(`h264_videotoolbox`)을 활용. Linux 인코더 분기는 제외 |
 | DB는 Cloudflare D1 + 내부 Worker(`podroom-d1-gateway`) 경유, 녹화 메타는 R2 JSON 유지 | D1 관리용 REST API 전역 한도를 피하고, 기존 녹화실·CLI 호환성을 깨지 않기 위해 1차에서는 유저·신청서·소유권·작업 큐만 D1으로 분리 |
+| API(`/api/v1`) · 원격 MCP(`/api/mcp`) · CLI(npm `podroom`)는 개인 API 키 하나로 인증하고 로직은 `src/server/service.ts`만 부른다 (2026-12-02) | 에이전트·스크립트가 화면 없이 회차 생성~결과 받기를 하게 한다. MCP는 설치 없이 URL로 붙는 원격 서버로, OAuth 커넥터(claude.ai 웹)는 뺐다. 녹화 시작·정지는 넣지 않는다 — 방 밖에서 켜지면 참가자가 모르는 채 녹화된다. 키가 새도 번지지 않게 키에는 운영자 권한을 싣지 않고 분당 120회로 제한한다 |
 | 완성본은 `results/` 네임스페이스 + `manifest.json` 마지막 멀티파트 업로드 | `cli clean` 오삭제, 수 GB 메모리 폭증, 업로드 도중 partial 결과 노출을 방지 |
 
 ## 범위 밖
 
-채팅 · 게스트 로그인 · 모바일 · 결제 · Linux 워커 인코딩 · 편집·자막·아바타 립싱크 · 글 자동 작성
+채팅 · 게스트 로그인 · 모바일 · 결제 · API로 녹화 시작/정지 · 회차 삭제 API · claude.ai OAuth 커넥터 · Linux 워커 인코딩 · 편집·자막·아바타 립싱크 · 글 자동 작성
 
 ## 무엇이 녹화되나
 
