@@ -26,12 +26,15 @@
 
 ## 외부 인프라 설정 (코드에 없는 운영 매핑)
 
-- **Vercel**: 프로젝트 `podcast-room` → `https://onair.so` (기존 `podroom.now` 리다이렉트, 안정 녹화 백업 태그 `v0-recording-stable`)
+- **도메인 `onair.so`**: 등록기관 호스팅케이알(hosting.kr, 최수민 계정) · 네임서버 Cloudflare `denver.ns.cloudflare.com`, `irma.ns.cloudflare.com` (`podroom.now`는 Cloudflare 존 그대로)
+- **Vercel**: 프로젝트 `podcast-room` → `https://onair.so` (`www.onair.so`·`podroom.now`는 Vercel 도메인 설정에서 `onair.so`로 308 리다이렉트, 안정 녹화 백업 태그 `v0-recording-stable`)
 - **Cloudflare** (`cursormatfia@gmail.com`):
+  - 존 `onair.so` (Free): `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com` — 둘 다 DNS only(프록시를 켜면 Vercel 인증서 발급이 막힌다)
+  - Email Routing: `support@onair.so` → `cursormatfia@gmail.com`
   - D1 `podcast-room` (`d1c4c756-1e70-4feb-90a1-7d8b7e9ab81b`)
   - Worker `podroom-d1-gateway` (`https://podroom-d1-gateway.greatsumini.workers.dev`)
   - R2 `podcast-room` (APAC · CORS `https://onair.so`, `http://localhost:3210` `GET/PUT/HEAD` · 전용 토큰 `podcast-room-prod`)
-- **Google Cloud**: 프로젝트 `podroom` (`able-imprint-516412-f4`) · OAuth 동의 화면 `프로덕션 단계`(외부 공개)
+- **Google Cloud**: 프로젝트 `podroom` (`able-imprint-516412-f4`) · OAuth 동의 화면 `프로덕션 단계`(외부 공개) · 앱 이름 `OnAir` · 승인된 도메인 `podroom.now`, `onair.so` · 리디렉션 URI `https://onair.so/api/auth/google/callback`(옛 `podroom.now` 것도 남겨 둠)
 - **Mac mini 상시 워커**: `~/Library/LaunchAgents/com.podroom.worker.plist`
   - 재시작: `launchctl kickstart -k gui/$(id -u)/com.podroom.worker`
   - 로그: `~/Library/Logs/podroom-worker.{out,err}.log`
