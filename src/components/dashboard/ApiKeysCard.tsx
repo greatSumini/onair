@@ -98,7 +98,7 @@ export function ApiKeysCard(): React.ReactNode {
   const limitReached = keys.length >= maxKeys;
   const keyForSnippet = fresh?.rawKey ?? '<API 키>';
   const mcpCommand = `claude mcp add --transport http podroom ${origin}/api/mcp --header "Authorization: Bearer ${keyForSnippet}"`;
-  const cliCommand = `npx podroom login --key ${keyForSnippet}`;
+  const cliCommand = `podroom login --key ${keyForSnippet}`;
 
   const copyButton = (id: string, text: string, label = '복사') => (
     <button
@@ -191,7 +191,7 @@ export function ApiKeysCard(): React.ReactNode {
         <div className="mt-4 space-y-2">
           {[
             { id: 'mcp', label: 'Claude Code에 MCP로 연결', command: mcpCommand },
-            { id: 'cli', label: '터미널 CLI', command: cliCommand },
+            { id: 'cli', label: '터미널 CLI (설치 방법은 사용법 문서 3번)', command: cliCommand },
           ].map((row) => (
             <div key={row.id} className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3">
               <div className="mb-1.5 text-[11px] font-medium text-zinc-400">{row.label}</div>

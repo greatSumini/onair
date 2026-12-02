@@ -11,6 +11,7 @@
     "verify:saas": "tsx scripts/verify-saas.ts",
     "verify:webhooks": "tsx scripts/verify-webhooks.ts",
     "verify:api": "tsx scripts/verify-api.ts",
+    "release:cli": "tsx scripts/release-cli.ts",
     "ops": "tsx cli/index.ts",
     "worker": "tsx worker/index.ts",
     "livekit": "livekit-server --dev --bind 127.0.0.1"

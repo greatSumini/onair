@@ -34,6 +34,7 @@ const CLI_COMMANDS = [
   ['podroom assemble <회차 id> --wait', '결과물 합치기 요청 후 끝날 때까지 대기'],
   ['podroom download <회차 id> --out ./ep03', '결과 파일을 폴더로 받기 (sha256 검증)'],
   ['podroom webhook set <url>', '완료 웹훅 저장 (get · test · delete)'],
+  ['podroom update', 'CLI를 최신 버전으로 업데이트'],
 ] as const;
 
 const ENDPOINTS = [
@@ -242,11 +243,17 @@ export default function DocsPage() {
           </Section>
 
           <Section id="cli" title="3. CLI — 터미널">
+            <P>실행 파일 하나를 받아 설치합니다. Node.js 같은 다른 프로그램은 필요 없습니다.</P>
+            <div className="mt-4 text-xs font-medium text-zinc-300">macOS · Linux</div>
+            <Code>{`curl -fsSL ${ORIGIN}/install.sh | sh`}</Code>
+            <div className="mt-4 text-xs font-medium text-zinc-300">Windows (PowerShell)</div>
+            <Code>{`irm ${ORIGIN}/install.ps1 | iex`}</Code>
             <P>
-              Node.js 20 이상이 있으면 설치 없이 <C>npx podroom</C>으로 실행합니다. 자주 쓰면{' '}
-              <C>npm i -g podroom</C>으로 설치하세요.
+              <C>~/.local/bin/podroom</C>(Windows는 <C>%LOCALAPPDATA%\podroom\bin</C>)에 설치하고 PATH에 추가합니다. 받은
+              파일은 sha256으로 확인합니다. 새 버전은 <C>podroom update</C>로 받습니다. Node.js 20 이상이 이미 있으면{' '}
+              <C>npx podroom</C>이나 <C>npm i -g podroom</C>으로도 같은 CLI를 씁니다.
             </P>
-            <Code>{`npx podroom login            # 키 붙여넣기 (또는 PODROOM_API_KEY 환경값)\nnpx podroom create "EP03 · AI 커닝페이퍼"\n# … 녹화 …\nnpx podroom assemble 261201-k3f9 --wait\nnpx podroom download 261201-k3f9 --out ./ep03`}</Code>
+            <Code>{`podroom login                # 키 붙여넣기 (또는 PODROOM_API_KEY 환경값)\npodroom create "EP03 · AI 커닝페이퍼"\n# … 녹화 …\npodroom assemble 261201-k3f9 --wait\npodroom download 261201-k3f9 --out ./ep03`}</Code>
             <Table head={['명령', '하는 일']} rows={CLI_COMMANDS} />
             <P>
               모든 명령에 <C>--json</C>을 붙이면 API 응답 그대로 출력해 스크립트에서 쓰기 좋습니다. 전체 옵션은{' '}

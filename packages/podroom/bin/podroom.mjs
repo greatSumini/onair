@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// PodRoom 공개 CLI. https://podroom.now/api/v1 을 개인 API 키로 부르는 얇은 입구다(의존성 없음, Node 20+).
+// PodRoom 공개 CLI. https://podroom.now/api/v1 을 개인 API 키로 부르는 얇은 입구다(의존성 없음).
+// npm 패키지(Node 20+)로도, scripts/release-cli.ts가 Bun으로 묶은 단일 실행 파일로도 나간다 — 이 파일 하나가 원본이다.
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +11,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
+/** 단일 실행 파일로 묶일 때 빌드가 "1"로 바꿔 넣는다 */
+const STANDALONE = process.env.PODROOM_STANDALONE === '1';
 const DEFAULT_URL = 'https://podroom.now';
 const CONFIG_FILE = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'podroom', 'config.json');
 
@@ -36,6 +39,8 @@ const HELP = `podroom ${VERSION} — PodRoom(podroom.now) CLI
   podroom webhook set <url> [--events assemble.succeeded,assemble.failed] [--auth-header "Bearer xxx"] [--disable]
   podroom webhook test                      샘플 웹훅 한 번 보내기
   podroom webhook delete                    웹훅 설정 삭제
+
+  podroom update                            CLI를 최신 버전으로 업데이트
 
 공통 옵션
   --json      사람이 읽는 표 대신 API 응답 JSON 그대로 출력
@@ -136,6 +141,61 @@ async function sha256Of(filePath) {
 
 const safeName = (name) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'episode';
 
+function standalonePlatform() {
+  const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+  if (process.platform === 'darwin') return `darwin-${arch}`;
+  if (process.platform === 'win32') return 'windows-x64';
+  let musl = false;
+  try {
+    musl = readdirSync('/lib').some((name) => name.startsWith('ld-musl-'));
+  } catch {}
+  return `linux-${arch}${musl ? '-musl' : ''}`;
+}
+
+/** 단일 실행 파일이면 새 버전을 받아 sha256을 확인한 뒤 자기 자신을 바꾼다. npm 설치본이면 npm 명령을 안내한다 */
+async function update(baseUrl) {
+  const res = await fetch(`${baseUrl}/api/cli/latest`).catch(() => null);
+  if (!res?.ok) throw new CliError('배포 정보를 받지 못했습니다');
+  const latest = await res.json();
+  if (latest.version === VERSION) return console.log(`이미 최신 버전입니다 (${VERSION})`);
+  if (!STANDALONE) {
+    console.log(`새 버전이 있습니다: ${VERSION} → ${latest.version}`);
+    console.log('npm으로 설치했다면: npm i -g podroom@latest  (npx는 npx podroom@latest)');
+    return;
+  }
+  const platform = standalonePlatform();
+  const file = latest.files?.[platform];
+  if (!file) throw new CliError(`${platform}용 파일이 없습니다`);
+  const exe = process.execPath;
+  const next = `${exe}.new`;
+  const prev = `${exe}.old`;
+  console.error(`${VERSION} → ${latest.version} 받는 중…`);
+  const download = await fetch(`${baseUrl}/api/cli/download/${platform}?v=${latest.version}`);
+  if (!download.ok || !download.body) throw new CliError(`다운로드 실패 (${download.status})`);
+  const hash = createHash('sha256');
+  await pipeline(
+    Readable.fromWeb(download.body),
+    async function* (source) {
+      for await (const chunk of source) {
+        hash.update(chunk);
+        yield chunk;
+      }
+    },
+    createWriteStream(next, { mode: 0o755 }),
+  );
+  if (hash.digest('hex') !== file.sha256) {
+    await rm(next, { force: true });
+    throw new CliError('받은 파일이 손상됐습니다(sha256 불일치). 다시 시도해 주세요');
+  }
+  await chmod(next, 0o755);
+  // Windows는 실행 중인 파일을 덮어쓸 수 없어, 이름을 바꿔 비켜 두고 새 파일을 그 자리에 놓는다
+  await rm(prev, { force: true }).catch(() => {});
+  await rename(exe, prev);
+  await rename(next, exe);
+  await rm(prev, { force: true }).catch(() => {});
+  console.log(`업데이트했습니다: ${latest.version}`);
+}
+
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -183,6 +243,8 @@ async function main() {
     console.log('저장한 키를 지웠습니다. 키 자체를 무효로 하려면 대시보드에서 폐기하세요.');
     return;
   }
+
+  if (command === 'update') return update(baseUrl);
 
   const apiKey = process.env.PODROOM_API_KEY || config.apiKey;
   if (!apiKey) throw new CliError('API 키가 없습니다. 먼저 `podroom login` 을 실행하거나 PODROOM_API_KEY 를 설정하세요');

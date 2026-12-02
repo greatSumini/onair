@@ -22,9 +22,11 @@ npx podroom download <회차 id> --out ./ep03
 | `assemble <id> [--take] [--force] [--redo] [--wait]` | 결과물 합치기 |
 | `download <id> [--take] [--out]` | 결과 파일 받기(sha256 검증) |
 | `webhook get\|set <url>\|test\|delete` | 완료 웹훅 |
+| `update` | 최신 버전으로 업데이트 |
 
 - 모든 명령에 `--json`을 붙이면 API 응답을 그대로 출력한다.
 - 키는 `~/.config/podroom/config.json`(권한 600)에 저장된다. `PODROOM_API_KEY` 환경값이 있으면 그것을 쓴다.
 - Node.js 20 이상, 의존성 없음.
+- Node.js 없이 쓰려면 단일 실행 파일을 설치한다: `curl -fsSL https://podroom.now/install.sh | sh` (Windows PowerShell: `irm https://podroom.now/install.ps1 | iex`). 업데이트는 `podroom update`.
 
 REST API · MCP 문서: https://podroom.now/docs

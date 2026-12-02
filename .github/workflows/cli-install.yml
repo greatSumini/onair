@@ -1,0 +1,65 @@
+# 배포된 CLI 단일 실행 파일을 실제 OS에서 설치·실행해 본다(수동 실행). `pnpm release:cli` 뒤에 돌린다.
+# 운영 주소의 설치 스크립트를 그대로 쓰므로 릴리스가 올라가 있어야 통과한다. 쓰기 호출은 하지 않는다.
+name: cli-install
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 설치 스크립트를 받을 주소
+        default: https://podroom.now
+permissions: {}
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: 설치
+        run: curl -fsSL "${{ inputs.origin }}/install.sh" | sh
+      - name: 실행 · 서명 · 서버 호출
+        run: |
+          P="$HOME/.local/bin/podroom"
+          "$P" --version
+          file "$P"
+          if [ "$(uname -s)" = Darwin ]; then codesign --verify "$P" && echo "codesign ok"; fi
+          OUT=$(PODROOM_API_KEY=prk_invalid "$P" whoami 2>&1 || true)
+          echo "$OUT"
+          echo "$OUT" | grep -q "API 키가 올바르지 않거나" # 서버까지 닿아 401을 받았다
+          "$P" update
+  alpine:
+    runs-on: ubuntu-latest
+    container: alpine:3
+    steps:
+      - name: 설치 · 실행
+        run: |
+          apk add -q libstdc++ libgcc
+          wget -qO- "${{ inputs.origin }}/install.sh" | sh
+          "$HOME/.local/bin/podroom" --version
+          "$HOME/.local/bin/podroom" update
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [pwsh, powershell]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: 설치
+        run: irm "${{ inputs.origin }}/install.ps1" | iex
+      - name: 실행 · 서버 호출 · PATH
+        run: |
+          $exe = Join-Path $env:LOCALAPPDATA 'podroom\bin\podroom.exe'
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'version 실패' }
+          $env:PODROOM_API_KEY = 'prk_invalid'
+          $out = (& $exe whoami 2>&1 | Out-String)
+          Write-Host $out
+          if ($out -notmatch 'API') { throw '서버 호출 실패' }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($userPath -notlike '*podroom\bin*') { throw 'PATH 미등록' }
+          & $exe update
+          if ($LASTEXITCODE -ne 0) { throw 'update 실패' }

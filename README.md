@@ -13,7 +13,14 @@
 
 - REST API: `/api/v1/*` (`src/app/api/v1`)
 - MCP: `/api/mcp` — 무상태 Streamable HTTP, 도구 정의는 `src/server/mcp.ts`
-- CLI: npm 패키지 `podroom` (`packages/podroom`, 의존성 없음). 배포: `cd packages/podroom && npm publish`
+- CLI: `packages/podroom/bin/podroom.mjs` 파일 하나가 원본이고 두 길로 나간다(의존성 없음)
+  - 단일 실행 파일(Node 불필요): `curl -fsSL https://podroom.now/install.sh | sh` · Windows `irm https://podroom.now/install.ps1 | iex` · 업데이트 `podroom update`
+  - npm 패키지 `podroom`: `cd packages/podroom && npm publish` (계정 2단계 인증이 보안 키라 맥 앞에서 승인)
+- CLI 릴리스 순서: ① `packages/podroom/package.json`과 `podroom.mjs`의 `VERSION`을 같이 올린다 ② `pnpm release:cli --env ../podcast-room/.env.worker` — Bun으로 7개 플랫폼을 묶어 R2 `cli/<버전>/`에 올리고 `cli/latest.json`을 마지막에 바꾼다(같은 버전 재배포는 거부) ③ `gh workflow run cli-install.yml`로 Windows · Intel mac · Linux 실제 설치를 확인한다 ④ npm publish
+  - 설치 스크립트 본문은 `src/server/cli-release.ts`, 플랫폼 목록은 `src/shared/cli-release.ts`
+  - mac 실행 파일은 공증하지 않는다(Developer ID 인증서 없음). `curl`·`podroom update`로 받으면 격리 속성이 안 붙어 실행되지만 브라우저로 받으면 Gatekeeper가 막는다 — 다운로드 링크를 화면에 걸지 않는다
+  - Alpine(musl)은 `apk add libstdc++ libgcc`가 있어야 실행된다(설치 스크립트가 안내)
+  - R2 Lifecycle Rule을 걸 때 `cli/` prefix는 만료 대상에서 뺀다
 - 운영자용 `pnpm ops`(`cli/`)는 저장소 키를 직접 쥔 별개 도구다(pull · clean · selftest)
 - 녹화 시작·정지는 세 입구에 넣지 않는다(참가자가 모르는 채 녹화되는 것을 막는다)
 - 검증: 격리 환경으로 띄운 로컬 서버에 `pnpm verify:api --url http://localhost:3299` (서버와 같은 `STORAGE`·`DB`·`LOCAL_*` 환경값 필요)
