@@ -216,8 +216,9 @@ export async function upsertGoogleUser(input: {
 
   if (existing) {
     const nextAdmin = existing.isAdmin || Boolean(input.forceAdmin) || isAdminByEnv ? 1 : 0;
+    // 신청 없이 바로 쓴다: 대기(pending)였던 계정도 로그인하면 승인. 운영자가 거절(rejected)한 계정만 막는다.
     const nextStatus: UserStatus =
-      nextAdmin || input.forceApproved ? 'approved' : existing.status;
+      nextAdmin || input.forceApproved || existing.status === 'pending' ? 'approved' : existing.status;
     const nextApprovedAt =
       nextStatus === 'approved' ? (existing.approvedAtMs ?? now) : existing.approvedAtMs;
     const { results } = await getDb().query<UserRow>(
@@ -232,7 +233,8 @@ export async function upsertGoogleUser(input: {
 
   const id = `u_${randomBytes(8).toString('hex')}`;
   const isAdmin = Boolean(input.forceAdmin) || isAdminByEnv ? 1 : 0;
-  const status: UserStatus = isAdmin || input.forceApproved ? 'approved' : 'pending';
+  // 신청·승인 단계 없이 가입 즉시 진행자로 쓴다(2026-12-03).
+  const status: UserStatus = 'approved';
   const approvedAt = status === 'approved' ? now : null;
   const { results } = await getDb().query<UserRow>(
     `INSERT INTO users (id, google_sub, email, name, picture, status, is_admin, created_at_ms, approved_at_ms)

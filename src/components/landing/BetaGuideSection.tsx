@@ -86,7 +86,7 @@ export function BetaGuideSection({ user }: BetaGuideSectionProps) {
                   다음 녹화는 Zoom 대신, OnAir 링크 하나만 보내보세요.
                 </h2>
                 <p className="mt-2 text-sm text-zinc-400 break-keep">
-                  30초 신청서만 남기시면 확인 후 순차 승인해 드리며, 게스트는 로그인 없이 링크로 바로 입장합니다.
+                  Google 로그인 한 번이면 바로 회차를 만들 수 있고, 게스트는 로그인 없이 링크로 바로 입장합니다.
                 </p>
               </div>
 
@@ -104,7 +104,7 @@ export function BetaGuideSection({ user }: BetaGuideSectionProps) {
                   className="studio-shimmer-btn relative inline-flex h-12 shrink-0 items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-[#F4F4F6] px-6 text-sm font-semibold text-[#09090B] shadow-[0_1px_0_rgba(255,255,255,0.25)] transition-[background-color,transform] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                 >
                   <GoogleMark />
-                  <span>Google로 베타 신청하기</span>
+                  <span>Google로 바로 시작하기</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
               )}

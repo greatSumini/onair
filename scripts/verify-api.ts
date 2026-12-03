@@ -65,11 +65,15 @@ async function main(): Promise<void> {
   const hostCookie = await devLogin(`api-host-${stamp}@sec.local`);
   const otherCookie = await devLogin(`api-other-${stamp}@sec.local`);
   const adminCookie = await devLogin(`api-admin-${stamp}@sec.local`, { asAdmin: true });
-  const pendingCookie = await devLogin(`api-pending-${stamp}@sec.local`, { approved: false });
+  // 신청 없이 가입 즉시 진행자가 되므로, 막히는 계정은 운영자가 거절(rejected)한 계정뿐이다
+  const blockedEmail = `api-blocked-${stamp}@sec.local`;
+  const pendingCookie = await devLogin(blockedEmail, { approved: false });
+  const blockedMe = (await (await web(pendingCookie, 'GET', '/api/auth/me')).json()) as { user: { id: string } };
+  assert.equal((await web(adminCookie, 'POST', `/api/admin/applications/${blockedMe.user.id}`, { action: 'reject' })).status, 200);
 
   // ── 키 발급 ──
   assert.equal((await web(pendingCookie, 'POST', '/api/keys', { name: 'x' })).status, 403);
-  pass('[keys] 미승인 계정은 키를 만들 수 없다 (403)');
+  pass('[keys] 거절된 계정은 키를 만들 수 없다 (403)');
   assert.equal((await web(hostCookie, 'POST', '/api/keys', { name: '' })).status, 400);
   const createdRes = await web(hostCookie, 'POST', '/api/keys', { name: '검증용' });
   assert.equal(createdRes.status, 200);

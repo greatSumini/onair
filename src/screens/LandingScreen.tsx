@@ -21,15 +21,15 @@ import type { MeResponse, UserStatus } from '@/shared/types';
 
 const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
   approved: {
-    label: '호스트 승인 완료',
+    label: '진행자 계정',
     tone: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
   },
   pending: {
-    label: '베타 신청·검토 중',
+    label: '진행자 계정',
     tone: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
   },
   rejected: {
-    label: '베타 승인 보류',
+    label: '이용 제한',
     tone: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-300',
   },
 };
@@ -101,7 +101,7 @@ export function LandingScreen(): ReactNode {
                     className="studio-shimmer-btn relative inline-flex h-11 items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-[#F4F4F6] px-5 text-sm font-semibold text-[#09090B] shadow-[0_1px_0_rgba(255,255,255,0.28)] transition-[background-color,transform] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                   >
                     <GoogleMark />
-                    <span>Google로 베타 신청하기</span>
+                    <span>Google로 바로 시작하기</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 )}

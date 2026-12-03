@@ -55,7 +55,7 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
   let downloadedFilesCount = 0;
 
   try {
-    // 1. 진행자 컨텍스트: 랜딩 캡처 → dev-login(pending) → 베타 신청서 제출
+    // 1. 진행자 컨텍스트: 랜딩 캡처 → dev-login(신청·승인 없이 바로 진행자)
     const hostContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const host = await hostContext.newPage();
     host.on('console', (m) => consoleLines.push(`[${NAMES[0]}] ${m.type()}: ${m.text()}`));
@@ -72,35 +72,10 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
     });
     if (!devLoginRes.ok()) throw new Error(`진행자 dev-login 실패 (${devLoginRes.status()}): ${await devLoginRes.text()}`);
     const { user: hostUser } = (await devLoginRes.json()) as DevLoginResponse;
+    if (hostUser.status !== 'approved') throw new Error(`새 계정이 바로 진행자가 되지 않았습니다 (${hostUser.status})`);
+    log(`새 계정 바로 사용 가능 (${hostUser.id})`);
 
-    await host.goto(`${baseUrl}/dashboard`);
-    await host.getByTestId('beta-channel').waitFor({ timeout: 15_000 });
-    await host.getByTestId('beta-channel').fill(`AI 해자를 찾아서 (${stamp})`);
-    await host.getByTestId('beta-people').selectOption('3');
-    await host.getByTestId('beta-note').fill('오픈베타 자동 검증 신청서입니다.');
-    await host.getByTestId('beta-submit').click();
-    await host.getByTestId('beta-pending').waitFor({ timeout: 15_000 });
-    await host.screenshot({ path: join(evidenceDir, '2-beta-pending.png') });
-    log(`베타 신청 제출 완료 (${hostUser.id})`);
-
-    // 2. 운영자 컨텍스트: /admin에서 승인
-    const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const adminPage = await adminContext.newPage();
-    const adminLoginRes = await adminPage.request.post(`${baseUrl}/api/auth/dev-login`, {
-      data: { email: 'admin@onair.local', name: '운영자', asAdmin: true },
-    });
-    if (!adminLoginRes.ok()) throw new Error(`운영자 dev-login 실패 (${adminLoginRes.status()})`);
-
-    await adminPage.goto(`${baseUrl}/admin`);
-    const approveBtn = adminPage.getByTestId(`approve-${hostUser.id}`);
-    await approveBtn.waitFor({ timeout: 15_000 });
-    await adminPage.screenshot({ path: join(evidenceDir, '3-admin.png') });
-    await approveBtn.click();
-    await adminPage.waitForTimeout(600);
-    await adminContext.close();
-    log('어드민 승인 완료');
-
-    // 3. 승인된 진행자: /dashboard에서 회차 생성 → 진행자 입장 + 게스트 초대 링크 획득
+    // 2. 진행자: /dashboard에서 회차 생성 → 진행자 입장 + 게스트 초대 링크 획득
     await host.goto(`${baseUrl}/dashboard`);
     await host.getByTestId('episode-name').waitFor({ timeout: 15_000 });
     await host.getByTestId('episode-name').fill(`selftest ${stamp}`);

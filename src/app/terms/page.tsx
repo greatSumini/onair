@@ -7,7 +7,7 @@ import { TopBar } from '@/components/ui/TopBar';
 export const metadata: Metadata = {
   title: '이용약관 — OnAir',
   description:
-    'OnAir 오픈베타 서비스 이용약관 — 승인제 이용 한도, 참가자 녹화 동의 의무, 금지 행위, 보관 만료 및 백업 책임 안내.',
+    'OnAir 오픈베타 서비스 이용약관 — 이용 한도, 참가자 녹화 동의 의무, 금지 행위, 보관 만료 및 백업 책임 안내.',
 };
 
 export default function TermsPage() {
@@ -41,7 +41,7 @@ export default function TermsPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <Scale className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.0 · 시행일 2026-12-01</span>
+            <span>v1.1 · 시행일 2026-12-03</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">이용약관</h1>
           <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">
@@ -59,32 +59,32 @@ export default function TermsPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.0</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.1</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
-                <dd className="mt-1 font-mono text-zinc-100">2026-12-01</dd>
+                <dd className="mt-1 font-mono text-zinc-100">2026-12-03</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">운영 형태</dt>
-                <dd className="mt-1 text-zinc-100">승인제 오픈베타</dd>
+                <dd className="mt-1 text-zinc-100">오픈베타 (가입 즉시 이용)</dd>
               </div>
             </dl>
           </section>
 
-          {/* 2. 오픈베타 성격 및 승인제 이용 한도 */}
+          {/* 2. 오픈베타 성격 및 이용 한도 */}
           <section className="rounded-2xl border border-white/[0.08] bg-[#141418] p-6">
             <h2 className="text-base font-semibold tracking-tight text-zinc-100">
-              2. 오픈베타 성격 및 승인제 이용 한도
+              2. 오픈베타 성격 및 이용 한도
             </h2>
             <ul className="mt-3 list-disc space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-300 break-keep">
               <li>
-                <strong className="font-medium text-zinc-100">승인제 운영:</strong> 서비스는 오픈베타 기간 동안 신청서를
-                제출하고 운영자 승인을 받은 Google 계정에 한해 진행자(호스트) 권한을 부여합니다. 운영 정책에 따라
-                신청이 보류되거나 승인이 취소될 수 있습니다.
+                <strong className="font-medium text-zinc-100">가입 즉시 이용:</strong> 서비스는 오픈베타 기간 동안 Google
+                계정으로 로그인한 이용자에게 별도 신청·승인 절차 없이 진행자(호스트) 권한을 부여합니다. 약관 위반 등
+                운영 정책에 따라 이용이 제한될 수 있습니다.
               </li>
               <li>
-                <strong className="font-medium text-zinc-100">이용 한도:</strong> 승인된 진행자는 월간 회차 생성 한도(기본
+                <strong className="font-medium text-zinc-100">이용 한도:</strong> 진행자는 월간 회차 생성 한도(기본
                 월 10회, 베타 운영 상황에 따라 조정 가능) 및 <strong className="font-medium text-zinc-100">회차당 최대 4명</strong>
                 (진행자 포함) 한도 내에서 회차를 운영할 수 있습니다.
               </li>
@@ -125,7 +125,7 @@ export default function TermsPage() {
             <h2 className="text-base font-semibold tracking-tight text-zinc-100">4. 금지 행위</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-400 break-keep">
               이용자는 서비스를 이용하면서 아래 행위를 해서는 안 됩니다. 위반이 확인되는 경우 운영자는 사전 통지 없이
-              승인 취소, 이용 제한, 회차 차단 또는 관련 파일 삭제 조치를 취할 수 있습니다.
+              이용 제한, 회차 차단 또는 관련 파일 삭제 조치를 취할 수 있습니다.
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 break-keep">
               <li>참가자의 사전 동의 없는 무단·불법 녹화, 도청 또는 사생활 침해 행위</li>
@@ -209,7 +209,7 @@ export default function TermsPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">OnAir · 이용약관 v1.0</span>
+          <span className="font-mono text-zinc-400">OnAir · 이용약관 v1.1</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈
