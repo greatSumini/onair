@@ -14,6 +14,7 @@ import {
 } from '@/server/auth';
 import { trackServerEvent } from '@/server/analytics';
 import { upsertGoogleUser } from '@/server/db';
+import { linkGuestOrigin } from '@/server/guest-origin';
 import { finishCalendarConnect } from '@/server/service';
 import { HttpError, json } from '@/server/http';
 import { safeEqual } from '@/server/token';
@@ -95,6 +96,9 @@ export async function GET(request: Request): Promise<Response> {
     });
     headers.append('set-cookie', clearOAuth);
     headers.append('set-cookie', buildSetCookieHeader(SESSION_COOKIE_NAME, sessionToken));
+    // 게스트로 먼저 써 본 브라우저에서 새로 가입했으면 그 참여를 계정에 잇는다(OKR O2)
+    const clearGuestOrigin = await linkGuestOrigin(request, user);
+    if (clearGuestOrigin) headers.append('set-cookie', clearGuestOrigin);
 
     return new Response(null, { status: 302, headers });
   } catch (error) {

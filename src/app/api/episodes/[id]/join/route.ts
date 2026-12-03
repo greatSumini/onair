@@ -5,6 +5,7 @@ import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import { loadEnv } from '@/server/env';
 import { getEpisode, listParticipants, registerParticipant } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, resolveEpisodeRole } from '@/server/http';
+import { guestOriginCookie } from '@/server/guest-origin';
 import { getStorage } from '@/server/storage';
 import {
   signParticipantToken,
@@ -114,13 +115,21 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       expMs: Date.now() + PARTICIPANT_TOKEN_TTL_MS,
     });
 
-    return json<JoinResponse>({
-      role,
-      episode,
-      participantId,
-      participantToken,
-      livekitUrl: env.livekit.url,
-      livekitToken: await accessToken.toJwt(),
-    });
+    // 게스트 첫 참여를 쿠키에 남긴다 — 같은 브라우저로 가입하면 콜백이 계정에 잇는다(OKR O2, guest-origin.ts)
+    const originCookie =
+      role === 'guest' ? guestOriginCookie(request, { episodeId: id, participantId, joinedAtMs: Date.now() }) : null;
+
+    return json<JoinResponse>(
+      {
+        role,
+        episode,
+        participantId,
+        participantToken,
+        livekitUrl: env.livekit.url,
+        livekitToken: await accessToken.toJwt(),
+      },
+      200,
+      originCookie ? { 'set-cookie': originCookie } : undefined,
+    );
   });
 }
