@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { identifyUser, resetAnalyticsUser } from '@/client/analytics';
+import { pick, useEnglish } from '@/client/display-lang';
 import { ApiCallError, api } from '@/client/api';
 import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
 import { CalendarConnectionCard } from '@/components/dashboard/CalendarConnectionCard';
@@ -53,6 +54,7 @@ export function DashboardScreen(): React.ReactNode {
   const [rotateError, setRotateError] = useState<string | null>(null);
   const [rotateNotice, setRotateNotice] = useState<string | null>(null);
   const [calendarTarget, setCalendarTarget] = useState<{ id: string; name: string } | null>(null);
+  const L = pick(useEnglish());
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -466,7 +468,7 @@ export function DashboardScreen(): React.ReactNode {
                     className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-[#1C1C22] px-3.5 text-xs font-semibold whitespace-nowrap text-zinc-100 transition-colors hover:bg-[#26262E]"
                   >
                     <CalendarPlus className="h-3.5 w-3.5" />
-                    <span>캘린더에 추가</span>
+                    <span>{L('캘린더에 추가', 'Add to calendar')}</span>
                   </button>
                   <button
                     type="button"
@@ -598,7 +600,7 @@ export function DashboardScreen(): React.ReactNode {
                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-100"
                               >
                                 <CalendarPlus className="h-3.5 w-3.5" />
-                                <span>캘린더</span>
+                                <span>{L('캘린더', 'Calendar')}</span>
                               </button>
                               <button
                                 type="button"

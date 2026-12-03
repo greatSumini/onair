@@ -67,6 +67,8 @@ export interface CalendarConsentOptions {
   userId: string;
   loginHint: string;
   scope: string;
+  /** 동의 화면 언어(예: 'en' — 심사용 시연 영상) */
+  hl?: string;
 }
 
 export async function createGoogleAuthStart(
@@ -114,6 +116,7 @@ export async function createGoogleAuthStart(
     params.set('access_type', 'offline');
     params.set('include_granted_scopes', 'true');
     params.set('login_hint', calendar.loginHint);
+    if (calendar.hl) params.set('hl', calendar.hl);
   }
 
   return {

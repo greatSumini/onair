@@ -17,7 +17,7 @@ export async function GET(request: Request): Promise<Response> {
     const { authorizationUrl, stateCookieValue } = await createGoogleAuthStart(
       '/dashboard',
       resolveOrigin(request),
-      calendarConsentFor(user),
+      { ...calendarConsentFor(user), hl: new URL(request.url).searchParams.get('hl') === 'en' ? 'en' : undefined },
     );
     const headers = new Headers({ location: authorizationUrl, 'cache-control': 'no-store' });
     headers.append('set-cookie', buildSetCookieHeader(OAUTH_COOKIE_NAME, stateCookieValue, OAUTH_STATE_TTL_SEC));

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CalendarCheck, CalendarPlus, Download, ExternalLink, Loader2, X } from 'lucide-react';
 import { ApiCallError, api } from '@/client/api';
+import { pick, useEnglish } from '@/client/display-lang';
 import { CALENDAR_DEFAULT_MINUTES, CALENDAR_MAX_DAYS_AHEAD, CALENDAR_MAX_GUESTS } from '@/shared/calendar';
 import type { CalendarConnectionResponse, CalendarEventResponse } from '@/shared/types';
 
@@ -33,6 +34,7 @@ export interface CalendarEventModalProps {
 export function CalendarEventModal({ episode, onClose, onUnauthorized }: CalendarEventModalProps): React.ReactNode {
   const [start, setStart] = useState(() => toLocalInput(nextHourMs()));
   const [duration, setDuration] = useState(CALENDAR_DEFAULT_MINUTES);
+  const L = pick(useEnglish());
   const [busy, setBusy] = useState<'google' | 'ics' | 'sync' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connection, setConnection] = useState<CalendarConnectionResponse | null>(null);
@@ -53,7 +55,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
 
   const request = async (sync = false) => {
     const startMs = new Date(start).getTime();
-    if (!Number.isFinite(startMs)) throw new Error('시작 시각을 골라 주세요');
+    if (!Number.isFinite(startMs)) throw new Error(L('시작 시각을 골라 주세요', 'Pick a start time'));
     return api.calendarEvent(episode.id, {
       startAt: new Date(startMs).toISOString(),
       durationMinutes: duration,
@@ -64,7 +66,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
   const syncToGoogle = async () => {
     if (busy) return;
     if (invite && guestEmails().length === 0) {
-      setError('초대 메일을 받을 게스트 이메일을 적어 주세요');
+      setError(L('초대 메일을 받을 게스트 이메일을 적어 주세요', 'Enter the guest emails to invite'));
       return;
     }
     setBusy('sync');
@@ -87,7 +89,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
       onUnauthorized(err);
       return;
     }
-    setError(err instanceof Error ? err.message : '일정을 만들지 못했습니다.');
+    setError(err instanceof Error ? err.message : L('일정을 만들지 못했습니다.', 'Could not create the event.'));
   };
 
   const openGoogle = async () => {
@@ -147,12 +149,12 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
           <div className="flex items-center gap-2.5">
             <CalendarPlus className="h-4 w-4 shrink-0 text-zinc-300" />
             <h2 id="calendar-event-title" className="text-sm font-semibold text-zinc-100">
-              캘린더에 추가
+              {L('캘린더에 추가', 'Add to calendar')}
             </h2>
           </div>
           <button
             type="button"
-            aria-label="닫기"
+            aria-label={L('닫기', 'Close')}
             disabled={Boolean(busy)}
             onClick={onClose}
             className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-zinc-100 disabled:opacity-40"
@@ -169,7 +171,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
 
           <div className="grid grid-cols-[1fr_auto] gap-2.5">
             <label className="block text-xs font-medium text-zinc-300">
-              시작
+              {L('시작', 'Start')}
               <input
                 type="datetime-local"
                 data-testid="calendar-start"
@@ -181,7 +183,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
               />
             </label>
             <label className="block text-xs font-medium text-zinc-300">
-              길이
+              {L('길이', 'Duration')}
               <select
                 data-testid="calendar-duration"
                 value={duration}
@@ -190,7 +192,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
               >
                 {DURATIONS.map((m) => (
                   <option key={m} value={m}>
-                    {m < 60 ? `${m}분` : m % 60 === 0 ? `${m / 60}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`}
+                    {L(m < 60 ? `${m}분` : m % 60 === 0 ? `${m / 60}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`, m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} hr` : `${Math.floor(m / 60)} hr ${m % 60} min`)}
                   </option>
                 ))}
               </select>
@@ -208,9 +210,9 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
                   className="mt-0.5 accent-zinc-100"
                 />
                 <span>
-                  게스트에게 Google 초대 메일 보내기
+                  {L('게스트에게 Google 초대 메일 보내기', 'Send Google Calendar invites to guests')}
                   <span className="mt-0.5 block text-[11px] text-zinc-500">
-                    {connection.googleEmail} 이름으로 Google이 초대 메일을 보냅니다
+                    {L(`${connection.googleEmail} 이름으로 Google이 초대 메일을 보냅니다`, `Google sends the invite from ${connection.googleEmail}`)}
                   </span>
                 </span>
               </label>
@@ -220,7 +222,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
                   data-testid="calendar-guests"
                   value={guests}
                   onChange={(e) => setGuests(e.target.value)}
-                  placeholder="guest@example.com, 다른 게스트도 쉼표로"
+                  placeholder={L('guest@example.com, 다른 게스트도 쉼표로', 'guest@example.com, separate more with commas')}
                   className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#141418] px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white/[0.25] focus:outline-none"
                 />
               )}
@@ -228,8 +230,10 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
           )}
 
           <p className="text-xs leading-relaxed text-zinc-400">
-            일정 본문에 게스트 초대 링크가 들어갑니다. 이 링크는 일정이 끝나고 하루 뒤까지 열립니다. 게스트 링크를
-            재발급하면 일정에 넣은 링크도 함께 막힙니다.
+            {L(
+              '일정 본문에 게스트 초대 링크가 들어갑니다. 이 링크는 일정이 끝나고 하루 뒤까지 열립니다. 게스트 링크를 재발급하면 일정에 넣은 링크도 함께 막힙니다.',
+              'The event description includes the guest join link. It stays valid until one day after the event ends. Rotating the guest link also disables the link in the event.',
+            )}
           </p>
 
           {error && (
@@ -246,20 +250,22 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
             >
               <span className="flex items-center gap-2">
                 <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                {synced.invitedCount > 0 ? `내 캘린더에 넣고 ${synced.invitedCount}명에게 초대 메일을 보냈어요` : '내 캘린더에 넣었어요'}
+                {synced.invitedCount > 0
+                  ? L(`내 캘린더에 넣고 ${synced.invitedCount}명에게 초대 메일을 보냈어요`, `Added to your calendar and invited ${synced.invitedCount} guest(s)`)
+                  : L('내 캘린더에 넣었어요', 'Added to your calendar')}
               </span>
               <a href={synced.htmlLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-emerald-100 hover:underline">
-                Google에서 보기 <ExternalLink className="h-3 w-3" />
+                {L('Google에서 보기', 'Open in Google Calendar')} <ExternalLink className="h-3 w-3" />
               </a>
             </div>
           )}
 
           {connection?.available && !connection.connected && (
             <p className="text-[11px] text-zinc-500">
-              <a href="/api/calendar/connect" className="font-medium text-zinc-300 underline-offset-2 hover:underline">
-                Google 캘린더를 연결
+              <a href={L('/api/calendar/connect', '/api/calendar/connect?hl=en')} className="font-medium text-zinc-300 underline-offset-2 hover:underline">
+                {L('Google 캘린더를 연결', 'Connect Google Calendar')}
               </a>
-              하면 저장 버튼 없이 바로 넣고 게스트 초대 메일까지 보낼 수 있어요.
+              {L('하면 저장 버튼 없이 바로 넣고 게스트 초대 메일까지 보낼 수 있어요.', ' to add events directly and send guest invites.')}
             </p>
           )}
 
@@ -272,7 +278,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] disabled:opacity-45"
             >
               {busy === 'ics' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              <span>.ics 받기 (Apple · Outlook)</span>
+              <span>{L('.ics 받기 (Apple · Outlook)', 'Download .ics (Apple · Outlook)')}</span>
             </button>
             {connection?.connected ? (
               <button
@@ -283,7 +289,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4F4F6] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
               >
                 {busy === 'sync' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarCheck className="h-3.5 w-3.5" />}
-                <span>{synced ? '다시 넣기 (일정 고치기)' : '내 Google 캘린더에 바로 넣기'}</span>
+                <span>{synced ? L('다시 넣기 (일정 고치기)', 'Update event') : L('내 Google 캘린더에 바로 넣기', 'Add to my Google Calendar')}</span>
               </button>
             ) : (
               <button
@@ -294,7 +300,7 @@ export function CalendarEventModal({ episode, onClose, onUnauthorized }: Calenda
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4F4F6] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-white disabled:opacity-50"
               >
                 {busy === 'google' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarPlus className="h-3.5 w-3.5" />}
-                <span>Google 캘린더에 추가</span>
+                <span>{L('Google 캘린더에 추가', 'Open in Google Calendar')}</span>
               </button>
             )}
           </div>
