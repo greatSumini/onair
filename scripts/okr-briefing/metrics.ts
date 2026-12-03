@@ -15,8 +15,8 @@ export const COHORT_DAYS = 28;
 export const ELLIS_MIN_N = 20;
 export const TREND_DAYS = 14;
 export const MONTHLY_LIMIT = 10;
-/** 게스트 → 가입 연결 기록을 남기기 시작한 날(guest-origin.ts 배포일). 이전 게스트·가입자는 O2에서 뺀다 */
-export const GUEST_TRACKING_START = '2026-12-03';
+/** 게스트 → 가입 연결 기록을 남기기 시작한 시각(guest-origin.ts 배포). 이전 게스트·가입자는 O2에서 뺀다 — 날짜 단위로 자르면 배포 전 가입자가 '게스트 출신 아님'으로 잡힌다 */
+export const GUEST_TRACKING_START = '2026-12-03T21:40:00+09:00';
 /** O2-KR1 판정 기간: 게스트 참여 후 이 안에 가입 */
 export const GUEST_SIGNUP_WINDOW_DAYS = 30;
 
@@ -121,7 +121,8 @@ export function buildDashboard(raw: RawData): Dashboard {
   const ellisRate = ellis.length ? very / ellis.length : 0;
 
   // ── O2 게스트 → 가입 ──
-  const trackingStartMs = Date.parse(`${GUEST_TRACKING_START}T00:00:00+09:00`);
+  const trackingStartMs = Date.parse(GUEST_TRACKING_START);
+  const trackingLabel = GUEST_TRACKING_START.slice(5, 10).replace('-', '/');
   const trackedGuests = raw.episodes.flatMap((e) =>
     e.participants.filter((p) => p.role === 'guest' && p.joinedAtMs >= trackingStartMs).map((p) => ({ ...p, episodeId: e.id })),
   );
@@ -186,7 +187,7 @@ export function buildDashboard(raw: RawData): Dashboard {
           value: trackedGuests.length ? `${pct(convertedGuests.length, trackedGuests.length)}%` : '—',
           count: `${convertedGuests.length}/${trackedGuests.length}명`,
           goal: '목표 15%',
-          note: `${GUEST_TRACKING_START.slice(5).replace('-', '/')}부터 게스트 참여(회차마다 1명) 중 ${GUEST_SIGNUP_WINDOW_DAYS}일 안에 같은 브라우저로 가입`,
+          note: `${trackingLabel} 배포 이후 게스트 참여(회차마다 1명) 중 ${GUEST_SIGNUP_WINDOW_DAYS}일 안에 같은 브라우저로 가입`,
           pct: trackedGuests.length ? guestRate / 0.15 : null,
           status: trackedGuests.length ? statusOf(guestRate / 0.15) : 'pending',
         },
@@ -196,7 +197,7 @@ export function buildDashboard(raw: RawData): Dashboard {
           value: trackedSignups.length ? `${pct(fromGuest.length, trackedSignups.length)}%` : '—',
           count: `${fromGuest.length}/${trackedSignups.length}명`,
           goal: '목표 30%',
-          note: `${GUEST_TRACKING_START.slice(5).replace('-', '/')} 이후 · 최근 ${COHORT_DAYS}일 가입자 중 게스트로 먼저 써 본 사람`,
+          note: `${trackingLabel} 배포 이후 · 최근 ${COHORT_DAYS}일 가입자 중 게스트로 먼저 써 본 사람`,
           pct: trackedSignups.length ? fromGuestRate / 0.3 : null,
           status: trackedSignups.length ? statusOf(fromGuestRate / 0.3) : 'pending',
         },
