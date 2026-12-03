@@ -31,7 +31,7 @@ const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
   },
 };
 
-const HERO_SPECS = ['화자별 WAV 오디오', '각자 1080p 원본 영상', '4초마다 실시간 백업', '박수 없이 자동 싱크'] as const;
+const HERO_SPECS = ['사람별 캠·화면·음성 원본', '실시간 전사·AI 비서', 'MCP·CLI·API', '게스트 설치·가입 없음'] as const;
 
 export function LandingScreen(): ReactNode {
   const me = useMe();
@@ -58,8 +58,8 @@ export function LandingScreen(): ReactNode {
                 온라인 미팅 도구
               </h1>
 
-              <p className="mt-3.5 max-w-[540px] text-[15px] leading-relaxed text-zinc-400 break-keep sm:text-[17px]">
-                게스트는 설치·가입 없이 링크 하나로 입장. 와이파이가 불안정해도 각자 원본 소스를 따로 녹화해, 편집 타임라인에 바로 올릴 폴더로 드립니다.
+              <p className="mt-3.5 max-w-[600px] text-[15px] leading-relaxed text-zinc-400 break-keep sm:text-[17px]">
+                사람마다 캠·공유 화면·목소리를 원본 그대로 따로 남기고, 회의 중엔 실시간 전사와 AI 비서가 돕습니다. 모든 기록은 MCP·CLI·API로 바로 꺼내 씁니다.
               </p>
 
               {/* 주요 CTA */}
