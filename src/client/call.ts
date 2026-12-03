@@ -4,13 +4,31 @@ import {
   Room,
   RoomEvent,
   Track,
+  VideoPresets,
+  VideoQuality,
   type LocalTrackPublication,
   type Participant,
   type RemoteTrack,
+  type RemoteTrackPublication,
   type TrackPublication,
 } from 'livekit-client';
 import { SIGNAL_TOPIC, decodeSignal, encodeSignal, type Signal } from '@/shared/signals';
 import type { Role } from '@/shared/types';
+
+/**
+ * 카메라 simulcast 층: 180p · 540p · 원본(1080p). 기본값(180p · 360p)보다 가운데 층을 올려 미리보기 화질을 지킨다.
+ * 녹화 파일은 각자 브라우저에서 원본 트랙으로 따로 만들므로 이 층과 무관하다.
+ */
+const CAM_SIMULCAST_LAYERS = [VideoPresets.h180, VideoPresets.h540];
+
+/**
+ * 상대 카메라는 가운데 층(540p, 약 0.8Mbps)으로만 받는다. 원본 층(약 3Mbps)을 받으면 LiveKit 다운로드가
+ * 참가자 수의 제곱으로 늘어 무료 한도(월 50GB)를 4인 1시간 녹화 4회 정도에 다 쓴다.
+ * 화면 공유는 글자를 읽어야 하므로 원래 화질로 받는다.
+ */
+function capRemoteCamera(publication: RemoteTrackPublication): void {
+  if (publication.source === Track.Source.Camera) publication.setVideoQuality(VideoQuality.MEDIUM);
+}
 
 export interface Peer {
   /** 참가자 id (LiveKit identity) */
@@ -114,7 +132,7 @@ function toPeer(participant: Participant, isLocal: boolean): Peer {
  * - 참가자 입장·퇴장, 트랙 구독·해제·mute, 말하는 사람 변화마다 onPeersChange를 부른다.
  * - SIGNAL_TOPIC 데이터 메시지는 decodeSignal로 풀어 onSignal에 넘긴다(풀리지 않으면 버린다).
  * - 끊기면 LiveKit이 재연결하는 동안 'reconnecting', 포기하면 'disconnected'.
- * - adaptiveStream·dynacast를 켠다.
+ * - adaptiveStream은 끄고 dynacast를 켠다. 상대 카메라는 540p 층으로 받는다(capRemoteCamera).
  */
 export async function connectCall(options: CallOptions): Promise<Call> {
   const room = new Room({
@@ -191,7 +209,8 @@ export async function connectCall(options: CallOptions): Promise<Call> {
   room
     .on(RoomEvent.ConnectionStateChanged, (state) => options.onConnectionChange(toCallState(state)))
     .on(RoomEvent.Disconnected, () => cleanup())
-    .on(RoomEvent.TrackSubscribed, (track) => {
+    .on(RoomEvent.TrackSubscribed, (track, publication) => {
+      capRemoteCamera(publication);
       playRemoteAudio(track);
       emitPeers();
     })
@@ -239,7 +258,7 @@ export async function connectCall(options: CallOptions): Promise<Call> {
   async function publishOrReplace(
     track: MediaStreamTrack,
     source: Track.Source,
-    publishOptions: { simulcast?: boolean } = {},
+    publishOptions: { simulcast?: boolean; videoSimulcastLayers?: typeof CAM_SIMULCAST_LAYERS } = {},
   ): Promise<void> {
     const existing: LocalTrackPublication | undefined = local.getTrackPublication(source);
     if (existing?.track) {
@@ -275,7 +294,8 @@ export async function connectCall(options: CallOptions): Promise<Call> {
 
   return {
     publishMic: (track) => publishOrReplace(track, Track.Source.Microphone),
-    publishCam: (track) => publishOrReplace(track, Track.Source.Camera, { simulcast: true }),
+    publishCam: (track) =>
+      publishOrReplace(track, Track.Source.Camera, { simulcast: true, videoSimulcastLayers: CAM_SIMULCAST_LAYERS }),
 
     async publishScreen(video, audio) {
       const current = local.getTrackPublication(Track.Source.ScreenShare)?.track?.mediaStreamTrack;
