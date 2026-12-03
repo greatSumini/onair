@@ -15,6 +15,7 @@ import {
   ProblemsSection,
 } from '@/components/landing/HomeSections';
 import { LiveMeetingMock } from '@/components/landing/MeetingMocks';
+import { RotatingHeadline } from '@/components/landing/RotatingHeadline';
 import type { UserStatus } from '@/shared/types';
 
 const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
@@ -41,11 +42,7 @@ export function LandingScreen(): ReactNode {
     <>
       <ContactFab />
       <section className="mx-auto w-full max-w-[1080px] px-5 pt-14 pb-16 text-center sm:px-6 sm:pt-20">
-        <h1 className="text-[36px] leading-[1.15] font-bold tracking-tight text-zinc-50 break-keep sm:text-[56px]">
-          자동으로 기록되는
-          <br />
-          온라인 미팅
-        </h1>
+        <RotatingHeadline />
         <p className="mx-auto mt-5 max-w-[620px] text-[17px] leading-relaxed text-zinc-400 break-keep">
           링크 하나로 열고, 미팅하는 동안 AI가 받아 적고 거들어요. 녹화는 사람마다 원본 화질로 따로 남아요.
         </p>
