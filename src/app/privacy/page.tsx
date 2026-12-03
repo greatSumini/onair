@@ -7,7 +7,7 @@ import { TopBar } from '@/components/ui/TopBar';
 export const metadata: Metadata = {
   title: '개인정보처리방침 — OnAir',
   description:
-    'OnAir의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord, Microsoft, PostHog), 보관 기간 및 삭제 절차 안내.',
+    'OnAir의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord, Microsoft, PostHog, Sentry), 보관 기간 및 삭제 절차 안내.',
 };
 
 const PROCESSORS = [
@@ -50,6 +50,11 @@ const PROCESSORS = [
     name: 'PostHog, Inc. (PostHog Cloud US)',
     purpose: '기능 이용 흐름 분석(회차 생성·녹화·합치기·API 이용 등)과 서비스 개선',
     scope: '쿠키 식별자, 방문 페이지·클릭 이벤트, 로그인한 진행자의 내부 회원 번호와 기능 이용 기록(이메일·녹화 내용 제외)',
+  },
+  {
+    name: 'Functional Software, Inc. (Sentry, 미국 리전)',
+    purpose: '웹·API 오류 발생 시 원인 파악과 장애 대응 (녹화실 포함 전 화면, 오류가 날 때만 전송)',
+    scope: '오류 메시지·발생 위치, 요청 경로와 헤더(인증값 제외), 브라우저·기기 정보 (IP·쿠키·요청 본문·녹화 내용 제외)',
   },
 ] as const;
 
@@ -286,7 +291,7 @@ export default function PrivacyPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.0</span>
+          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.1</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈
