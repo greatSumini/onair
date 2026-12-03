@@ -115,14 +115,14 @@
   },
   {
    "name": "Analytics",
-   "note": "(GA4 · Clarity · PostHog)\n녹화실·결과·운영자 화면 제외",
+   "note": "(GA4 · Clarity · PostHog)",
    "zone": "external",
-   "deploy": "Google · Microsoft · PostHog",
+   "deploy": "SaaS",
    "direct": true
   },
   {
    "name": "Sentry",
-   "note": "(웹·API 오류, 브라우저 이벤트는 Server 터널 경유)\n새 이슈는 웹훅으로 Server → Discord",
+   "note": "(웹·API 오류 → Discord)",
    "zone": "external",
    "deploy": "Sentry"
   },
