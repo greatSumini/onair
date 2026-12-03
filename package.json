@@ -25,6 +25,7 @@
     "@hookform/resolvers": "^7.0.10",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@sentry/nextjs": "^11.22.0",
+    "@sentry/node": "11.22.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "jose": "^6.2.18",

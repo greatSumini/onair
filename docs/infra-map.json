@@ -65,7 +65,8 @@
    "deploy": "Mac mini",
    "to": [
     "D1 Gateway",
-    "Storage"
+    "Storage",
+    "Sentry"
    ],
    "risks": [
     "전원 · 인터넷 끊김 시 합치기 지연"

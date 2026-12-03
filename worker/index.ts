@@ -20,6 +20,7 @@ import {
 } from '@/server/jobs';
 import { getStorage } from '@/server/storage';
 import { dispatchAssembleFailedWebhook, dispatchAssembleSucceededWebhook } from '@/server/webhook';
+import { captureFatal, captureJobFailure, createLoopErrorReporter, initWorkerSentry, sendTestEvent } from './sentry';
 import { writeTranscriptFiles } from './transcript-files';
 import { uploadAssembledResult } from './upload-result';
 
@@ -238,6 +239,7 @@ export async function runWorkerOnce(options: WorkerOptions = {}): Promise<boolea
     if (updated) {
       const failedJob = await getAssembleJobById(job.id).catch(() => null);
       if (failedJob && failedJob.state === 'failed') {
+        captureJobFailure(error, job);
         try {
           const delivery = await dispatchAssembleFailedWebhook({
             storage: getStorage(),
@@ -303,14 +305,17 @@ export async function runWorkerLoop(options: WorkerOptions = {}): Promise<void> 
       console.warn(`[worker ${workerId}] 임시 폴더 정리 건너뜀:`, error instanceof Error ? error.message : error);
     }
     console.log(`[worker ${workerId}] 시작 (poll=${pollMs}ms)`);
+    const loopErrors = createLoopErrorReporter();
 
     while (!stopping) {
       try {
         const processed = await runWorkerOnce({ ...options, workerId, workRoot, signal: loopAbort.signal });
+        loopErrors.success();
         if (options.once) break;
         if (processed) continue;
       } catch (error) {
         console.error(`[worker ${workerId}] 루프 오류:`, error instanceof Error ? error.message : error);
+        loopErrors.failure(error);
         if (options.once) throw error;
       }
       if (stopping) break;
@@ -337,8 +342,16 @@ async function main(): Promise<void> {
       lease: { type: 'string', default: String(DEFAULT_LEASE_MS) },
       work: { type: 'string', default: '.worker-tmp' },
       'worker-id': { type: 'string' },
+      'sentry-test': { type: 'boolean', default: false },
     },
   });
+  const sentryOn = initWorkerSentry();
+  if (values['sentry-test']) {
+    const id = await sendTestEvent();
+    console.log(id ? `[worker] Sentry 시험 이벤트 전송: ${id}` : '[worker] Sentry DSN이 없어 보내지 않았습니다');
+    return;
+  }
+  if (!sentryOn) console.log('[worker] Sentry DSN 없음 — 오류를 Sentry로 보내지 않습니다');
   const opts: WorkerOptions = {
     once: values.once,
     pollMs: Number(values.poll),
@@ -355,8 +368,9 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     console.error(error instanceof Error ? error.message : error);
+    await captureFatal(error);
     process.exitCode = 1;
   });
 }
