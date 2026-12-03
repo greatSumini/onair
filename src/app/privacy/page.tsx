@@ -7,7 +7,7 @@ import { TopBar } from '@/components/ui/TopBar';
 export const metadata: Metadata = {
   title: '개인정보처리방침 — OnAir',
   description:
-    'OnAir의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord), 보관 기간 및 삭제 절차 안내.',
+    'OnAir의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Discord, Microsoft, PostHog), 보관 기간 및 삭제 절차 안내.',
 };
 
 const PROCESSORS = [
@@ -35,6 +35,21 @@ const PROCESSORS = [
     name: 'Discord, Inc. (Discord Webhook)',
     purpose: '오픈베타 신청 접수 시 운영자 검토용 알림 전송',
     scope: '신청자 이메일, 채널명, 예정 인원, 녹화 주기, 신청 메모',
+  },
+  {
+    name: 'Google LLC (Google Analytics 4)',
+    purpose: '방문 경로·페이지 조회 통계 분석 (녹화실·결과 화면 제외)',
+    scope: '쿠키 식별자, 방문 페이지·유입 경로, 브라우저·기기 정보, 대략적 지역, 로그인한 진행자의 내부 회원 번호',
+  },
+  {
+    name: 'Microsoft Corporation (Microsoft Clarity)',
+    purpose: '화면 사용성 개선을 위한 클릭·스크롤 히트맵과 세션 재생 (녹화실·결과 화면 제외, API 키·웹훅 설정 영역은 가림 처리)',
+    scope: '쿠키 식별자, 클릭·스크롤·화면 이동 기록, 브라우저·기기 정보, 로그인한 진행자의 내부 회원 번호',
+  },
+  {
+    name: 'PostHog, Inc. (PostHog Cloud US)',
+    purpose: '기능 이용 흐름 분석(회차 생성·녹화·합치기·API 이용 등)과 서비스 개선',
+    scope: '쿠키 식별자, 방문 페이지·클릭 이벤트, 로그인한 진행자의 내부 회원 번호와 기능 이용 기록(이메일·녹화 내용 제외)',
   },
 ] as const;
 
@@ -69,7 +84,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.0 · 시행일 2026-12-01</span>
+            <span>v1.1 · 시행일 2026-12-03</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
             개인정보처리방침
@@ -88,11 +103,11 @@ export default function PrivacyPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.0</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.1</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
-                <dd className="mt-1 font-mono text-zinc-100">2026-12-01</dd>
+                <dd className="mt-1 font-mono text-zinc-100">2026-12-03</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">적용 서비스</dt>
@@ -151,6 +166,16 @@ export default function PrivacyPage() {
                   상태 검증 쿠키, 비정상 요청 차단 및 장애 대응을 위한 접속 IP·요청 시각·오류 로그.
                 </p>
               </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">이용 행태 정보 (분석 쿠키)</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  랜딩·대시보드·문서·약관 화면에서 방문 페이지, 유입 경로, 클릭·스크롤 기록, 브라우저·기기 정보를 분석
+                  쿠키로 수집합니다. 로그인한 진행자는 이메일이 아닌 내부 회원 번호로만 구분합니다.{' '}
+                  <span className="text-zinc-200">녹화실과 결과 화면에서는 수집하지 않으며</span>, 게스트 참가자의 이용
+                  행태는 수집하지 않습니다. 브라우저 설정에서 쿠키를 차단하거나 추적 차단 기능을 켜면 수집을 거부할 수
+                  있고, 거부해도 서비스 이용에는 제한이 없습니다.
+                </p>
+              </li>
             </ul>
           </section>
 
@@ -163,6 +188,7 @@ export default function PrivacyPage() {
               <li>회차 생성·소유권 검증, 월간 이용 한도 확인, 게스트 초대 링크 및 참가자 업로드 권한 검증</li>
               <li>녹화실 실시간 통화 연결, 참가자별 원본 조각 저장, 0초 싱크 합치기 처리 및 결과 폴더 전달</li>
               <li>무단 접근·악용 방지, 서비스 안정성 모니터링, 오류 대응 및 이용자 문의·삭제 요청 처리</li>
+              <li>방문 경로·기능 이용 흐름 통계 분석을 통한 화면 사용성 및 서비스 개선 (광고 목적 사용 없음)</li>
             </ul>
             <p className="mt-4 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5 text-xs leading-relaxed text-zinc-400 break-keep">
               서비스는 Google API를 통해 수신한 사용자 정보를 광고, 제3자 판매 또는 AI 모델 학습에 사용하지 않으며,{' '}
