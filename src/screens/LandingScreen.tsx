@@ -44,7 +44,7 @@ export function LandingScreen(): ReactNode {
       <section className="mx-auto w-full max-w-[1080px] px-5 pt-14 pb-16 text-center sm:px-6 sm:pt-20">
         <RotatingHeadline />
         <p className="mx-auto mt-5 max-w-[620px] text-[17px] leading-relaxed text-zinc-400 break-keep">
-          링크 하나로 열고, 미팅하는 동안 AI가 받아 적고 거들어요. 녹화는 사람마다 원본 화질로 따로 남아요.
+          Zoom보다 간편하고, 모든 기록이 자동으로 남고, 무료입니다.
         </p>
         <div className="mt-8 flex justify-center">
           <HomeCta testId="google-login-cta" />
