@@ -1,1 +1,1 @@
-OnAir — 원본 녹화, 실시간 AI 회의 비서, MCP·CLI·API로 연결되는 AI 네이티브 회의실
+OnAir — AI Native 온라인 미팅 도구: 원본 화질·음질 녹화, 실시간 전사·AI 회의 비서, MCP·CLI·API 연결
