@@ -13,4 +13,6 @@ export default withSentryConfig(config, {
   silent: !process.env.CI,
   widenClientFileUpload: true,
   bundleSizeOptimizations: { excludeDebugStatements: true, excludeTracing: true },
+  // 성능 추적을 끄므로 화면 이동 계측 훅(onRouterTransitionStart)은 두지 않는다
+  suppressOnRouterTransitionStartWarning: true,
 });
