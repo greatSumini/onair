@@ -2,7 +2,7 @@
 // 메인 랜딩 본문 — 문제 → 사용법 3단계 → 회의 중 → 회의 후 → 내 AI가 꺼내 씀 → 만든 사람 이야기 → FAQ → 마지막 CTA.
 // 레퍼런스(hookable.ai · trysmooth.ai)처럼 쓰는 순서대로 보여 주고, 숫자·후기는 지어내지 않는다.
 import type { ReactNode } from 'react';
-import { ArrowRight, CalendarPlus, Copy } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Check } from 'lucide-react';
 import { useMe } from '@/client/me-context';
 import { cn } from '@/lib/cn';
 import { GoogleMark } from './GoogleMark';
@@ -74,54 +74,119 @@ export function ProblemsSection() {
   );
 }
 
+/** 사용법 카드 안의 작은 브라우저 창 — 주소창과 실제 화면 일부만 그린다 */
+function MiniWindow({ url, children }: { url: string; children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0d0d10] shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+      <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-2">
+        <span className="flex gap-1" aria-hidden="true">
+          <span className="h-2 w-2 rounded-full bg-white/15" />
+          <span className="h-2 w-2 rounded-full bg-white/15" />
+          <span className="h-2 w-2 rounded-full bg-white/15" />
+        </span>
+        <span className="flex-1 truncate rounded-md bg-white/[0.05] px-2 py-0.5 text-center font-mono text-[10px] text-zinc-500">{url}</span>
+      </div>
+      <div className="h-[184px] p-3">{children}</div>
+    </div>
+  );
+}
+
 const STEPS = [
   {
     title: '미팅을 만들어요',
     body: 'Google로 로그인하고 미팅 이름만 적으면 방이 열려요.',
     visual: (
-      <div className="flex items-center gap-2">
-        <span className="flex h-9 flex-1 items-center rounded-lg border border-white/10 bg-[#09090B] px-3 text-xs text-zinc-300">주간 싱크</span>
-        <span className="inline-flex h-9 items-center rounded-lg bg-white px-3 text-xs font-semibold text-zinc-950">만들기</span>
-      </div>
+      <MiniWindow url="onair.so/dashboard">
+        <p className="text-[13px] font-semibold text-zinc-100">새 회차</p>
+        <div className="mt-2 flex items-center gap-1.5">
+          <span className="flex h-8 flex-1 items-center rounded-lg border border-white/10 bg-[#09090B] px-2.5 text-[11px] text-zinc-300">
+            주간 싱크<span className="ml-px h-3.5 w-px animate-pulse bg-zinc-300" />
+          </span>
+          <span className="inline-flex h-8 items-center rounded-lg bg-white px-2.5 text-[11px] font-semibold text-zinc-950">만들기</span>
+        </div>
+        <p className="mt-4 text-[10px] font-medium text-zinc-500">내 회차</p>
+        <ul className="mt-1.5 space-y-1.5 text-[11px]">
+          {[
+            ['고객 인터뷰 #4', '12/01'],
+            ['팟캐스트 EP.03', '11/28'],
+          ].map(([name, date]) => (
+            <li key={name} className="flex justify-between rounded-md border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-zinc-400">
+              <span>{name}</span>
+              <span className="font-mono text-zinc-600">{date}</span>
+            </li>
+          ))}
+        </ul>
+      </MiniWindow>
     ),
   },
   {
     title: '링크를 보내요',
     body: '게스트 링크를 복사해 보내거나 캘린더에 넣어 초대해요. 상대는 Chrome에서 링크만 열면 들어와요.',
     visual: (
-      <div className="flex items-center gap-2">
-        <span className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg border border-white/10 bg-[#09090B] px-3 font-mono text-[11px] text-zinc-400">
-          onair.so/ep03?t=k9x•••
-        </span>
-        <span className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 text-xs text-zinc-100">
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          복사
-        </span>
-        <span className="inline-flex h-9 items-center rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 text-zinc-100">
-          <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-      </div>
+      <MiniWindow url="onair.so/dashboard">
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-100">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          회차가 준비되었습니다
+        </p>
+        <p className="mt-2.5 text-[10px] text-zinc-500">게스트 초대 링크</p>
+        <div className="mt-1 flex items-center gap-1.5">
+          <span className="flex h-8 min-w-0 flex-1 items-center truncate rounded-lg border border-white/10 bg-[#09090B] px-2.5 font-mono text-[10px] text-zinc-400">
+            onair.so/ep03?t=k9x•••
+          </span>
+          <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2 text-[11px] font-semibold text-emerald-300">
+            <Check className="h-3 w-3" />
+            복사됨
+          </span>
+        </div>
+        <div className="mt-3 flex gap-2 rounded-lg border border-sky-400/20 bg-sky-500/10 p-2.5">
+          <CalendarPlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+          <div className="min-w-0 text-[11px] leading-snug">
+            <p className="font-semibold text-zinc-100">주간 싱크</p>
+            <p className="text-zinc-400">목 14:00–15:00 · 게스트 2명 초대</p>
+          </div>
+        </div>
+      </MiniWindow>
     ),
   },
   {
     title: '녹화를 눌러요',
     body: '미팅방에서 녹화 시작을 누르면 끝이에요. 정지하면 회의록과 사람별 원본이 정리돼요.',
     visual: (
-      <div className="flex items-center gap-2">
-        <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#DC2626] px-3 text-xs font-semibold text-white">
-          <span className="h-2.5 w-2.5 rounded-full bg-white" />
-          녹화 시작
-        </span>
-        <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-2.5 text-[11px] font-semibold text-red-200">
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-          REC <span className="font-mono text-zinc-100">00:12</span>
-        </span>
-      </div>
+      <MiniWindow url="onair.so/ep03">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-zinc-300">주간 싱크</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-200">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
+            REC <span className="font-mono text-zinc-100">00:12</span>
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          {[
+            ['지은', '/landing/studio-guest.jpg'],
+            ['민호', '/landing/studio-host.jpg'],
+          ].map(([name, img]) => (
+            <div key={name} className="relative aspect-video overflow-hidden rounded-md bg-zinc-800">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <span className="absolute bottom-1 left-1 rounded bg-black/55 px-1 text-[9px] text-white">{name}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 truncate text-[10px] text-zinc-400">
+          <span className="font-semibold text-zinc-200">지은</span> 이번 달 가입은 늘었는데…
+        </p>
+        <div className="mt-2 flex justify-center">
+          <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-500/45 bg-red-500/15 px-2.5 text-[10px] font-semibold text-red-200">
+            <span className="h-2 w-2 rounded-[2px] bg-current" />
+            녹화 정지
+          </span>
+        </div>
+      </MiniWindow>
     ),
   },
 ] as const;
 
-/** 사용법 — 실제 대시보드·미팅방 버튼 모양 그대로 세 단계를 보여 준다 */
+/** 사용법 — 단계마다 실제 대시보드·미팅방 화면을 줄인 목업을 붙인다 */
 export function HowToUseSection() {
   return (
     <Section>
@@ -135,7 +200,7 @@ export function HowToUseSection() {
               <span className="text-sm font-semibold text-emerald-300">STEP {i + 1}</span>
               <h3 className="mt-2 text-[20px] leading-snug font-bold tracking-tight text-zinc-50 break-keep">{step.title}</h3>
               <p className="mt-2 flex-1 text-[15px] leading-relaxed text-zinc-400 break-keep">{step.body}</p>
-              <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#0d0d10] p-3" aria-hidden="true">
+              <div className="mt-5" aria-hidden="true">
                 {step.visual}
               </div>
             </li>
