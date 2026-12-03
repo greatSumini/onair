@@ -1,8 +1,8 @@
 'use client';
-// 메인 랜딩 본문 — 문제 → 회의 중 → 회의 후 → 내 AI가 꺼내 씀 → 만든 사람 이야기 → FAQ → 마지막 CTA.
+// 메인 랜딩 본문 — 문제 → 사용법 3단계 → 회의 중 → 회의 후 → 내 AI가 꺼내 씀 → 만든 사람 이야기 → FAQ → 마지막 CTA.
 // 레퍼런스(hookable.ai · trysmooth.ai)처럼 쓰는 순서대로 보여 주고, 숫자·후기는 지어내지 않는다.
 import type { ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Copy } from 'lucide-react';
 import { useMe } from '@/client/me-context';
 import { cn } from '@/lib/cn';
 import { GoogleMark } from './GoogleMark';
@@ -66,6 +66,78 @@ export function ProblemsSection() {
             <li className="h-full rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-[16px] leading-relaxed text-zinc-200 break-keep">
               <span className="block font-mono text-xs text-zinc-500">0{i + 1}</span>
               <span className="mt-2 block">{item}</span>
+            </li>
+          </MotionReveal>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+const STEPS = [
+  {
+    title: '미팅을 만들어요',
+    body: 'Google로 로그인하고 미팅 이름만 적으면 방이 열려요.',
+    visual: (
+      <div className="flex items-center gap-2">
+        <span className="flex h-9 flex-1 items-center rounded-lg border border-white/10 bg-[#09090B] px-3 text-xs text-zinc-300">주간 싱크</span>
+        <span className="inline-flex h-9 items-center rounded-lg bg-white px-3 text-xs font-semibold text-zinc-950">만들기</span>
+      </div>
+    ),
+  },
+  {
+    title: '링크를 보내요',
+    body: '게스트 링크를 복사해 보내거나 캘린더에 넣어 초대해요. 상대는 Chrome에서 링크만 열면 들어와요.',
+    visual: (
+      <div className="flex items-center gap-2">
+        <span className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg border border-white/10 bg-[#09090B] px-3 font-mono text-[11px] text-zinc-400">
+          onair.so/ep03?t=k9x•••
+        </span>
+        <span className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 text-xs text-zinc-100">
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          복사
+        </span>
+        <span className="inline-flex h-9 items-center rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 text-zinc-100">
+          <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      </div>
+    ),
+  },
+  {
+    title: '녹화를 눌러요',
+    body: '미팅방에서 녹화 시작을 누르면 끝이에요. 정지하면 회의록과 사람별 원본이 정리돼요.',
+    visual: (
+      <div className="flex items-center gap-2">
+        <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#DC2626] px-3 text-xs font-semibold text-white">
+          <span className="h-2.5 w-2.5 rounded-full bg-white" />
+          녹화 시작
+        </span>
+        <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-2.5 text-[11px] font-semibold text-red-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+          REC <span className="font-mono text-zinc-100">00:12</span>
+        </span>
+      </div>
+    ),
+  },
+] as const;
+
+/** 사용법 — 실제 대시보드·미팅방 버튼 모양 그대로 세 단계를 보여 준다 */
+export function HowToUseSection() {
+  return (
+    <Section>
+      <MotionReveal>
+        <H2>세 번만 누르면 시작돼요</H2>
+      </MotionReveal>
+      <ol className="mt-10 grid gap-3 md:grid-cols-3">
+        {STEPS.map((step, i) => (
+          <MotionReveal key={step.title} delay={i * 0.05}>
+            <li className="flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <span className="text-sm font-semibold text-emerald-300">STEP {i + 1}</span>
+              <h3 className="mt-2 text-[20px] leading-snug font-bold tracking-tight text-zinc-50 break-keep">{step.title}</h3>
+              <p className="mt-2 flex-1 text-[15px] leading-relaxed text-zinc-400 break-keep">{step.body}</p>
+              <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#0d0d10] p-3" aria-hidden="true">
+                {step.visual}
+              </div>
             </li>
           </MotionReveal>
         ))}

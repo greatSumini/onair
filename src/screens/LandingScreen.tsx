@@ -1,5 +1,5 @@
 'use client';
-// OnAir 메인 랜딩 — Hero(미팅 화면 목업) · 문제 · 미팅 중→후→내 AI가 꺼내 씀 · 화질/소리 체험 · 만든 사람 이야기 · FAQ · 마지막 CTA.
+// OnAir 메인 랜딩 — Hero(미팅 화면 목업) · 문제 · 사용법 3단계 · 미팅 중→후→내 AI가 꺼내 씀 · 화질/소리 체험 · 만든 사람 이야기 · FAQ · 마지막 CTA.
 // 구조와 문체는 hookable.ai · trysmooth.ai 분석(2026-12-03)을 따른다. 자세한 설명은 /features·/docs·/pricing에 둔다.
 import type { ReactNode } from 'react';
 import { useMe } from '@/client/me-context';
@@ -11,6 +11,7 @@ import {
   FinalCtaSection,
   FlowSection,
   HomeCta,
+  HowToUseSection,
   MakersNoteSection,
   ProblemsSection,
 } from '@/components/landing/HomeSections';
@@ -70,6 +71,7 @@ export function LandingScreen(): ReactNode {
       </section>
 
       <ProblemsSection />
+      <HowToUseSection />
       <FlowSection />
       {/* 증거: 360p↔1080p 드래그 슬라이더 + 울림↔48kHz 직접 듣기 */}
       <BeforeAfterSection />
