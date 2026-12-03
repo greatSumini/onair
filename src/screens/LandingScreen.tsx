@@ -53,9 +53,9 @@ export function LandingScreen(): ReactNode {
               </div>
 
               <h1 className="mt-4 text-[30px] leading-[1.16] font-semibold tracking-tight text-zinc-50 break-keep sm:text-[48px] sm:leading-[1.12]">
-                HD·고음질 그대로 저장되는
+                AI Native
                 <br />
-                온라인 팟캐스트 회의실
+                온라인 미팅 도구
               </h1>
 
               <p className="mt-3.5 max-w-[540px] text-[15px] leading-relaxed text-zinc-400 break-keep sm:text-[17px]">

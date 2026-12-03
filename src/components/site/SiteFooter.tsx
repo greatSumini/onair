@@ -13,7 +13,7 @@ export function SiteFooter() {
           <span className="text-zinc-700" aria-hidden="true">
             ·
           </span>
-          <span>HD·고음질 온라인 팟캐스트 회의실</span>
+          <span>AI Native 온라인 미팅 도구</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-5">
