@@ -7,6 +7,7 @@ import { CaptionPanel } from '@/components/room/CaptionPanel';
 import { ControlDock } from '@/components/room/ControlDock';
 import { DeviceSettingsModal } from '@/components/room/DeviceSettingsModal';
 import { LeaveConfirmModal } from '@/components/room/LeaveConfirmModal';
+import { RecordReminderBubble, useRecordReminder } from '@/components/room/RecordReminder';
 import { gridTileClass, PeerTile } from '@/components/room/PeerTile';
 import { StreamVideo } from '@/components/room/StreamVideo';
 import { TopBar } from '@/components/ui/TopBar';
@@ -76,6 +77,7 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const captionsAvailable = state.transcript.status !== 'off' && state.transcript.status !== 'disabled' || state.captions.length > 0;
   const showCaptions = captionsAvailable && captionsOpen;
   const isHost = state.role === 'host';
+  const reminder = useRecordReminder(isHost && !take, state.peers.some((peer) => peer.speaking && !peer.micMuted));
   const started = elapsedMs !== null && elapsedMs >= 0;
   const countdownSec = take && elapsedMs !== null && elapsedMs < 0 ? Math.max(1, Math.ceil(-elapsedMs / 1000)) : null;
   const hasBanners = state.lostTracks.length > 0 || hasUploadError || state.storageDegraded || Boolean(state.notice);
@@ -136,10 +138,13 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
                 <span>녹화 정지</span>
               </button>
             ) : (
-              <button type="button" data-testid="start-take" disabled={busy} onClick={() => void run(session.startTake)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#DC2626] px-3.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(220,38,38,0.3)] transition-all hover:bg-[#EF4444] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 disabled:cursor-not-allowed disabled:opacity-50">
-                <span className="h-2.5 w-2.5 rounded-full bg-white" />
-                <span>녹화 시작</span>
-              </button>
+              <div className="relative">
+                <button type="button" data-testid="start-take" disabled={busy} onClick={() => void run(session.startTake)} className={`inline-flex h-9 items-center gap-2 rounded-lg bg-[#DC2626] px-3.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(220,38,38,0.3)] transition-all hover:bg-[#EF4444] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 disabled:cursor-not-allowed disabled:opacity-50 ${reminder.show ? 'ring-2 ring-red-400/70 ring-offset-2 ring-offset-[#09090B]' : ''}`}>
+                  <span className="h-2.5 w-2.5 rounded-full bg-white" />
+                  <span>녹화 시작</span>
+                </button>
+                {reminder.show && <RecordReminderBubble onDismiss={reminder.dismiss} />}
+              </div>
             ))}
           </>
         }
