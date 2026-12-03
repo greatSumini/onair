@@ -104,7 +104,7 @@ ep03-ai-커닝페이퍼/
 ## 남은 할 일 · 미검증
 
 - [ ] 실시간 전사 공개 전: 실제 회의(이어폰 없이 2~4인, 1시간)에서 자막 품질·끊김·녹화 부하를 보고 `TRANSCRIPT_ACCESS=all`로 연다. 지금 검증은 실제 녹음을 가짜 마이크로 넣은 Chrome 2개·45초(`scripts/verify-transcript.ts`)뿐이다
-- [ ] 회의 후 요약 켜기: 운영 Vercel에 `ANTHROPIC_API_KEY`가 없다(모델 기본 `claude-opus-5-5`, `SUMMARY_MODEL`로 바꾼다). 없으면 대본·웹훅·메일은 요약 없이 나간다
+- [x] 회의 후 요약 켜기 (2026-12-03): Console 조직 VIBE MAFIA CLUB(마피아MCP와 같은 Startups 크레딧)에 `onair-summary` 키(만료 없음)를 만들어 Vercel Production `ANTHROPIC_API_KEY`(sensitive)에 넣었다. 모델 `claude-opus-5-5` · effort low, E2E 대본 요약 7초
 - [ ] 전사 남은 시간 대시보드 표시 — 대시보드 개편(시안 3종) 중이라 미뤘다. 20% 이하 알림은 대본 준비 메일에 같이 싣는다(따로 1회 메일을 두지 않음)
 - [ ] 대본 준비 메일 실발송 확인: Resend 키는 운영에만 있어(민감값) 로컬에서 못 보냈다. 운영자 계정으로 녹화 한 번 하면 `sumin@…`으로 온다. 보내는 주소 기본값 `OnAir <no-reply@vibemafiaclub.com>`
 - [x] CLI 0.3.0(`onair transcript`) 릴리스 (2026-12-03, 7개 플랫폼)
