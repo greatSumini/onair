@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { identifyUser, resetAnalyticsUser } from '@/client/analytics';
 import { ApiCallError, api } from '@/client/api';
 import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
 import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
@@ -71,6 +72,7 @@ export function DashboardScreen(): React.ReactNode {
     try {
       const res = await api.me();
       setMe(res);
+      if (res.user) identifyUser(res.user.id);
       setQuota(res.quota);
     } catch (err) {
       setMeError(err instanceof Error ? err.message : '계정 정보를 불러오지 못했습니다.');
@@ -133,6 +135,7 @@ export function DashboardScreen(): React.ReactNode {
     setLoggingOut(true);
     try {
       await api.logout();
+      resetAnalyticsUser();
       setEpisodes(null);
       setCreated(null);
       setError(null);

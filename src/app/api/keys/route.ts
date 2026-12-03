@@ -1,4 +1,5 @@
 // GET/POST /api/keys — 승인된 진행자의 개인 API 키 목록 · 발급. 세션 쿠키로만 부를 수 있다(API 키로 키를 만들 수 없다).
+import { trackServerEvent } from '@/server/analytics';
 import { ApiKeyLimitError, MAX_ACTIVE_API_KEYS, createApiKey, listApiKeys } from '@/server/api-keys';
 import { HttpError, assertSameOrigin, handle, json, parseBody, readJson, requireApprovedUser } from '@/server/http';
 import { createApiKeySchema } from '@/shared/schemas/api-key';
@@ -20,7 +21,9 @@ export async function POST(request: Request): Promise<Response> {
     const user = await requireApprovedUser(request);
     const { name } = parseBody(createApiKeySchema, await readJson<unknown>(request));
     try {
-      return json<CreateApiKeyResponse>(await createApiKey(user.id, name));
+      const created = await createApiKey(user.id, name);
+      trackServerEvent(user.id, 'api_key_created');
+      return json<CreateApiKeyResponse>(created);
     } catch (error) {
       if (error instanceof ApiKeyLimitError) throw new HttpError(409, error.message);
       throw error;

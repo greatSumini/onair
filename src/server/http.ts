@@ -1,6 +1,7 @@
 // API 라우트 공통: JSON 응답, 오류 형식, Zod 본문 검증, Origin/CSRF · 세션 · 권한 · 초대 토큰 검사.
 import type { z } from 'zod';
 import type { ApiError, EpisodeAccess, LinkClaims, Role, User } from '@/shared/types';
+import { apiChannel, trackServerEvent } from './analytics';
 import { authenticateApiKey } from './api-keys';
 import { getSessionUser } from './auth';
 import { findUserById, getEpisodeAccess } from './db';
@@ -144,6 +145,11 @@ export async function requireApiUser(request: Request): Promise<User> {
   const user = await findUserById(auth.userId);
   if (!user) throw new HttpError(401, 'API 키가 올바르지 않거나 폐기되었습니다', { code: 'API_KEY_INVALID' });
   if (user.status !== 'approved') throw new HttpError(403, '오픈베타 승인된 계정만 사용할 수 있습니다');
+  trackServerEvent(user.id, 'api_request', {
+    channel: apiChannel(request),
+    method: request.method,
+    path: new URL(request.url).pathname,
+  });
   return { ...user, isAdmin: false };
 }
 

@@ -35,6 +35,11 @@
   - Worker `podroom-d1-gateway` (`https://podroom-d1-gateway.greatsumini.workers.dev`)
   - R2 `podcast-room` (APAC · CORS `https://onair.so`, `http://localhost:3210` `GET/PUT/HEAD` · 전용 토큰 `podcast-room-prod`)
 - **Google Cloud**: 프로젝트 `podroom` (`able-imprint-516412-f4`) · OAuth 동의 화면 `프로덕션 단계`(외부 공개) · 앱 이름 `OnAir` · 승인된 도메인 `podroom.now`, `onair.so` · 리디렉션 URI `https://onair.so/api/auth/google/callback`(옛 `podroom.now` 것도 남겨 둠)
+- **분석 도구** (Vercel Production 환경변수 `NEXT_PUBLIC_GA_ID`·`NEXT_PUBLIC_CLARITY_ID`·`NEXT_PUBLIC_POSTHOG_KEY`, 실을 화면 목록은 `src/client/analytics.ts`):
+  - Google Analytics 4: 계정·속성 `OnAir` (`greatsumini@gmail.com`), 웹 스트림 `G-7DHRY9WK80` — 유입·페이지 조회
+  - Microsoft Clarity: 프로젝트 `OnAir` (`zn3wr6knz1`, Google 로그인 `greatsumini@gmail.com`) — 히트맵·세션 녹화(세션 녹화는 여기만)
+  - PostHog Cloud US: 조직·프로젝트 `OnAir` (`786358`, Google 로그인 `greatsumini@gmail.com`) — 이벤트 분석. 서버 이벤트는 `src/server/analytics.ts`(회차 생성·녹화 시작/정지·합치기·API 키·웹훅·API 호출 입구별)
+  - 녹화실(`/{회차}`)·결과·운영자 화면에는 싣지 않는다(녹화 중 CPU·업로드 보호, 게스트 미추적). 개인정보처리방침 v1.1에 위탁처로 적혀 있다
 - **Mac mini 상시 워커**: `~/Library/LaunchAgents/com.podroom.worker.plist`
   - 재시작: `launchctl kickstart -k gui/$(id -u)/com.podroom.worker`
   - 로그: `~/Library/Logs/podroom-worker.{out,err}.log`

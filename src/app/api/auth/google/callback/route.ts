@@ -10,6 +10,7 @@ import {
   signSessionToken,
   verifyOAuthStateCookie,
 } from '@/server/auth';
+import { trackServerEvent } from '@/server/analytics';
 import { upsertGoogleUser } from '@/server/db';
 import { HttpError, json } from '@/server/http';
 import { safeEqual } from '@/server/token';
@@ -62,6 +63,7 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     const user = await upsertGoogleUser(profile);
+    trackServerEvent(user.id, 'signed_in', { is_new: Date.now() - user.createdAtMs < 60_000, status: user.status });
     const sessionToken = await signSessionToken(user.id);
 
     const headers = new Headers({

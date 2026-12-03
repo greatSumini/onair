@@ -1,4 +1,5 @@
 // POST /api/episodes/[id]/take — 녹화 시작·정지. 승인된 회차 소유자 세션만 허용(레거시 회차는 기존 host 토큰 fallback).
+import { trackServerEvent } from '@/server/analytics';
 import { getEpisodeAccess } from '@/server/db';
 import { getEpisode, startTake, stopTake } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner, requireHost } from '@/server/http';
@@ -17,8 +18,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const body = await readJson<TakeRequest>(request);
 
     const access = await getEpisodeAccess(id);
+    let ownerId: string | null = null;
     if (access) {
-      await requireEpisodeOwner(request, id);
+      ownerId = (await requireEpisodeOwner(request, id)).user.id;
     } else {
       requireHost(body?.token, id);
     }
@@ -33,6 +35,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       // startTake는 회차가 없을 때만 null. stopTake는 회차가 없거나 take가 하나도 없을 때 null
       if (body.action === 'start' || !(await getEpisode(storage, id))) throw new HttpError(404, '회차가 없습니다');
       throw new HttpError(409, '멈출 녹화가 없습니다');
+    }
+    if (ownerId) {
+      trackServerEvent(ownerId, body.action === 'start' ? 'recording_started' : 'recording_stopped', { episode_id: id });
     }
     return json<TakeResponse>(result);
   });

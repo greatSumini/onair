@@ -113,7 +113,7 @@ export function WebhookSettingsCard(): React.ReactNode {
     : { label: '미설정', cls: 'border-white/[0.08] bg-white/[0.04] text-zinc-400', dot: 'bg-zinc-500' };
 
   return (
-    <section id="webhook" className="mt-10 scroll-mt-20">
+    <section id="webhook" className="ph-no-capture mt-10 scroll-mt-20" data-clarity-mask="true">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-zinc-300" />

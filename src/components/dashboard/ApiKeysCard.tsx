@@ -116,7 +116,7 @@ export function ApiKeysCard(): React.ReactNode {
   );
 
   return (
-    <section id="api-keys" className="mt-10 scroll-mt-20">
+    <section id="api-keys" className="ph-no-capture mt-10 scroll-mt-20" data-clarity-mask="true">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-zinc-300" />

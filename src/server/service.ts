@@ -13,6 +13,7 @@ import {
   toPublicWebhookConfig,
   upsertUserWebhook,
 } from './db';
+import { trackServerEvent } from './analytics';
 import { loadEnv } from './env';
 import {
   createEpisode,
@@ -94,6 +95,7 @@ export async function createEpisodeForUser(user: User, rawBody: unknown): Promis
       ownerId: user.id,
       maxParticipants: env.beta.maxParticipants,
     });
+    trackServerEvent(user.id, 'episode_created', { episode_id: episode.id, used_this_month: usedThisMonth + 1 });
     return withLinks(episode, access.inviteVersion);
   } catch (error) {
     await deleteEpisodeMeta(storage, episode.id).catch(() => undefined);
@@ -271,6 +273,7 @@ export async function requestAssembleForUser(
   if (job.episodeId !== episodeId || job.takeId !== take.id) {
     throw new HttpError(409, '이미 다른 작업에 사용된 idempotencyKey입니다');
   }
+  trackServerEvent(user.id, 'assemble_requested', { episode_id: episodeId, take_id: take.id });
   return { ...(await buildAssembleStatus(storage, job, access.ownerId)), takeId: take.id };
 }
 
@@ -319,6 +322,7 @@ export async function saveWebhookSettingsForUser(user: User, rawBody: unknown): 
     authHeader,
     rotateSecret: parsed.rotateSecret,
   });
+  trackServerEvent(user.id, 'webhook_saved', { enabled: parsed.enabled, events });
   return { webhook: toPublicWebhookConfig(saved) };
 }
 
