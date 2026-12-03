@@ -47,6 +47,7 @@
 - **Sentry** (`cursormatfia@gmail.com`, Google 로그인): 조직 `onair-nt`(US 리전) · 프로젝트 `onair-web` — 웹·API 오류만 수집(성능 추적·세션 재생 끔, IP·쿠키·요청 본문 미수집). 설정은 `src/instrumentation.ts`·`src/instrumentation-client.ts`·`next.config.ts`, 브라우저 이벤트는 광고 차단을 피해 같은 도메인 터널로 보낸다
   - Vercel Production 환경변수 `NEXT_PUBLIC_SENTRY_DSN`(없으면 전송 안 함 — 로컬 개발은 조용함) · `SENTRY_AUTH_TOKEN`(조직 토큰 `vercel-podcast-room`, 빌드 때 소스맵 업로드)
   - Discord 알림: 기본 Discord 연동은 Team 요금제 전용이라 내부 연동 `Discord 알림`(`discord-96fcb0`, 이슈 웹훅)이 `https://onair.so/api/sentry/webhook`로 보내고, 서버가 서명 확인 뒤 sumin-agent-hub `#onair-dev` 웹훅(`Sentry`)으로 넘긴다. 새 이슈·다시 열린 이슈만 알린다. 환경변수 `SENTRY_WEBHOOK_SECRET`(내부 연동 Client Secret) · `DISCORD_SENTRY_WEBHOOK_URL`
+- **Discord 운영 알림** (`src/server/ops-alert.ts`): 신규 가입 · 회차 생성 · 녹화 시작 · 녹화 종료를 sumin-agent-hub `#onair-dev` 웹훅(`OnAir`)으로 보낸다. 같은 순간 PostHog에도 `signed_in`(is_new) · `episode_created` · `recording_started` · `recording_stopped`가 남는다. 이메일은 앞 두 글자만 보이게 가리고, 녹화 시작·정지 버튼을 다시 눌러 상태가 안 바뀐 호출은 알리지 않는다. 환경변수 `DISCORD_EVENTS_WEBHOOK_URL`(Vercel Production)
 - **Mac mini 상시 워커**: `~/Library/LaunchAgents/com.podroom.worker.plist`
   - 자동 합치기: 녹화 정지 때 D1 `auto_assemble_pending`에 줄을 넣고, 워커가 15초마다 업로드 완료(또는 정지 후 10분, 트랙이 하나도 없으면 24시간 뒤 포기)를 확인해 합치기 작업을 넣는다(`src/server/auto-assemble.ts`)
   - 실행 위치는 별도 클론 `~/repos/greatSumini/podcast-room`(같은 원격 `greatSumini/onair`) — 배포는 거기서 `git pull && pnpm install` 뒤 재시작, 환경값은 그 폴더의 `.env.worker`

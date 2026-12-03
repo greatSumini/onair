@@ -54,12 +54,15 @@ export async function listEpisodes(storage: Storage): Promise<Episode[]> {
   return episodes.filter((e): e is Episode => e !== null).sort((a, b) => b.createdAtMs - a.createdAtMs);
 }
 
-/** 진행 중인 take가 있으면 그것을 그대로 돌려준다(두 번 눌러도 take가 둘 생기지 않게) */
-export async function startTake(storage: Storage, episodeId: string): Promise<{ episode: Episode; take: Take } | null> {
+/** 진행 중인 take가 있으면 그것을 그대로 돌려준다(두 번 눌러도 take가 둘 생기지 않게). changed는 이번 호출로 새 take가 생겼는지 */
+export async function startTake(
+  storage: Storage,
+  episodeId: string,
+): Promise<{ episode: Episode; take: Take; changed: boolean } | null> {
   const episode = await getEpisode(storage, episodeId);
   if (!episode) return null;
   const open = episode.takes.find((t) => t.stoppedAtMs === null);
-  if (open) return { episode, take: open };
+  if (open) return { episode, take: open, changed: false };
   const take: Take = {
     id: takeIdOf(episode.takes.length + 1),
     startAtMs: Date.now() + TAKE_START_LEAD_MS,
@@ -67,20 +70,24 @@ export async function startTake(storage: Storage, episodeId: string): Promise<{ 
   };
   episode.takes.push(take);
   await storage.putJson(episodeKey(episodeId), episode);
-  return { episode, take };
+  return { episode, take, changed: true };
 }
 
-export async function stopTake(storage: Storage, episodeId: string): Promise<{ episode: Episode; take: Take } | null> {
+/** 이미 멈춰 있으면 마지막 take를 그대로 돌려준다. changed는 이번 호출로 녹화가 멈췄는지 */
+export async function stopTake(
+  storage: Storage,
+  episodeId: string,
+): Promise<{ episode: Episode; take: Take; changed: boolean } | null> {
   const episode = await getEpisode(storage, episodeId);
   if (!episode) return null;
   const open = episode.takes.find((t) => t.stoppedAtMs === null);
   if (!open) {
     const last = episode.takes.at(-1);
-    return last ? { episode, take: last } : null;
+    return last ? { episode, take: last, changed: false } : null;
   }
   open.stoppedAtMs = Date.now();
   await storage.putJson(episodeKey(episodeId), episode);
-  return { episode, take: open };
+  return { episode, take: open, changed: true };
 }
 
 /** 같은 id로 다시 들어오면 이름만 갱신한다 */

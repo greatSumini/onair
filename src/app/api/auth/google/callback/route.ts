@@ -13,6 +13,7 @@ import {
   verifyOAuthStateCookie,
 } from '@/server/auth';
 import { trackServerEvent } from '@/server/analytics';
+import { notifyOps } from '@/server/ops-alert';
 import { upsertGoogleUser } from '@/server/db';
 import { linkGuestOrigin } from '@/server/guest-origin';
 import { finishCalendarConnect } from '@/server/service';
@@ -87,7 +88,9 @@ export async function GET(request: Request): Promise<Response> {
     const profile = exchanged.profile;
 
     const user = await upsertGoogleUser(profile);
-    trackServerEvent(user.id, 'signed_in', { is_new: Date.now() - user.createdAtMs < 60_000, status: user.status });
+    const isNew = Date.now() - user.createdAtMs < 60_000;
+    trackServerEvent(user.id, 'signed_in', { is_new: isNew, status: user.status });
+    if (isNew) notifyOps({ kind: 'signed_up', user });
     const sessionToken = await signSessionToken(user.id);
 
     const headers = new Headers({

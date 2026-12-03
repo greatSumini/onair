@@ -129,7 +129,7 @@
   },
   {
    "name": "Discord",
-   "note": "(#onair-dev 오류 알림 · OKR 데일리)",
+   "note": "(#onair-dev 오류·운영 알림 · OKR 데일리)",
    "zone": "external",
    "deploy": "Discord"
   }

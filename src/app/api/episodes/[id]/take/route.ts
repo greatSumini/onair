@@ -3,12 +3,13 @@ import { after } from 'next/server';
 import { trackServerEvent } from '@/server/analytics';
 import { scheduleAutoAssemble } from '@/server/auto-assemble';
 import { getEpisodeAccess } from '@/server/db';
+import { notifyOps } from '@/server/ops-alert';
 import { getEpisode, startTake, stopTake } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner, requireHost } from '@/server/http';
 import { getStorage } from '@/server/storage';
 import { finalizeTranscriptAfterStop } from '@/server/transcripts';
 import { isSafeId } from '@/shared/keys';
-import type { TakeRequest, TakeResponse } from '@/shared/types';
+import type { TakeRequest, TakeResponse, User } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
 // 녹화를 멈춘 뒤 대본 마무리(마지막 문장 대기 20초 + 요약 + 웹훅·메일)를 응답 뒤에 돌린다
@@ -23,9 +24,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const body = await readJson<TakeRequest>(request);
 
     const access = await getEpisodeAccess(id);
-    let ownerId: string | null = null;
+    let owner: User | null = null;
     if (access) {
-      ownerId = (await requireEpisodeOwner(request, id)).user.id;
+      owner = (await requireEpisodeOwner(request, id)).user;
     } else {
       requireHost(body?.token, id);
     }
@@ -41,25 +42,28 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       if (body.action === 'start' || !(await getEpisode(storage, id))) throw new HttpError(404, '회차가 없습니다');
       throw new HttpError(409, '멈출 녹화가 없습니다');
     }
-    if (ownerId) {
+    const { changed, ...response } = result;
+    if (owner) {
+      const ownerId = owner.id;
+      const { episode, take } = response;
       if (body.action === 'start') {
         trackServerEvent(ownerId, 'recording_started', { episode_id: id });
+        if (changed) notifyOps({ kind: 'recording_started', user: owner, episodeId: id, episodeName: episode.name, takeId: take.id });
       } else {
-        const { take } = result;
         if (take.stoppedAtMs !== null) {
           // 업로드가 끝나면 워커가 자동으로 합친다. 예약 실패가 녹화 정지를 막지 않게 한다
           await scheduleAutoAssemble({ episodeId: id, takeId: take.id, ownerId, stoppedAtMs: take.stoppedAtMs }).catch(
             (error: unknown) => console.warn('[auto-assemble] 예약 실패:', error instanceof Error ? error.message : error),
           );
         }
-        trackServerEvent(ownerId, 'recording_stopped', {
-          episode_id: id,
-          take_id: take.id,
-          duration_ms: take.stoppedAtMs === null ? null : Math.max(0, take.stoppedAtMs - take.startAtMs),
-        });
+        const durationMs = take.stoppedAtMs === null ? null : Math.max(0, take.stoppedAtMs - take.startAtMs);
+        trackServerEvent(ownerId, 'recording_stopped', { episode_id: id, take_id: take.id, duration_ms: durationMs });
+        if (changed) {
+          notifyOps({ kind: 'recording_stopped', user: owner, episodeId: id, episodeName: episode.name, takeId: take.id, durationMs });
+        }
         after(() => finalizeTranscriptAfterStop(id, take.id).catch((error) => console.error('[transcript] 마무리 실패', error)));
       }
     }
-    return json<TakeResponse>(result);
+    return json<TakeResponse>(response);
   });
 }

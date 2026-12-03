@@ -20,6 +20,7 @@ import {
   upsertUserWebhook,
 } from './db';
 import { trackServerEvent } from './analytics';
+import { notifyOps } from './ops-alert';
 import { getAutoAssembleDeadline } from './auto-assemble';
 import { loadEnv } from './env';
 import {
@@ -124,6 +125,7 @@ export async function createEpisodeForUser(user: User, rawBody: unknown): Promis
       maxParticipants: env.beta.maxParticipants,
     });
     trackServerEvent(user.id, 'episode_created', { episode_id: episode.id, used_this_month: usedThisMonth + 1 });
+    notifyOps({ kind: 'episode_created', user, episodeId: episode.id, episodeName: episode.name, usedThisMonth: usedThisMonth + 1 });
     return withLinks(episode, access.inviteVersion);
   } catch (error) {
     await deleteEpisodeMeta(storage, episode.id).catch(() => undefined);
