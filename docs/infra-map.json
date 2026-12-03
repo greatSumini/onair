@@ -10,7 +10,8 @@
     "Server",
     "Google",
     "LiveKit Cloud",
-    "Storage"
+    "Storage",
+    "Analytics"
    ]
   },
   {
@@ -37,7 +38,10 @@
     "D1 Gateway",
     "Google",
     "LiveKit Cloud",
-    "Storage"
+    "Storage",
+    "Analytics",
+    "Sentry",
+    "Discord"
    ],
    "risks": [
     "어드민 API가 같은 서버에 있음"
@@ -68,8 +72,20 @@
    ]
   },
   {
+   "name": "OKR Briefing",
+   "note": "(매일 09:00 OKR 대시보드)",
+   "zone": "server",
+   "stack": "Node.js, headless Chrome",
+   "deploy": "Mac mini (launchd)",
+   "to": [
+    "D1 Gateway",
+    "Storage",
+    "Discord"
+   ]
+  },
+  {
    "name": "Google",
-   "note": "(진행자 로그인)",
+   "note": "(진행자 로그인 · Calendar API)",
    "zone": "external",
    "direct": true,
    "deploy": "OAuth"
@@ -96,6 +112,25 @@
    "note": "(유저 · 권한 · 작업 큐 · API 키)",
    "zone": "external",
    "deploy": "Cloudflare D1"
+  },
+  {
+   "name": "Analytics",
+   "note": "(GA4 · Clarity · PostHog)\n녹화실·결과·운영자 화면 제외",
+   "zone": "external",
+   "deploy": "Google · Microsoft · PostHog",
+   "direct": true
+  },
+  {
+   "name": "Sentry",
+   "note": "(웹·API 오류, 브라우저 이벤트는 Server 터널 경유)\n새 이슈는 웹훅으로 Server → Discord",
+   "zone": "external",
+   "deploy": "Sentry"
+  },
+  {
+   "name": "Discord",
+   "note": "(#onair-dev 오류 알림 · OKR 데일리)",
+   "zone": "external",
+   "deploy": "Discord"
   }
  ]
 }

@@ -2,10 +2,10 @@
 
 원격 팟캐스트 분리 녹화실. 브라우저에서 통화하면서 사람마다 마이크·카메라·화면 공유를 각자 원본 화질로 녹화하고, 조각 단위로 올린 뒤 시각을 0초에 맞춰 편집용 결과 폴더로 내보낸다.
 
-- 서비스: `https://onair.so` (오픈베타 · Chrome 전용, 레포 `podcast-room`)
+- 서비스: `https://onair.so` (오픈베타 · Chrome 전용, 레포 `greatSumini/onair` — 옛 이름 `podcast-room`)
 - 기획 · 설계 결정: [`docs/PLAN.md`](docs/PLAN.md)
 - 인프라 맵: [`docs/infra-map.json`](docs/infra-map.json)
-- 사용자용 API · MCP · CLI 문서: `https://onair.so/docs` (원본 `src/app/docs/page.tsx`)
+- 사용자용 API · MCP · CLI 문서: `https://onair.so/docs` (내용 원본 `src/content/developer-docs.ts` — 화면 `src/app/docs/page.tsx`와 에이전트용 `/docs.md`가 같이 읽는다)
 
 ## API · MCP · CLI (사용자용)
 

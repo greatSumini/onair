@@ -185,7 +185,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
       },
       {
         kind: 'p',
-        text: '에이전트에 Google Calendar 같은 캘린더 도구도 붙어 있으면 "토요일 밤 8시에 EP03 녹화 잡고 캘린더에 넣어 줘"까지 한 번에 됩니다. `create_calendar_event`가 그 시각까지 유효한 게스트 링크와 일정 제목·본문을 돌려주고, 에이전트가 자기 캘린더 도구로 일정을 만듭니다. OnAir는 캘린더 권한을 받지 않습니다. 캘린더 도구가 없으면 `googleCalendarUrl`을 열어 저장만 누르면 됩니다.',
+        text: '에이전트에 Google Calendar 같은 캘린더 도구도 붙어 있으면 "토요일 밤 8시에 EP03 녹화 잡고 캘린더에 넣어 줘"까지 한 번에 됩니다. `create_calendar_event`가 그 시각까지 유효한 게스트 링크와 일정 제목·본문을 돌려주고, 에이전트가 자기 캘린더 도구로 일정을 만듭니다. 이 방식은 OnAir에 캘린더 권한이 필요 없습니다. 캘린더 도구가 없으면 `googleCalendarUrl`을 열어 저장만 누르면 되고, 대시보드에서 Google 캘린더를 연결해 두었다면 `addToGoogleCalendar`로 OnAir가 일정을 바로 만듭니다(`googleEvent`).',
       },
       { kind: 'table', head: ['도구', '하는 일'], rows: MCP_TOOLS },
     ],
