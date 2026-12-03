@@ -561,3 +561,101 @@ export async function listJobWebhookDeliveries(jobId: string, limit = 5): Promis
   );
   return results.map(toWebhookDelivery);
 }
+
+// ── Google Calendar 연결 · 회차 일정 ─────────────────────────
+
+export interface CalendarConnectionRecord {
+  userId: string;
+  googleEmail: string;
+  refreshTokenEnc: string;
+  scope: string;
+  connectedAtMs: number;
+}
+
+interface CalendarConnectionRow {
+  user_id: string;
+  google_email: string;
+  refresh_token_enc: string;
+  scope: string;
+  connected_at_ms: number;
+}
+
+export async function getCalendarConnection(userId: string): Promise<CalendarConnectionRecord | null> {
+  const { results } = await getDb().query<CalendarConnectionRow>(
+    'SELECT * FROM calendar_connections WHERE user_id = ? LIMIT 1',
+    [userId],
+  );
+  const row = results[0];
+  return row
+    ? {
+        userId: row.user_id,
+        googleEmail: row.google_email,
+        refreshTokenEnc: row.refresh_token_enc,
+        scope: row.scope,
+        connectedAtMs: Number(row.connected_at_ms),
+      }
+    : null;
+}
+
+export async function saveCalendarConnection(input: {
+  userId: string;
+  googleEmail: string;
+  refreshTokenEnc: string;
+  scope: string;
+}): Promise<void> {
+  const now = Date.now();
+  await getDb().execute(
+    `INSERT INTO calendar_connections (user_id, google_email, refresh_token_enc, scope, connected_at_ms, updated_at_ms)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       google_email = excluded.google_email,
+       refresh_token_enc = excluded.refresh_token_enc,
+       scope = excluded.scope,
+       updated_at_ms = excluded.updated_at_ms`,
+    [input.userId, input.googleEmail, input.refreshTokenEnc, input.scope, now, now],
+  );
+}
+
+export async function deleteCalendarConnection(userId: string): Promise<boolean> {
+  return (await getDb().execute('DELETE FROM calendar_connections WHERE user_id = ?', [userId])) > 0;
+}
+
+export interface EpisodeCalendarEventRecord {
+  episodeId: string;
+  userId: string;
+  googleEventId: string;
+  htmlLink: string;
+}
+
+export async function getEpisodeCalendarEvent(episodeId: string): Promise<EpisodeCalendarEventRecord | null> {
+  const { results } = await getDb().query<{ episode_id: string; user_id: string; google_event_id: string; html_link: string }>(
+    'SELECT episode_id, user_id, google_event_id, html_link FROM episode_calendar_events WHERE episode_id = ? LIMIT 1',
+    [episodeId],
+  );
+  const row = results[0];
+  return row ? { episodeId: row.episode_id, userId: row.user_id, googleEventId: row.google_event_id, htmlLink: row.html_link } : null;
+}
+
+export async function saveEpisodeCalendarEvent(input: {
+  episodeId: string;
+  userId: string;
+  googleEventId: string;
+  htmlLink: string;
+  startAtMs: number;
+  endAtMs: number;
+  invitedCount: number;
+}): Promise<void> {
+  await getDb().execute(
+    `INSERT INTO episode_calendar_events (episode_id, user_id, google_event_id, html_link, start_at_ms, end_at_ms, invited_count, updated_at_ms)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(episode_id) DO UPDATE SET
+       user_id = excluded.user_id,
+       google_event_id = excluded.google_event_id,
+       html_link = excluded.html_link,
+       start_at_ms = excluded.start_at_ms,
+       end_at_ms = excluded.end_at_ms,
+       invited_count = excluded.invited_count,
+       updated_at_ms = excluded.updated_at_ms`,
+    [input.episodeId, input.userId, input.googleEventId, input.htmlLink, input.startAtMs, input.endAtMs, input.invitedCount, Date.now()],
+  );
+}

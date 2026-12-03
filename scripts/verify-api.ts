@@ -17,6 +17,7 @@ import type {
   ApiKeysResponse,
   ApiMeResponse,
   AssembleStatusResponse,
+  CalendarConnectionResponse,
   CalendarEventResponse,
   CreateApiKeyResponse,
   EpisodeWithLinks,
@@ -180,6 +181,41 @@ async function main(): Promise<void> {
   assert.equal(calJoin.status, 200, '캘린더 게스트 링크로 입장된다');
   const calendarGuestToken = new URL(cal.guestUrl).searchParams.get('t');
   pass('[v1] 캘린더 일정: 잘못된 시각 400 · 링크 수명 일정 끝 + 1일 · Google 주소 · .ics · 입장 가능');
+
+  // ── Google 캘린더 정식 연동 (심사 전에는 운영자만 연결) ──
+  const hostConn = (await (await web(hostCookie, 'GET', '/api/calendar')).json()) as CalendarConnectionResponse;
+  assert.deepEqual([hostConn.available, hostConn.connected], [false, false], '일반 진행자에게는 연결 기능이 안 보인다');
+  assert.equal((await fetch(`${baseUrl}/api/calendar/connect`, { headers: { cookie: hostCookie }, redirect: 'manual' })).status, 403);
+  const adminConn = (await (await web(adminCookie, 'GET', '/api/calendar')).json()) as CalendarConnectionResponse;
+  assert.deepEqual([adminConn.available, adminConn.connected], [true, false]);
+  const connectRes = await fetch(`${baseUrl}/api/calendar/connect`, { headers: { cookie: adminCookie }, redirect: 'manual' });
+  assert.equal(connectRes.status, 302);
+  const consent = new URL(connectRes.headers.get('location') ?? '');
+  assert.equal(consent.host, 'accounts.google.com');
+  assert.ok(consent.searchParams.get('scope')?.includes('calendar.events.owned'));
+  assert.equal(consent.searchParams.get('access_type'), 'offline');
+  assert.equal(consent.searchParams.get('include_granted_scopes'), 'true');
+  assert.ok(consent.searchParams.get('redirect_uri')?.endsWith('/api/auth/google/callback'), '로그인과 같은 콜백');
+  assert.ok(connectRes.headers.get('set-cookie')?.includes('onair_oauth='));
+  const notConnected = await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(farStart).toISOString(), addToGoogleCalendar: true });
+  assert.equal(notConnected.status, 409);
+  assert.equal(((await notConnected.json()) as { code?: string }).code, 'CALENDAR_NOT_CONNECTED');
+  assert.equal(
+    (await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(farStart).toISOString(), guestEmails: ['g@example.com'] })).status,
+    400,
+    '초대 메일은 바로 넣기와 함께만',
+  );
+  assert.equal(
+    (await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(farStart).toISOString(), addToGoogleCalendar: true, guestEmails: ['x'] })).status,
+    400,
+    '이메일 형식',
+  );
+  assert.equal(
+    (await fetch(`${baseUrl}/api/calendar`, { method: 'DELETE', headers: { cookie: adminCookie, origin: 'https://evil.example' } })).status,
+    403,
+    '교차 출처 연결 끊기 차단',
+  );
+  pass('[calendar] 연결은 운영자만(일반 403) · 동의 주소(offline·추가 동의·같은 콜백) · 미연결 409 · 초대 메일 검증 400');
 
   // ── 현황 · 초대 재발급 ──
   const status = (await (await v1(hostKey, 'GET', `/episodes/${epId}`)).json()) as {

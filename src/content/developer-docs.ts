@@ -54,7 +54,7 @@ const ENDPOINTS = [
   ['GET', '/api/v1/episodes', '내 회차 목록'],
   ['POST', '/api/v1/episodes', '회차 만들기. 본문 { "name": "…" }'],
   ['GET', '/api/v1/episodes/{id}', '회차 현황. ?light=1 이면 트랙 목록 생략'],
-  ['POST', '/api/v1/episodes/{id}/calendar', '캘린더 일정 재료. 본문 { "startAt": "2026-12-06T20:00:00+09:00", "durationMinutes"?: 60 } → title · description · guestUrl(일정 끝 + 1일까지 유효) · googleCalendarUrl · ics'],
+  ['POST', '/api/v1/episodes/{id}/calendar', '캘린더 일정 재료. 본문 { "startAt": "2026-12-06T20:00:00+09:00", "durationMinutes"?: 60, "addToGoogleCalendar"?: true, "guestEmails"?: ["…"] } → title · description · guestUrl(일정 끝 + 1일까지 유효) · googleCalendarUrl · ics · googleEvent(대시보드에서 Google 캘린더를 연결했을 때 바로 만든 일정)'],
   ['POST', '/api/v1/episodes/{id}/invite/rotate', '게스트 초대 링크 재발급'],
   ['POST', '/api/v1/episodes/{id}/assemble', '합치기 요청. 본문 { "takeId"?, "force"?, "redo"? }'],
   ['GET', '/api/v1/episodes/{id}/assemble', '합치기 상태와 files[].downloadUrl. ?takeId= 생략 시 마지막 take'],
@@ -68,6 +68,7 @@ const ERRORS = [
   ['403', '—', '이용이 제한된 계정이거나 내 회차가 아님'],
   ['404', '—', '회차·take·작업이 없음'],
   ['409', 'INCOMPLETE_UPLOADS', '녹화 중이거나 업로드가 덜 됨. incompleteTracks에 남은 트랙이 온다'],
+  ['409', 'CALENDAR_NOT_CONNECTED', 'addToGoogleCalendar를 썼는데 Google 캘린더가 연결되지 않았거나 연결이 끊김'],
   ['429', 'MONTHLY_LIMIT_REACHED · RATE_LIMITED', '월간 회차 한도 초과 또는 키당 분당 120회 초과'],
 ] as const;
 

@@ -189,16 +189,29 @@ export function buildMcpServer(user: User): McpServer {
     {
       title: '캘린더 일정 만들기',
       description:
-        '회차를 캘린더에 넣을 재료를 돌려준다: 일정 끝 + 1일까지 유효한 guestUrl(최소 7일), 열면 채워져 있는 Google Calendar 작성 주소, Apple·Outlook용 .ics 본문, 일정 본문(description). 이 서버는 사용자 캘린더에 직접 쓰지 않는다 — 캘린더 도구가 있으면 title·startAt·endAt·description을 그대로 넣고, 없으면 googleCalendarUrl을 사용자에게 준다. 60일 안의 일정만 된다.',
+        '회차를 캘린더에 넣을 재료를 돌려준다: 일정 끝 + 1일까지 유효한 guestUrl(최소 7일), 열면 채워져 있는 Google Calendar 작성 주소, Apple·Outlook용 .ics 본문, 일정 본문(description). 진행자가 대시보드에서 Google 캘린더를 연결해 뒀으면 addToGoogleCalendar: true로 그 캘린더에 바로 일정을 만든다(googleEvent.htmlLink). 아니면 캘린더 도구가 있을 때 title·startAt·endAt·description을 그대로 넣고, 없으면 googleCalendarUrl을 사용자에게 준다. 60일 안의 일정만 된다.',
       inputSchema: {
         episodeId,
         startAt: z.string().describe('시작 시각, 시간대 포함 ISO-8601 (예: 2026-12-06T20:00:00+09:00)'),
         durationMinutes: z.number().int().optional().describe('길이(분) 15~480, 기본 60'),
+        addToGoogleCalendar: z
+          .boolean()
+          .optional()
+          .describe('true면 대시보드에서 연결해 둔 진행자 Google 캘린더에 일정을 바로 만든다(같은 회차는 고친다). 연결이 없으면 CALENDAR_NOT_CONNECTED'),
+        guestEmails: z
+          .array(z.string())
+          .optional()
+          .describe('addToGoogleCalendar와 함께 쓸 때만. 적은 주소로 Google이 진행자 이름으로 초대 메일을 보낸다 — 사람이 원할 때만 넣는다'),
       },
     },
-    ({ episodeId: id, startAt, durationMinutes }) =>
+    ({ episodeId: id, startAt, durationMinutes, addToGoogleCalendar, guestEmails }) =>
       run(async () => {
-        const { startAtMs, endAtMs, guestExpiresAtMs, ...rest } = await getCalendarEventForUser(user, id, { startAt, durationMinutes });
+        const { startAtMs, endAtMs, guestExpiresAtMs, ...rest } = await getCalendarEventForUser(user, id, {
+          startAt,
+          durationMinutes,
+          addToGoogleCalendar,
+          guestEmails,
+        });
         return { ...rest, startAt: iso(startAtMs), endAt: iso(endAtMs), guestExpiresAt: iso(guestExpiresAtMs) };
       }),
   );

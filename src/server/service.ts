@@ -1,8 +1,14 @@
 // 진행자가 하는 일(회차 · 초대 링크 · 합치기 · 웹훅)의 업무 로직 한 곳.
 // 웹 라우트(/api/*, 세션 쿠키) · 공개 API(/api/v1/*, API 키) · MCP(/api/mcp)가 모두 이 함수만 부른다.
 // 인증은 부르는 쪽이 끝내고, 확인된 유저를 넘긴다. 회차 소유권·한도 검사는 여기서 한다.
+import type { CalendarConsentOptions, GoogleProfile } from './auth';
 import {
   bumpEpisodeInviteVersion,
+  deleteCalendarConnection,
+  getCalendarConnection,
+  getEpisodeCalendarEvent,
+  saveCalendarConnection,
+  saveEpisodeCalendarEvent,
   countOwnerEpisodesSince,
   createEpisodeAccess,
   deleteUserWebhook,
@@ -23,6 +29,16 @@ import {
   listParticipants,
   listTrackStatus,
 } from './episodes';
+import {
+  CALENDAR_SCOPE,
+  CalendarDisconnectedError,
+  decryptRefreshToken,
+  encryptRefreshToken,
+  hasCalendarScope,
+  refreshAccessToken,
+  revokeRefreshToken,
+  upsertGoogleEvent,
+} from './google-calendar';
 import { HttpError, assertEpisodeOwner, parseBody } from './http';
 import { JobConflictError, enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from './jobs';
 import { getStorage, type Storage } from './storage';
@@ -37,6 +53,7 @@ import {
 } from './webhook';
 import {
   CALENDAR_MAX_DAYS_AHEAD,
+  CALENDAR_SYNC_ADMIN_ONLY,
   buildIcs,
   calendarEventDescription,
   calendarEventRequestSchema,
@@ -50,6 +67,7 @@ import { updateWebhookSettingsRequestSchema } from '@/shared/schemas/webhook';
 import type {
   AssembleJob,
   AssembleStatusResponse,
+  CalendarConnectionResponse,
   CalendarEventResponse,
   Episode,
   EpisodeStatus,
@@ -165,7 +183,10 @@ export async function getCalendarEventForUser(
   nowMs = Date.now(),
 ): Promise<CalendarEventResponse> {
   assertEpisodeId(episodeId);
-  const { startAt, durationMinutes } = parseBody(calendarEventRequestSchema, rawBody);
+  const { startAt, durationMinutes, addToGoogleCalendar, guestEmails } = parseBody(calendarEventRequestSchema, rawBody);
+  if (guestEmails.length > 0 && !addToGoogleCalendar) {
+    throw new HttpError(400, '게스트 초대 메일은 Google 캘린더에 바로 넣을 때만 보낼 수 있습니다');
+  }
   const startMs = Date.parse(startAt);
   const endMs = startMs + durationMinutes * 60_000;
   if (endMs <= nowMs) throw new HttpError(400, '이미 지난 시각입니다');
@@ -179,17 +200,125 @@ export async function getCalendarEventForUser(
   const expMs = Math.max(nowMs + GUEST_INVITE_TTL_MS, endMs + 86_400_000);
   const guestUrl = `${loadEnv().appOrigin}${guestInvitePath(episodeId, access.inviteVersion, expMs)}`;
   const event: CalendarEventInput = { episodeId, title: episode.name, guestUrl, startMs, endMs };
-  trackServerEvent(user.id, 'calendar_event_created', { episode_id: episodeId, days_ahead: Math.floor((startMs - nowMs) / 86_400_000) });
+  const description = calendarEventDescription(guestUrl);
+  const googleEvent = addToGoogleCalendar
+    ? await syncGoogleEvent(user, episodeId, { title: episode.name, description, location: guestUrl, startMs, endMs, guestEmails })
+    : null;
+  trackServerEvent(user.id, 'calendar_event_created', {
+    episode_id: episodeId,
+    days_ahead: Math.floor((startMs - nowMs) / 86_400_000),
+    google_sync: Boolean(googleEvent),
+    invited_count: googleEvent?.invitedCount ?? 0,
+  });
   return {
     title: episode.name,
     startAtMs: startMs,
     endAtMs: endMs,
     guestUrl,
     guestExpiresAtMs: expMs,
-    description: calendarEventDescription(guestUrl),
+    description,
     googleCalendarUrl: googleCalendarUrl(event),
     ics: buildIcs(event, nowMs),
+    googleEvent,
   };
+}
+
+// ── Google Calendar 정식 연동 ──
+
+function calendarSyncAvailable(user: User): boolean {
+  return !CALENDAR_SYNC_ADMIN_ONLY || user.isAdmin;
+}
+
+/** 연결된 진행자 캘린더에 회차 일정을 만들거나 고친다. 연결이 없거나 끊겼으면 409 */
+async function syncGoogleEvent(
+  user: User,
+  episodeId: string,
+  input: { title: string; description: string; location: string; startMs: number; endMs: number; guestEmails: string[] },
+): Promise<NonNullable<CalendarEventResponse['googleEvent']>> {
+  // API 키 유저는 isAdmin이 꺼져 있어 '연결이 있는가'로만 본다 — 연결은 운영자 화면에서만 만들어진다
+  const connection = await getCalendarConnection(user.id);
+  if (!connection) {
+    throw new HttpError(409, 'Google 캘린더가 연결되어 있지 않습니다. 대시보드에서 먼저 연결해 주세요', {
+      code: 'CALENDAR_NOT_CONNECTED',
+    });
+  }
+  const existing = await getEpisodeCalendarEvent(episodeId);
+  const guestEmails = [...new Set(input.guestEmails.map((e) => e.toLowerCase()))];
+  try {
+    const accessToken = await refreshAccessToken(decryptRefreshToken(connection.refreshTokenEnc));
+    const result = await upsertGoogleEvent(
+      accessToken,
+      { ...input, guestEmails, sourceUrl: `${loadEnv().appOrigin}/dashboard` },
+      existing && existing.userId === user.id ? existing.googleEventId : null,
+    );
+    await saveEpisodeCalendarEvent({
+      episodeId,
+      userId: user.id,
+      googleEventId: result.id,
+      htmlLink: result.htmlLink,
+      startAtMs: input.startMs,
+      endAtMs: input.endMs,
+      invitedCount: guestEmails.length,
+    });
+    return { id: result.id, htmlLink: result.htmlLink, invitedCount: guestEmails.length };
+  } catch (error) {
+    if (error instanceof CalendarDisconnectedError) {
+      await deleteCalendarConnection(user.id);
+      throw new HttpError(409, 'Google 캘린더 연결이 끊겼습니다. 대시보드에서 다시 연결해 주세요', { code: 'CALENDAR_NOT_CONNECTED' });
+    }
+    console.error('[calendar] Google 일정 동기화 실패:', error);
+    throw new HttpError(502, 'Google 캘린더에 일정을 넣지 못했습니다. 잠시 뒤 다시 시도해 주세요');
+  }
+}
+
+export async function getCalendarConnectionForUser(user: User): Promise<CalendarConnectionResponse> {
+  const connection = await getCalendarConnection(user.id);
+  return {
+    available: calendarSyncAvailable(user) || Boolean(connection),
+    connected: Boolean(connection),
+    googleEmail: connection?.googleEmail ?? null,
+    connectedAtMs: connection?.connectedAtMs ?? null,
+  };
+}
+
+/** 캘린더 연결 동의 화면에 넘길 옵션. 쓸 수 없는 계정이면 403 */
+export function calendarConsentFor(user: User): CalendarConsentOptions {
+  if (!calendarSyncAvailable(user)) throw new HttpError(403, 'Google 캘린더 연결은 아직 준비 중입니다');
+  return { userId: user.id, loginHint: user.email, scope: CALENDAR_SCOPE };
+}
+
+/** OAuth 콜백에서 캘린더 연결을 마무리한다. 대시보드 쿼리(?calendar=)에 실을 결과를 돌려준다 */
+export async function finishCalendarConnect(
+  user: User,
+  exchanged: { profile: GoogleProfile; refreshToken: string | null; scope: string },
+): Promise<'connected' | 'account_mismatch' | 'scope_missing' | 'failed'> {
+  if (!calendarSyncAvailable(user)) return 'failed';
+  if (exchanged.profile.googleSub !== user.googleSub) return 'account_mismatch';
+  if (!hasCalendarScope(exchanged.scope)) return 'scope_missing';
+  if (!exchanged.refreshToken) return 'failed';
+  await saveCalendarConnection({
+    userId: user.id,
+    googleEmail: exchanged.profile.email,
+    refreshTokenEnc: encryptRefreshToken(exchanged.refreshToken),
+    scope: exchanged.scope,
+  });
+  trackServerEvent(user.id, 'calendar_connected');
+  return 'connected';
+}
+
+/** 연결 끊기 — Google 쪽 권한도 거두고 저장한 토큰을 지운다 */
+export async function disconnectCalendarForUser(user: User): Promise<CalendarConnectionResponse> {
+  const connection = await getCalendarConnection(user.id);
+  if (connection) {
+    try {
+      await revokeRefreshToken(decryptRefreshToken(connection.refreshTokenEnc));
+    } catch {
+      // 이미 풀 수 없는 토큰이면 지우기만 한다
+    }
+    await deleteCalendarConnection(user.id);
+    trackServerEvent(user.id, 'calendar_disconnected');
+  }
+  return getCalendarConnectionForUser(user);
 }
 
 async function loadWebhookMeta(

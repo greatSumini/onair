@@ -23,6 +23,7 @@ import {
 import { identifyUser, resetAnalyticsUser } from '@/client/analytics';
 import { ApiCallError, api } from '@/client/api';
 import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
+import { CalendarConnectionCard } from '@/components/dashboard/CalendarConnectionCard';
 import { CalendarEventModal } from '@/components/dashboard/CalendarEventModal';
 import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
@@ -630,6 +631,9 @@ export function DashboardScreen(): React.ReactNode {
             )}
           </div>
         </section>
+
+        {/* Google 캘린더 연결 (심사 전에는 운영자만 보인다) */}
+        <CalendarConnectionCard />
 
         {/* 완료 웹훅 (AI 에이전트 연동) */}
         <WebhookSettingsCard />

@@ -9,6 +9,14 @@ export const CALENDAR_MAX_MINUTES = 8 * 60;
 /** 이보다 먼 일정은 받지 않는다 — 게스트 링크를 일정 끝까지 살려 두므로 링크 수명의 상한 */
 export const CALENDAR_MAX_DAYS_AHEAD = 60;
 
+/**
+ * Google Calendar 정식 연동(내 캘린더에 바로 넣기)을 운영자에게만 연다.
+ * Google 민감 범위 심사가 끝나기 전에는 일반 사용자에게 '확인되지 않은 앱' 화면이 떠서 막아 둔다 — 심사 통과 후 false로 바꾼다.
+ */
+export const CALENDAR_SYNC_ADMIN_ONLY = true;
+/** 한 일정에 Google 초대 메일을 보낼 게스트 수 상한 (회차 최대 인원보다 넉넉히) */
+export const CALENDAR_MAX_GUESTS = 10;
+
 export const calendarEventRequestSchema = z.object({
   startAt: z.iso.datetime({ offset: true, error: '시작 시각은 ISO-8601 형식으로 적어 주세요 (예: 2026-12-06T20:00:00+09:00)' }),
   durationMinutes: z
@@ -17,6 +25,13 @@ export const calendarEventRequestSchema = z.object({
     .min(CALENDAR_MIN_MINUTES, `길이는 ${CALENDAR_MIN_MINUTES}~${CALENDAR_MAX_MINUTES}분으로 적어 주세요`)
     .max(CALENDAR_MAX_MINUTES, `길이는 ${CALENDAR_MIN_MINUTES}~${CALENDAR_MAX_MINUTES}분으로 적어 주세요`)
     .default(CALENDAR_DEFAULT_MINUTES),
+  /** true면 연결된 Google 캘린더에 일정을 바로 만든다(이 회차 일정이 이미 있으면 고친다) */
+  addToGoogleCalendar: z.boolean().default(false),
+  /** 적으면 Google이 이 주소로 초대 메일을 보낸다. addToGoogleCalendar가 true일 때만 */
+  guestEmails: z
+    .array(z.email({ error: '게스트 이메일 형식이 잘못됐습니다' }))
+    .max(CALENDAR_MAX_GUESTS, `게스트 초대는 ${CALENDAR_MAX_GUESTS}명까지입니다`)
+    .default([]),
 });
 
 export type CalendarEventRequest = z.input<typeof calendarEventRequestSchema>;

@@ -279,6 +279,17 @@ export interface CalendarEventResponse {
   googleCalendarUrl: string;
   /** Apple 캘린더 · Outlook용 .ics 본문 */
   ics: string;
+  /** addToGoogleCalendar로 연결된 Google 캘린더에 만든(고친) 일정. 안 넣었으면 null */
+  googleEvent: { id: string; htmlLink: string; invitedCount: number } | null;
+}
+
+/** GET /api/calendar — Google Calendar 연결 상태 */
+export interface CalendarConnectionResponse {
+  /** 이 계정에서 연결 기능을 쓸 수 있는지 (Google 심사 전에는 운영자만) */
+  available: boolean;
+  connected: boolean;
+  googleEmail: string | null;
+  connectedAtMs: number | null;
 }
 
 /** GET /api/auth/me */

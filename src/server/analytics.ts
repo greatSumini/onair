@@ -8,6 +8,8 @@ export type ServerEvent =
   | 'signed_in'
   | 'episode_created'
   | 'calendar_event_created'
+  | 'calendar_connected'
+  | 'calendar_disconnected'
   | 'recording_started'
   | 'recording_stopped'
   | 'assemble_requested'

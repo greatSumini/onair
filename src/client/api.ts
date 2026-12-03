@@ -21,6 +21,7 @@ import type {
   ResendAssembleWebhookRequest,
   ResendAssembleWebhookResponse,
   RotateInviteResponse,
+  CalendarConnectionResponse,
   CalendarEventResponse,
   TakeRequest,
   TakeResponse,
@@ -77,6 +78,8 @@ export const api = {
     const qs = params.toString();
     return call<EpisodeStatus>(`/api/episodes/${episodeId}${qs ? `?${qs}` : ''}`);
   },
+  calendarConnection: () => call<CalendarConnectionResponse>('/api/calendar'),
+  disconnectCalendar: () => call<CalendarConnectionResponse>('/api/calendar', { method: 'DELETE' }),
   calendarEvent: (episodeId: string, body: CalendarEventRequest) =>
     post<CalendarEventResponse>(`/api/episodes/${episodeId}/calendar`, body),
   rotateInvite: (episodeId: string) => post<RotateInviteResponse>(`/api/episodes/${episodeId}/invite/rotate`, {}),

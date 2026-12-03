@@ -62,7 +62,18 @@ export function sanitizeNextPath(next: string | null | undefined): string {
   return trimmed.slice(0, 200);
 }
 
-export async function createGoogleAuthStart(nextPath: string, origin: string): Promise<OAuthStartResult> {
+/** 캘린더 연결용 추가 동의(incremental auth) — 로그인한 그 유저·그 Google 계정에만 붙인다 */
+export interface CalendarConsentOptions {
+  userId: string;
+  loginHint: string;
+  scope: string;
+}
+
+export async function createGoogleAuthStart(
+  nextPath: string,
+  origin: string,
+  calendar?: CalendarConsentOptions,
+): Promise<OAuthStartResult> {
   const { google } = loadEnv();
   if (!google.clientId) {
     throw new Error('GOOGLE_CLIENT_ID가 설정되지 않았습니다');
@@ -78,6 +89,7 @@ export async function createGoogleAuthStart(nextPath: string, origin: string): P
     n: nonce,
     v: codeVerifier,
     next: safeNext,
+    ...(calendar ? { cal: calendar.userId } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuer('onair')
@@ -90,13 +102,19 @@ export async function createGoogleAuthStart(nextPath: string, origin: string): P
     client_id: google.clientId,
     redirect_uri: resolveRedirectUri(origin),
     response_type: 'code',
-    scope: 'openid email profile',
+    scope: calendar ? `openid email profile ${calendar.scope}` : 'openid email profile',
     state,
     nonce,
     code_challenge: codeChallenge,
     code_challenge_method: 'S256',
-    prompt: 'select_account',
+    prompt: calendar ? 'consent' : 'select_account',
   });
+  if (calendar) {
+    // refresh token을 받으려면 offline + consent가 필요하다. 이미 받은 로그인 권한은 그대로 둔다
+    params.set('access_type', 'offline');
+    params.set('include_granted_scopes', 'true');
+    params.set('login_hint', calendar.loginHint);
+  }
 
   return {
     authorizationUrl: `${GOOGLE_AUTH_ENDPOINT}?${params.toString()}`,
@@ -109,6 +127,8 @@ export async function verifyOAuthStateCookie(cookieValue: string | undefined): P
   nonce: string;
   codeVerifier: string;
   nextPath: string;
+  /** 캘린더 연결 동의면 시작한 유저 id */
+  calendarUserId: string | null;
 } | null> {
   if (!cookieValue) return null;
   try {
@@ -129,6 +149,7 @@ export async function verifyOAuthStateCookie(cookieValue: string | undefined): P
       nonce: payload.n,
       codeVerifier: payload.v,
       nextPath: sanitizeNextPath(typeof payload.next === 'string' ? payload.next : null),
+      calendarUserId: typeof payload.cal === 'string' && payload.cal ? payload.cal : null,
     };
   } catch {
     return null;
@@ -168,7 +189,7 @@ export async function exchangeGoogleCodeAndVerify(input: {
   codeVerifier: string;
   expectedNonce: string;
   origin: string;
-}): Promise<GoogleProfile> {
+}): Promise<{ profile: GoogleProfile; refreshToken: string | null; scope: string }> {
   const { google } = loadEnv();
   if (!google.clientId || !google.clientSecret) {
     throw new Error('Google OAuth 클라이언트 설정이 누락됐습니다');
@@ -190,11 +211,15 @@ export async function exchangeGoogleCodeAndVerify(input: {
   if (!tokenRes.ok) {
     throw new Error(`Google 토큰 교환 실패 (${tokenRes.status})`);
   }
-  const tokenJson = (await tokenRes.json()) as { id_token?: unknown };
+  const tokenJson = (await tokenRes.json()) as { id_token?: unknown; refresh_token?: unknown; scope?: unknown };
   if (typeof tokenJson.id_token !== 'string' || !tokenJson.id_token) {
     throw new Error('Google 응답에 id_token이 없습니다');
   }
-  return verifyGoogleIdToken(tokenJson.id_token, input.expectedNonce);
+  return {
+    profile: await verifyGoogleIdToken(tokenJson.id_token, input.expectedNonce),
+    refreshToken: typeof tokenJson.refresh_token === 'string' && tokenJson.refresh_token ? tokenJson.refresh_token : null,
+    scope: typeof tokenJson.scope === 'string' ? tokenJson.scope : '',
+  };
 }
 
 export async function signSessionToken(userId: string): Promise<string> {
