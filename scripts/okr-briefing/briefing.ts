@@ -1,5 +1,5 @@
 // OnAir OKR 데일리 — D1·R2 수치를 모아 대시보드 PNG를 만들고 디스코드 #onair-dev에 보낸다.
-// 실행: launchd 매일 09:00 (scripts/okr-briefing/com.onair.okr-briefing.plist.example)
+// 실행: launchd 매일 09:00 (scripts/okr-briefing/com.onair.okr-briefing.plist)
 //   pnpm okr:brief -- --env ../podcast-room/.env.worker [--dry-run] [--channel=<id>]
 // --dry-run이면 발송하지 않고 본문을 출력하고 PNG만 만든다. 운영 데이터는 읽기만 한다.
 import { execFileSync } from 'node:child_process';

@@ -20,6 +20,8 @@ export interface RawData {
   }[];
   jobs: { episodeId: string; takeId: string; ownerId: string; state: string; createdAtMs: number }[];
   surveys: { userId: string; kind: string; answers: Record<string, unknown> | null; skipped: boolean; createdAtMs: number }[];
+  /** 게스트로 먼저 참여했다가 가입한 기록(user_guest_origins) */
+  guestOrigins: { userId: string; episodeId: string; participantId: string; joinedAtMs: number }[];
 }
 
 export async function collect(): Promise<RawData> {
@@ -35,6 +37,14 @@ export async function collect(): Promise<RawData> {
       'SELECT user_id, kind, answers_json, skipped, created_at_ms FROM user_surveys',
     ),
   ]);
+
+  // 0006 마이그레이션 전이면 테이블이 없다 — 빈 목록으로 본다
+  const origins = await db
+    .query<{ user_id: string; episode_id: string; participant_id: string; joined_at_ms: number }>(
+      'SELECT user_id, episode_id, participant_id, joined_at_ms FROM user_guest_origins',
+    )
+    .then((r) => r.results)
+    .catch(() => []);
 
   const episodes = await Promise.all(
     access.results.map(async (a) => {
@@ -69,6 +79,7 @@ export async function collect(): Promise<RawData> {
       skipped: !!s.skipped,
       createdAtMs: s.created_at_ms,
     })),
+    guestOrigins: origins.map((o) => ({ userId: o.user_id, episodeId: o.episode_id, participantId: o.participant_id, joinedAtMs: o.joined_at_ms })),
   };
 }
 

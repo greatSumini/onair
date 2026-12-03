@@ -15,6 +15,10 @@ export const COHORT_DAYS = 28;
 export const ELLIS_MIN_N = 20;
 export const TREND_DAYS = 14;
 export const MONTHLY_LIMIT = 10;
+/** 게스트 → 가입 연결 기록을 남기기 시작한 날(guest-origin.ts 배포일). 이전 게스트·가입자는 O2에서 뺀다 */
+export const GUEST_TRACKING_START = '2026-12-03';
+/** O2-KR1 판정 기간: 게스트 참여 후 이 안에 가입 */
+export const GUEST_SIGNUP_WINDOW_DAYS = 30;
 
 export type Status = 'done' | 'warn' | 'bad' | 'pending';
 
@@ -117,7 +121,23 @@ export function buildDashboard(raw: RawData): Dashboard {
   const ellisRate = ellis.length ? very / ellis.length : 0;
 
   // ── O2 게스트 → 가입 ──
-  const guestIds = new Set(raw.episodes.flatMap((e) => e.participants.filter((p) => p.role === 'guest').map((p) => p.id)));
+  const trackingStartMs = Date.parse(`${GUEST_TRACKING_START}T00:00:00+09:00`);
+  const trackedGuests = raw.episodes.flatMap((e) =>
+    e.participants.filter((p) => p.role === 'guest' && p.joinedAtMs >= trackingStartMs).map((p) => ({ ...p, episodeId: e.id })),
+  );
+  const userCreated = new Map(raw.users.map((u) => [u.id, u.createdAtMs]));
+  const convertedGuests = trackedGuests.filter((g) =>
+    raw.guestOrigins.some(
+      (o) =>
+        o.episodeId === g.episodeId &&
+        o.participantId === g.id &&
+        (userCreated.get(o.userId) ?? Infinity) - o.joinedAtMs <= GUEST_SIGNUP_WINDOW_DAYS * DAY,
+    ),
+  );
+  const guestRate = trackedGuests.length ? convertedGuests.length / trackedGuests.length : 0;
+  const trackedSignups = people.filter((u) => u.createdAtMs >= trackingStartMs && now - u.createdAtMs <= COHORT_DAYS * DAY);
+  const fromGuest = trackedSignups.filter((u) => raw.guestOrigins.some((o) => o.userId === u.id));
+  const fromGuestRate = trackedSignups.length ? fromGuest.length / trackedSignups.length : 0;
 
   const objectives: Dashboard['objectives'] = [
     {
@@ -163,22 +183,22 @@ export function buildDashboard(raw: RawData): Dashboard {
         {
           id: 'KR1',
           name: '게스트 → 가입 전환율',
-          value: '측정 전',
-          count: `게스트 ${guestIds.size}명`,
+          value: trackedGuests.length ? `${pct(convertedGuests.length, trackedGuests.length)}%` : '—',
+          count: `${convertedGuests.length}/${trackedGuests.length}명`,
           goal: '목표 15%',
-          note: '게스트로 참여한 뒤 30일 안에 가입 · 연결 기록 없음',
-          pct: null,
-          status: 'pending',
+          note: `${GUEST_TRACKING_START.slice(5).replace('-', '/')}부터 게스트 참여(회차마다 1명) 중 ${GUEST_SIGNUP_WINDOW_DAYS}일 안에 같은 브라우저로 가입`,
+          pct: trackedGuests.length ? guestRate / 0.15 : null,
+          status: trackedGuests.length ? statusOf(guestRate / 0.15) : 'pending',
         },
         {
           id: 'KR2',
           name: '신규 가입 중 게스트 출신',
-          value: '측정 전',
-          count: `가입 ${cohort.length}명`,
+          value: trackedSignups.length ? `${pct(fromGuest.length, trackedSignups.length)}%` : '—',
+          count: `${fromGuest.length}/${trackedSignups.length}명`,
           goal: '목표 30%',
-          note: `최근 ${COHORT_DAYS}일 가입자 중 게스트로 먼저 써 본 사람`,
-          pct: null,
-          status: 'pending',
+          note: `${GUEST_TRACKING_START.slice(5).replace('-', '/')} 이후 · 최근 ${COHORT_DAYS}일 가입자 중 게스트로 먼저 써 본 사람`,
+          pct: trackedSignups.length ? fromGuestRate / 0.3 : null,
+          status: trackedSignups.length ? statusOf(fromGuestRate / 0.3) : 'pending',
         },
       ],
     },

@@ -78,7 +78,7 @@ function krCard(objId, k) {
   return `<div class="kr">
     <div class="id">${objId}-${k.id}</div>
     <div class="name">${esc(k.name)}</div>
-    <div class="val ${measured || k.value !== '측정 전' ? '' : 'muted'}">${esc(k.value)}<small>${esc(k.count)}</small></div>
+    <div class="val">${esc(k.value)}<small>${esc(k.count)}</small></div>
     <div class="meta">${esc(k.goal)} · ${esc(k.note)}</div>
     <div class="bar"><i style="width:${Math.min(1, k.pct ?? 0) * 100}%;background:${STATUS[k.status].c}"></i></div>
     <div class="status">${badge(k.status)}</div>
@@ -157,7 +157,7 @@ document.getElementById('root').innerHTML = `
     ${D.alerts.length ? D.alerts.map((a) => `<div class="alert">${badge(a.level)}<span>${esc(a.text)}</span></div>`).join('') : '<div class="ok">없음 — 합치기 실패·정체, 월 한도 근접 진행자 모두 0건</div>'}
   </div>
 
-  <div class="foot">활성화 = 가입 후 7일 안에 2명 이상 녹화한 take를 합치기 성공 · 재사용 = 활성화 후 30일 안에 다른 회차 녹화 · O2는 게스트와 가입 계정을 잇는 기록이 아직 없어 '측정 전'</div>
+  <div class="foot">활성화 = 가입 후 7일 안에 2명 이상 녹화한 take를 합치기 성공 · 재사용 = 활성화 후 30일 안에 다른 회차 녹화 · 게스트 출신 = 게스트로 들어온 브라우저에서 새로 가입(12/03부터 기록)</div>
 `;
 </script>
 </body>

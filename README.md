@@ -58,8 +58,8 @@ D1·R2 수치로 OKR·현황 대시보드 PNG를 그려 디스코드 `#onair-dev
 - 수집 `collect.ts` · 지표 정의 `metrics.ts`(활성화·재사용·Sean Ellis·퍼널·경보) · 그림 `dashboard.html` · 실행·발송 `briefing.ts`
 - OKR(2026-12-03 초안, 목표값은 가설): O1 진행자들이 OnAir를 다시 찾게 만든다(7일 안 활성화율 30% · 30일 안 재사용률 40% · '많이 아쉬울 것' 40%) / O2 회의 참여자들이 OnAir에 가입하게 만든다(게스트 → 가입 전환율 15% · 신규 가입 중 게스트 출신 30%)
   - 활성화 = 가입 후 7일 안에 2명 이상 녹화한 take를 합치기 성공. 7일이 안 지난 미활성 가입자는 분모에서 뺀다. 운영자 계정은 가입 기준 지표에서 뺀다
-  - O2는 게스트 참여자(브라우저 id)와 가입 계정을 잇는 기록이 없어 아직 '측정 전'이다
-- 매일 09:00 launchd 등록은 아직 안 했다
+  - O2 연결: 게스트가 처음 입장할 때(`/api/episodes/[id]/join`) 쿠키 `onair_guest`(회차·참가자 id·시각, 30일)를 남기고, 그 브라우저로 새로 가입하면 OAuth 콜백이 D1 `user_guest_origins`에 옮겨 적는다(`src/server/guest-origin.ts`). 2026-12-03 이전 게스트·가입자는 셀 수 없어 O2에서 뺀다. 같은 사람이 여러 회차에 게스트로 오면 분모에 여러 번 들어간다
+- 매일 09:00: launchd `com.onair.okr-briefing`(`scripts/okr-briefing/com.onair.okr-briefing.plist`를 `~/Library/LaunchAgents/`에 복사 후 `launchctl load`). 맥미니 워커와 같은 `../podcast-room/.env.worker`를 읽는다. 맥이 잠자기였으면 깨어난 직후 한 번, 꺼져 있었으면 그날은 건너뛴다. 로그 `~/Library/Logs/onair-okr-briefing.{out,err}.log`
 
 ## 로컬 실행 · 검증 지름길
 

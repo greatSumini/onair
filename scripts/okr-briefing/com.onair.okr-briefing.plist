@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.onair.okr-briefing</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/pnpm</string>
+    <string>okr:brief</string>
+    <string>--env</string>
+    <string>../podcast-room/.env.worker</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/sumin/repos/greatSumini/podroom</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key>
+    <string>/Users/sumin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/sumin/Library/Logs/onair-okr-briefing.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/sumin/Library/Logs/onair-okr-briefing.err.log</string>
+</dict>
+</plist>
