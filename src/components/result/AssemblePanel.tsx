@@ -1,5 +1,5 @@
 'use client';
-// 결과 화면의 서버 합치기 · 결과 다운로드 · 폴더 저장 · 웹훅 재전송 · 강제 합치기 확인 모달 카드.
+// 결과 화면의 서버 합치기(자동 대기 안내 포함) · 결과 다운로드 · 폴더 저장 · 웹훅 재전송 · 강제 합치기 확인 모달 카드.
 import {
   AlertTriangle,
   CheckCircle2,
@@ -163,8 +163,24 @@ export function AssemblePanel({
         )}
 
         {take.stoppedAtMs === null && (
-          <p className="mt-4 text-xs text-zinc-500">녹화가 끝난 뒤에 결과 만들기를 시작할 수 있습니다.</p>
+          <p className="mt-4 text-xs text-zinc-500">녹화가 끝나면 업로드를 마치는 대로 결과를 자동으로 만듭니다.</p>
         )}
+
+        {take.stoppedAtMs !== null && !job && assemble?.autoAssembleAtMs ? (
+          <div
+            data-testid="auto-assemble-pending"
+            className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#09090B] px-4 py-3.5"
+          >
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-300" />
+            <div className="min-w-0 flex-1 text-xs">
+              <div className="font-medium text-zinc-100">업로드가 끝나면 자동으로 결과를 만듭니다</div>
+              <div className="mt-0.5 text-[11px] text-zinc-500">
+                {formatShortDateTime(assemble.autoAssembleAtMs)}까지 끝나지 않은 트랙은 빼고 합칩니다. 지금 바로 합치려면 결과
+                만들기를 누르세요.
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {job && (job.state === 'queued' || job.state === 'running') && (
           <div

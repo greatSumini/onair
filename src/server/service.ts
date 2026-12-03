@@ -20,6 +20,7 @@ import {
   upsertUserWebhook,
 } from './db';
 import { trackServerEvent } from './analytics';
+import { getAutoAssembleDeadline } from './auto-assemble';
 import { loadEnv } from './env';
 import {
   createEpisode,
@@ -387,7 +388,8 @@ export async function getAssembleStatusForUser(
   if (isSafeId(takeId)) resolved = takeId;
   else resolved = pickTake(await getEpisode(storage, episodeId), takeId).id;
   const job = await getLatestAssembleJob(episodeId, resolved);
-  return { ...(await buildAssembleStatus(storage, job, access.ownerId)), takeId: resolved };
+  const autoAssembleAtMs = job ? null : await getAutoAssembleDeadline(episodeId, resolved).catch(() => null);
+  return { ...(await buildAssembleStatus(storage, job, access.ownerId)), autoAssembleAtMs, takeId: resolved };
 }
 
 /**

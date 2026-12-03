@@ -354,6 +354,8 @@ export interface AssembleStatusResponse {
   webhookConfigured?: boolean;
   /** 이 작업(job.id)에 대해 발송된 최근 웹훅 기록 */
   webhookDeliveries?: WebhookDelivery[];
+  /** 녹화 정지 후 자동 합치기를 기다리는 중이면, 업로드가 덜 끝나도 있는 트랙만으로 합치는 시각 */
+  autoAssembleAtMs?: number | null;
 }
 
 // ── 개인 API 키 (/api/v1 · MCP · CLI 인증) ───────────────────

@@ -1,6 +1,7 @@
-// POST /api/episodes/[id]/take — 녹화 시작·정지. 승인된 회차 소유자 세션만 허용(레거시 회차는 기존 host 토큰 fallback).
+// POST /api/episodes/[id]/take — 녹화 시작·정지(정지하면 자동 합치기 예약). 승인된 회차 소유자 세션만 허용(레거시 회차는 기존 host 토큰 fallback).
 import { after } from 'next/server';
 import { trackServerEvent } from '@/server/analytics';
+import { scheduleAutoAssemble } from '@/server/auto-assemble';
 import { getEpisodeAccess } from '@/server/db';
 import { getEpisode, startTake, stopTake } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner, requireHost } from '@/server/http';
@@ -45,6 +46,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         trackServerEvent(ownerId, 'recording_started', { episode_id: id });
       } else {
         const { take } = result;
+        if (take.stoppedAtMs !== null) {
+          // 업로드가 끝나면 워커가 자동으로 합친다. 예약 실패가 녹화 정지를 막지 않게 한다
+          await scheduleAutoAssemble({ episodeId: id, takeId: take.id, ownerId, stoppedAtMs: take.stoppedAtMs }).catch(
+            (error: unknown) => console.warn('[auto-assemble] 예약 실패:', error instanceof Error ? error.message : error),
+          );
+        }
         trackServerEvent(ownerId, 'recording_stopped', {
           episode_id: id,
           take_id: take.id,

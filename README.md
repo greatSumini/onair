@@ -48,6 +48,7 @@
   - Vercel Production 환경변수 `NEXT_PUBLIC_SENTRY_DSN`(없으면 전송 안 함 — 로컬 개발은 조용함) · `SENTRY_AUTH_TOKEN`(조직 토큰 `vercel-podcast-room`, 빌드 때 소스맵 업로드)
   - Discord 알림: 기본 Discord 연동은 Team 요금제 전용이라 내부 연동 `Discord 알림`(`discord-96fcb0`, 이슈 웹훅)이 `https://onair.so/api/sentry/webhook`로 보내고, 서버가 서명 확인 뒤 sumin-agent-hub `#onair-dev` 웹훅(`Sentry`)으로 넘긴다. 새 이슈·다시 열린 이슈만 알린다. 환경변수 `SENTRY_WEBHOOK_SECRET`(내부 연동 Client Secret) · `DISCORD_SENTRY_WEBHOOK_URL`
 - **Mac mini 상시 워커**: `~/Library/LaunchAgents/com.podroom.worker.plist`
+  - 자동 합치기: 녹화 정지 때 D1 `auto_assemble_pending`에 줄을 넣고, 워커가 15초마다 업로드 완료(또는 정지 후 10분, 트랙이 하나도 없으면 24시간 뒤 포기)를 확인해 합치기 작업을 넣는다(`src/server/auto-assemble.ts`)
   - 실행 위치는 별도 클론 `~/repos/greatSumini/podcast-room`(같은 원격 `greatSumini/onair`) — 배포는 거기서 `git pull && pnpm install` 뒤 재시작, 환경값은 그 폴더의 `.env.worker`
   - Sentry: `.env.worker`의 `SENTRY_DSN`(웹과 같은 `onair-web` DSN, 태그 `runtime:worker`)으로 합치기 최종 실패와 같은 루프 오류 5연속만 보낸다(`worker/sentry.ts`, 경로는 `<path>`로 지움). 알림은 웹과 같은 `#onair-dev` 경로. 연결 확인 `pnpm worker --sentry-test`. 워커가 아예 죽은 것은 못 잡고 OKR 데일리 '30분 넘게 대기' 경보가 잡는다
   - 재시작: `launchctl kickstart -k gui/$(id -u)/com.podroom.worker`

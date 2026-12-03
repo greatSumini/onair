@@ -1,4 +1,4 @@
-// Mac mini 상시 Media Worker 진입점: D1/SQLite 작업 큐 폴링 → pullTake → assembleTake → 멀티파트 업로드(manifest-last) → 캐시 정리.
+// Mac mini 상시 Media Worker 진입점: 자동 합치기 점검 · D1/SQLite 작업 큐 폴링 → pullTake → assembleTake → 멀티파트 업로드(manifest-last) → 캐시 정리.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
@@ -18,6 +18,7 @@ import {
   listActiveAssembleJobIds,
   requeueAssembleJobOnShutdown,
 } from '@/server/jobs';
+import { processAutoAssemblePending } from '@/server/auto-assemble';
 import { getStorage } from '@/server/storage';
 import { dispatchAssembleFailedWebhook, dispatchAssembleSucceededWebhook } from '@/server/webhook';
 import { captureFatal, captureJobFailure, createLoopErrorReporter, initWorkerSentry, sendTestEvent } from './sentry';
@@ -34,6 +35,8 @@ export interface WorkerOptions {
 }
 
 const DEFAULT_POLL_MS = 5_000;
+/** 녹화 정지 후 업로드 완료를 확인해 자동 합치기를 넣는 주기 */
+const AUTO_ASSEMBLE_CHECK_MS = 15_000;
 
 function defaultWorkerId(): string {
   return `${hostname()}-${process.pid}`;
@@ -307,7 +310,19 @@ export async function runWorkerLoop(options: WorkerOptions = {}): Promise<void> 
     console.log(`[worker ${workerId}] 시작 (poll=${pollMs}ms)`);
     const loopErrors = createLoopErrorReporter();
 
+    let lastAutoCheckAt = 0;
     while (!stopping) {
+      if (Date.now() - lastAutoCheckAt >= AUTO_ASSEMBLE_CHECK_MS) {
+        lastAutoCheckAt = Date.now();
+        try {
+          for (const r of await processAutoAssemblePending(getStorage())) {
+            if (r.outcome === 'enqueued') console.log(`[worker ${workerId}] 자동 합치기 등록: ${r.episodeId}/${r.takeId}`);
+            if (r.outcome === 'error') console.warn(`[worker ${workerId}] 자동 합치기 점검 실패 ${r.episodeId}/${r.takeId}: ${r.error}`);
+          }
+        } catch (error) {
+          console.warn(`[worker ${workerId}] 자동 합치기 점검 건너뜀:`, error instanceof Error ? error.message : error);
+        }
+      }
       try {
         const processed = await runWorkerOnce({ ...options, workerId, workRoot, signal: loopAbort.signal });
         loopErrors.success();
