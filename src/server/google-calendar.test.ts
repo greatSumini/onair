@@ -66,7 +66,7 @@ describe('google-calendar', () => {
     assert.deepEqual(await upsertGoogleEvent('tok', input, null, created.impl), { id: 'ev1', htmlLink: 'https://calendar.google.com/e/ev1' });
     assert.equal(created.calls[0].method, 'POST');
     assert.ok(created.calls[0].url.endsWith('/calendars/primary/events?sendUpdates=none'));
-    assert.deepEqual(JSON.parse(created.calls[0].body).attendees, []);
+    assert.equal(JSON.parse(created.calls[0].body).attendees, undefined, '게스트가 없으면 참석자를 보내지 않는다(고칠 때 기존 게스트 유지)');
 
     const invited = fakeFetch([{ status: 200, body: { id: 'ev2', htmlLink: 'h' } }]);
     await upsertGoogleEvent('tok', { ...input, guestEmails: ['guest@example.com'] }, null, invited.impl);

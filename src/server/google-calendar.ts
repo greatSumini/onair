@@ -75,7 +75,7 @@ export interface GoogleEventInput {
   location: string;
   startMs: number;
   endMs: number;
-  /** 비어 있으면 참석자 없이 진행자 캘린더에만 넣는다 */
+  /** 비어 있으면 참석자를 건드리지 않는다(새 일정은 참석자 없음, 이미 있는 일정은 전에 초대한 게스트를 그대로 둔다) */
   guestEmails: string[];
   sourceUrl: string;
 }
@@ -92,7 +92,7 @@ function eventBody(input: GoogleEventInput) {
     location: input.location,
     start: { dateTime: new Date(input.startMs).toISOString() },
     end: { dateTime: new Date(input.endMs).toISOString() },
-    attendees: input.guestEmails.map((email) => ({ email })),
+    ...(input.guestEmails.length > 0 ? { attendees: input.guestEmails.map((email) => ({ email })) } : {}),
     source: { title: 'OnAir', url: input.sourceUrl },
   };
 }
