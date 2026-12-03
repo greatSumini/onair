@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { api } from '@/client/api';
+import { ContactFab } from '@/components/landing/ContactFab';
 import { BetaGuideSection } from '@/components/landing/BetaGuideSection';
 import { BeforeAfterSection } from '@/components/landing/BeforeAfterSection';
 import { DevLoginPanel } from '@/components/landing/DevLoginPanel';
@@ -60,6 +61,7 @@ export function LandingScreen(): ReactNode {
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
       <LandingHeader user={user} />
+      <ContactFab />
 
       <main className="flex-1">
         {/* Hero 섹션 — 1440×900 첫 화면 안에 카피·CTA·실사 녹화실 스테이지가 완결되도록 압축 */}
