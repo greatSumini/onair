@@ -17,6 +17,7 @@ import type {
   ApiKeysResponse,
   ApiMeResponse,
   AssembleStatusResponse,
+  CalendarEventResponse,
   CreateApiKeyResponse,
   EpisodeWithLinks,
   ListEpisodesResponse,
@@ -144,6 +145,11 @@ async function main(): Promise<void> {
   for (const [label, key] of [['타인', otherKey], ['운영자', adminKey]] as const) {
     assert.equal((await v1(key, 'GET', `/episodes/${epId}`)).status, 403, `${label} 키 status`);
     assert.equal((await v1(key, 'POST', `/episodes/${epId}/invite/rotate`)).status, 403, `${label} 키 rotate`);
+    assert.equal(
+      (await v1(key, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(Date.now() + 3_600_000).toISOString() })).status,
+      403,
+      `${label} 키 calendar`,
+    );
     assert.equal((await v1(key, 'POST', `/episodes/${epId}/assemble`, {})).status, 403, `${label} 키 assemble`);
     assert.equal((await v1(key, 'GET', `/episodes/${epId}/assemble`)).status, 403, `${label} 키 assemble 조회`);
   }
@@ -151,12 +157,36 @@ async function main(): Promise<void> {
   assert.equal((await v1(hostKey, 'GET', '/episodes/nope-0000')).status, 404);
   pass('[v1] 남의 회차는 403 — 운영자 계정의 키도 운영자 권한이 없다');
 
+  // ── 캘린더 일정 (게스트 링크를 일정 끝 + 1일까지 살린다) ──
+  const farStart = Date.now() + 20 * 86_400_000;
+  assert.equal((await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: '2026-12-06T20:00:00' })).status, 400, '시간대 없는 시각');
+  assert.equal((await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(Date.now() - 7_200_000).toISOString() })).status, 400, '지난 시각');
+  assert.equal((await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(Date.now() + 61 * 86_400_000).toISOString() })).status, 400, '60일 초과');
+  const calRes = await v1(hostKey, 'POST', `/episodes/${epId}/calendar`, { startAt: new Date(farStart).toISOString(), durationMinutes: 90 });
+  assert.equal(calRes.status, 200);
+  const cal = (await calRes.json()) as CalendarEventResponse;
+  assert.equal(cal.title, `api-test-${stamp}`);
+  assert.equal(cal.endAtMs - cal.startAtMs, 90 * 60_000);
+  assert.ok(cal.guestExpiresAtMs >= cal.endAtMs + 86_400_000, '게스트 링크가 일정 끝 + 1일까지 유효');
+  assert.ok(cal.googleCalendarUrl.startsWith('https://calendar.google.com/calendar/render?action=TEMPLATE'));
+  assert.ok(cal.ics.includes('BEGIN:VEVENT') && cal.description.includes(cal.guestUrl));
+  const webCal = await web(hostCookie, 'POST', `/api/episodes/${epId}/calendar`, { startAt: new Date(farStart).toISOString() });
+  assert.equal(webCal.status, 200, '웹(쿠키)에서도 같은 함수');
+  const calJoin = await fetch(`${baseUrl}/api/episodes/${epId}/join`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: new URL(cal.guestUrl).searchParams.get('t'), displayName: '캘린더게스트' }),
+  });
+  assert.equal(calJoin.status, 200, '캘린더 게스트 링크로 입장된다');
+  const calendarGuestToken = new URL(cal.guestUrl).searchParams.get('t');
+  pass('[v1] 캘린더 일정: 잘못된 시각 400 · 링크 수명 일정 끝 + 1일 · Google 주소 · .ics · 입장 가능');
+
   // ── 현황 · 초대 재발급 ──
   const status = (await (await v1(hostKey, 'GET', `/episodes/${epId}`)).json()) as {
     participants: { displayName: string }[];
     links: { guestUrl: string };
   };
-  assert.deepEqual(status.participants.map((p) => p.displayName), ['게스트A']);
+  assert.deepEqual(status.participants.map((p) => p.displayName), ['게스트A', '캘린더게스트']);
   const rotated = (await (await v1(hostKey, 'POST', `/episodes/${epId}/invite/rotate`)).json()) as { guestUrl: string; inviteVersion: number };
   assert.equal(rotated.inviteVersion, 2);
   const oldJoin = await fetch(`${baseUrl}/api/episodes/${epId}/join`, {
@@ -165,7 +195,13 @@ async function main(): Promise<void> {
     body: JSON.stringify({ token: guestToken, displayName: '게스트B' }),
   });
   assert.equal(oldJoin.status, 403);
-  pass('[v1] 현황 조회 · 초대 재발급 뒤 옛 링크 입장 거부(403)');
+  const oldCalendarJoin = await fetch(`${baseUrl}/api/episodes/${epId}/join`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: calendarGuestToken, displayName: '게스트C' }),
+  });
+  assert.equal(oldCalendarJoin.status, 403, '재발급하면 캘린더에 넣은 링크도 막힌다');
+  pass('[v1] 현황 조회 · 초대 재발급 뒤 옛 링크·캘린더 링크 입장 거부(403)');
 
   // ── 합치기 ──
   assert.equal((await v1(hostKey, 'POST', `/episodes/${epId}/assemble`, {})).status, 404, 'take가 없으면 404');
@@ -252,6 +288,7 @@ async function main(): Promise<void> {
   assert.ok(mcp.getInstructions()?.includes('녹화 자체는 사람이'));
   const tools = (await mcp.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(tools, [
+    'create_calendar_event',
     'create_episode',
     'get_assemble_status',
     'get_episode_status',
@@ -262,7 +299,7 @@ async function main(): Promise<void> {
     'set_webhook',
     'test_webhook',
   ]);
-  pass('[mcp] 공식 SDK 클라이언트로 연결 · 도구 9개 · 녹화 시작/정지 도구 없음');
+  pass('[mcp] 공식 SDK 클라이언트로 연결 · 도구 10개 · 녹화 시작/정지 도구 없음');
 
   const mcpList = textOf(await mcp.callTool({ name: 'list_episodes', arguments: {} }));
   assert.equal(mcpList.episodes[0].id, epId);
@@ -275,7 +312,13 @@ async function main(): Promise<void> {
   assert.ok(!JSON.stringify(mcpAsm).includes('idempotencyKey'), 'MCP 응답에 내부 필드를 싣지 않는다');
   const mcpStatus = textOf(await mcp.callTool({ name: 'get_episode_status', arguments: { episodeId: epId } }));
   assert.equal(mcpStatus.takes[0].recording, false);
-  pass('[mcp] list_episodes · create_episode · get_assemble_status · get_episode_status가 v1과 같은 데이터를 준다');
+  const mcpCal = textOf(
+    await mcp.callTool({ name: 'create_calendar_event', arguments: { episodeId: mcpCreated.id, startAt: new Date(Date.now() + 86_400_000).toISOString() } }),
+  );
+  assert.equal(mcpCal.title, `mcp-test-${stamp}`);
+  assert.ok(typeof mcpCal.startAt === 'string' && mcpCal.startAt.endsWith('Z'), 'MCP는 ISO 시각');
+  assert.ok(mcpCal.googleCalendarUrl.includes('calendar.google.com') && mcpCal.ics.includes('BEGIN:VCALENDAR'));
+  pass('[mcp] list_episodes · create_episode · get_assemble_status · get_episode_status · create_calendar_event가 v1과 같은 데이터를 준다');
 
   const mcpErr = await mcp.callTool({ name: 'request_assemble', arguments: { episodeId: mcpCreated.id } });
   assert.equal(mcpErr.isError, true);

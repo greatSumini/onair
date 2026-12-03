@@ -264,6 +264,23 @@ export interface RotateInviteResponse {
   inviteVersion: number;
 }
 
+/** POST /api/episodes/[id]/calendar · /api/v1/episodes/[id]/calendar */
+export interface CalendarEventResponse {
+  /** 일정 제목(회차 이름) */
+  title: string;
+  startAtMs: number;
+  endAtMs: number;
+  /** 일정 끝 + 1일까지 살아 있는 게스트 초대 링크(최소 7일) */
+  guestUrl: string;
+  guestExpiresAtMs: number;
+  /** 일정 본문 — 게스트 링크와 입장 안내 */
+  description: string;
+  /** 열면 제목·시간·본문이 채워진 Google Calendar 일정 작성 화면 */
+  googleCalendarUrl: string;
+  /** Apple 캘린더 · Outlook용 .ics 본문 */
+  ics: string;
+}
+
 /** GET /api/auth/me */
 export interface MeResponse {
   user: User | null;

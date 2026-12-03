@@ -5,6 +5,7 @@ import { HttpError } from './http';
 import {
   createEpisodeForUser,
   getAssembleStatusForUser,
+  getCalendarEventForUser,
   getEpisodeStatusForOwner,
   getWebhookSettingsForUser,
   listEpisodesForUser,
@@ -26,6 +27,7 @@ import type {
 const INSTRUCTIONS = `OnAir(onair.so)는 원격 팟캐스트 분리 녹화실입니다. 사람마다 마이크·카메라·화면 공유를 따로 원본 화질로 녹화합니다.
 이 서버로 할 수 있는 일은 녹화 앞(회차 만들기·게스트 초대 링크)과 뒤(결과물 합치기·다운로드 주소·완료 웹훅)입니다.
 녹화 자체는 사람이 Chrome으로 방에 들어가 진행자가 화면에서 시작·정지합니다. 이 서버로는 녹화를 켜거나 끌 수 없습니다.
+일정이 정해졌으면 create_calendar_event로 그 시각까지 유효한 guestUrl과 캘린더 링크·.ics를 받아, 사용자의 캘린더(예: Google Calendar 도구)에 그대로 넣으세요.
 흐름: create_episode → hostUrl은 진행자(로그인된 본인)가 열고 guestUrl은 게스트에게 전달 → 녹화 종료 → request_assemble → get_assemble_status가 succeeded가 되면 files[].downloadUrl로 받기.
 합치기는 대기열에서 순서대로 처리되어 몇 분 걸립니다. 짧은 간격으로 반복 조회하지 말고 30초 이상 간격을 두세요.`;
 
@@ -180,6 +182,25 @@ export function buildMcpServer(user: User): McpServer {
       annotations: { destructiveHint: true },
     },
     ({ episodeId: id }) => run(() => rotateInviteForUser(user, id).then(({ guestUrl, inviteVersion }) => ({ guestUrl, inviteVersion }))),
+  );
+
+  server.registerTool(
+    'create_calendar_event',
+    {
+      title: '캘린더 일정 만들기',
+      description:
+        '회차를 캘린더에 넣을 재료를 돌려준다: 일정 끝 + 1일까지 유효한 guestUrl(최소 7일), 열면 채워져 있는 Google Calendar 작성 주소, Apple·Outlook용 .ics 본문, 일정 본문(description). 이 서버는 사용자 캘린더에 직접 쓰지 않는다 — 캘린더 도구가 있으면 title·startAt·endAt·description을 그대로 넣고, 없으면 googleCalendarUrl을 사용자에게 준다. 60일 안의 일정만 된다.',
+      inputSchema: {
+        episodeId,
+        startAt: z.string().describe('시작 시각, 시간대 포함 ISO-8601 (예: 2026-12-06T20:00:00+09:00)'),
+        durationMinutes: z.number().int().optional().describe('길이(분) 15~480, 기본 60'),
+      },
+    },
+    ({ episodeId: id, startAt, durationMinutes }) =>
+      run(async () => {
+        const { startAtMs, endAtMs, guestExpiresAtMs, ...rest } = await getCalendarEventForUser(user, id, { startAt, durationMinutes });
+        return { ...rest, startAt: iso(startAtMs), endAt: iso(endAtMs), guestExpiresAt: iso(guestExpiresAtMs) };
+      }),
   );
 
   server.registerTool(

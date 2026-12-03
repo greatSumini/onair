@@ -27,6 +27,7 @@ const MCP_TOOLS = [
   ['list_episodes', '내 회차 목록과 이번 달 한도'],
   ['create_episode', '회차 만들기 → 진행자·게스트 링크'],
   ['get_episode_status', 'take · 참가자 · 트랙별 업로드 현황'],
+  ['create_calendar_event', '일정 시각까지 유효한 게스트 링크 + Google Calendar 주소 · .ics · 일정 본문'],
   ['rotate_guest_invite', '게스트 초대 링크 재발급(이전 링크 무효)'],
   ['request_assemble', '끝난 take의 결과물 합치기 요청'],
   ['get_assemble_status', '합치기 상태와 파일별 다운로드 주소'],
@@ -53,6 +54,7 @@ const ENDPOINTS = [
   ['GET', '/api/v1/episodes', '내 회차 목록'],
   ['POST', '/api/v1/episodes', '회차 만들기. 본문 { "name": "…" }'],
   ['GET', '/api/v1/episodes/{id}', '회차 현황. ?light=1 이면 트랙 목록 생략'],
+  ['POST', '/api/v1/episodes/{id}/calendar', '캘린더 일정 재료. 본문 { "startAt": "2026-12-06T20:00:00+09:00", "durationMinutes"?: 60 } → title · description · guestUrl(일정 끝 + 1일까지 유효) · googleCalendarUrl · ics'],
   ['POST', '/api/v1/episodes/{id}/invite/rotate', '게스트 초대 링크 재발급'],
   ['POST', '/api/v1/episodes/{id}/assemble', '합치기 요청. 본문 { "takeId"?, "force"?, "redo"? }'],
   ['GET', '/api/v1/episodes/{id}/assemble', '합치기 상태와 files[].downloadUrl. ?takeId= 생략 시 마지막 take'],
@@ -136,7 +138,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
       {
         kind: 'list',
         items: [
-          '매 회차 방을 만들고 게스트 초대 링크를 일정 메시지에 자동으로 넣을 때',
+          '매 회차 방을 만들고 게스트 초대 링크를 캘린더 일정·일정 메시지에 자동으로 넣을 때',
           '녹화가 끝나면 사람별 폴더를 편집용 드라이브·NAS로 자동으로 옮길 때',
           'Claude·Cursor 같은 에이전트에게 "EP03 만들고 게스트 링크 줘", "어제 녹화 받아 줘"를 시킬 때',
           '합쳐진 결과로 자막·요약·쇼츠 같은 후처리를 바로 이어 돌릴 때',
@@ -179,6 +181,10 @@ export const DOC_SECTIONS: readonly DocSection[] = [
       {
         kind: 'p',
         text: '연결한 뒤 "OnAir에 EP03 회차 만들고 게스트 링크 줘", "어제 녹화 합쳐서 ./ep03 폴더로 받아 줘"처럼 시키면 됩니다.',
+      },
+      {
+        kind: 'p',
+        text: '에이전트에 Google Calendar 같은 캘린더 도구도 붙어 있으면 "토요일 밤 8시에 EP03 녹화 잡고 캘린더에 넣어 줘"까지 한 번에 됩니다. `create_calendar_event`가 그 시각까지 유효한 게스트 링크와 일정 제목·본문을 돌려주고, 에이전트가 자기 캘린더 도구로 일정을 만듭니다. OnAir는 캘린더 권한을 받지 않습니다. 캘린더 도구가 없으면 `googleCalendarUrl`을 열어 저장만 누르면 됩니다.',
       },
       { kind: 'table', head: ['도구', '하는 일'], rows: MCP_TOOLS },
     ],

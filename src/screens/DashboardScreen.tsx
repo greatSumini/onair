@@ -1,11 +1,12 @@
 'use client';
-// 진행자 대시보드(/dashboard) — 새 회차 생성 · 진행자 입장 · 게스트 초대 링크 복사 · 내 회차 목록 · 월간 한도.
+// 진행자 대시보드(/dashboard) — 새 회차 생성 · 진행자 입장 · 게스트 초대 링크 복사 · 캘린더에 추가 · 내 회차 목록 · 월간 한도.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  CalendarPlus,
   Check,
   CheckCircle2,
   Copy,
@@ -22,6 +23,7 @@ import {
 import { identifyUser, resetAnalyticsUser } from '@/client/analytics';
 import { ApiCallError, api } from '@/client/api';
 import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
+import { CalendarEventModal } from '@/components/dashboard/CalendarEventModal';
 import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
 import { OnboardingSurvey } from '@/components/survey/OnboardingSurvey';
@@ -49,6 +51,7 @@ export function DashboardScreen(): React.ReactNode {
   const [rotating, setRotating] = useState(false);
   const [rotateError, setRotateError] = useState<string | null>(null);
   const [rotateNotice, setRotateNotice] = useState<string | null>(null);
+  const [calendarTarget, setCalendarTarget] = useState<{ id: string; name: string } | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -457,6 +460,15 @@ export function DashboardScreen(): React.ReactNode {
                   </button>
                   <button
                     type="button"
+                    data-testid="calendar-created"
+                    onClick={() => setCalendarTarget({ id: created.episode.id, name: created.episode.name })}
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-[#1C1C22] px-3.5 text-xs font-semibold whitespace-nowrap text-zinc-100 transition-colors hover:bg-[#26262E]"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5" />
+                    <span>캘린더에 추가</span>
+                  </button>
+                  <button
+                    type="button"
                     data-testid="rotate-invite-created"
                     onClick={() => openRotateModal(created.episode.id, created.episode.name)}
                     className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-transparent px-3 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-zinc-100"
@@ -580,6 +592,15 @@ export function DashboardScreen(): React.ReactNode {
                               </button>
                               <button
                                 type="button"
+                                data-testid={`calendar-${episode.id}`}
+                                onClick={() => setCalendarTarget({ id: episode.id, name: episode.name })}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-100"
+                              >
+                                <CalendarPlus className="h-3.5 w-3.5" />
+                                <span>캘린더</span>
+                              </button>
+                              <button
+                                type="button"
                                 data-testid={`rotate-invite-${episode.id}`}
                                 onClick={() => openRotateModal(episode.id, episode.name)}
                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-zinc-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-100"
@@ -616,6 +637,18 @@ export function DashboardScreen(): React.ReactNode {
         {/* API 키 (API · MCP · CLI) */}
         <ApiKeysCard />
       </main>
+
+      {/* 캘린더에 추가 */}
+      {calendarTarget && (
+        <CalendarEventModal
+          episode={calendarTarget}
+          onClose={() => setCalendarTarget(null)}
+          onUnauthorized={(err) => {
+            setCalendarTarget(null);
+            handleApiError(err);
+          }}
+        />
+      )}
 
       {/* 게스트 초대 링크 재발급 확인 모달 */}
       {rotateTarget && (

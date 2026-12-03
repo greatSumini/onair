@@ -21,6 +21,7 @@ import type {
   ResendAssembleWebhookRequest,
   ResendAssembleWebhookResponse,
   RotateInviteResponse,
+  CalendarEventResponse,
   TakeRequest,
   TakeResponse,
   TestWebhookResponse,
@@ -31,6 +32,7 @@ import type {
   UploadUrlResponse,
   WebhookSettingsResponse,
 } from '@/shared/types';
+import type { CalendarEventRequest } from '@/shared/calendar';
 import type { SubmitSurveyRequest } from '@/shared/schemas/survey';
 
 export class ApiCallError extends Error {
@@ -75,6 +77,8 @@ export const api = {
     const qs = params.toString();
     return call<EpisodeStatus>(`/api/episodes/${episodeId}${qs ? `?${qs}` : ''}`);
   },
+  calendarEvent: (episodeId: string, body: CalendarEventRequest) =>
+    post<CalendarEventResponse>(`/api/episodes/${episodeId}/calendar`, body),
   rotateInvite: (episodeId: string) => post<RotateInviteResponse>(`/api/episodes/${episodeId}/invite/rotate`, {}),
   join: (episodeId: string, body: JoinRequest) => post<JoinResponse>(`/api/episodes/${episodeId}/join`, body),
   take: (episodeId: string, body: TakeRequest) => post<TakeResponse>(`/api/episodes/${episodeId}/take`, body),

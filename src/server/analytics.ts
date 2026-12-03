@@ -7,6 +7,7 @@ const DEFAULT_HOST = 'https://us.i.posthog.com';
 export type ServerEvent =
   | 'signed_in'
   | 'episode_created'
+  | 'calendar_event_created'
   | 'recording_started'
   | 'recording_stopped'
   | 'assemble_requested'

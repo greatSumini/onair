@@ -26,7 +26,7 @@ import {
 import { HttpError, assertEpisodeOwner, parseBody } from './http';
 import { JobConflictError, enqueueAssembleJob, getLatestAssembleJob, getQueuePosition } from './jobs';
 import { getStorage, type Storage } from './storage';
-import { guestInvitePath } from './token';
+import { GUEST_INVITE_TTL_MS, guestInvitePath } from './token';
 import {
   dispatchAssembleFailedWebhook,
   dispatchAssembleSucceededWebhook,
@@ -35,6 +35,14 @@ import {
   validateWebhookEvents,
   validateWebhookUrl,
 } from './webhook';
+import {
+  CALENDAR_MAX_DAYS_AHEAD,
+  buildIcs,
+  calendarEventDescription,
+  calendarEventRequestSchema,
+  googleCalendarUrl,
+  type CalendarEventInput,
+} from '@/shared/calendar';
 import { startOfCurrentMonthKstMs } from '@/shared/date';
 import { isSafeId } from '@/shared/keys';
 import { createEpisodeSchema } from '@/shared/schemas/episode';
@@ -42,6 +50,7 @@ import { updateWebhookSettingsRequestSchema } from '@/shared/schemas/webhook';
 import type {
   AssembleJob,
   AssembleStatusResponse,
+  CalendarEventResponse,
   Episode,
   EpisodeStatus,
   EpisodeWithLinks,
@@ -143,6 +152,44 @@ export async function rotateInviteForUser(user: User, episodeId: string): Promis
   if (!updated) throw new HttpError(404, '회차 소유권 정보가 없습니다');
   const guestPath = guestInvitePath(episodeId, updated.inviteVersion);
   return { guestPath, guestUrl: `${loadEnv().appOrigin}${guestPath}`, inviteVersion: updated.inviteVersion };
+}
+
+/**
+ * 회차 일정을 캘린더에 넣을 링크·.ics를 만든다. 게스트 링크는 일정 끝 + 1일까지(최소 기본 7일) 살아 있게 새로 서명한다.
+ * 초대 버전은 그대로라 재발급하면 이 링크도 함께 무효가 된다.
+ */
+export async function getCalendarEventForUser(
+  user: User,
+  episodeId: string,
+  rawBody: unknown,
+  nowMs = Date.now(),
+): Promise<CalendarEventResponse> {
+  assertEpisodeId(episodeId);
+  const { startAt, durationMinutes } = parseBody(calendarEventRequestSchema, rawBody);
+  const startMs = Date.parse(startAt);
+  const endMs = startMs + durationMinutes * 60_000;
+  if (endMs <= nowMs) throw new HttpError(400, '이미 지난 시각입니다');
+  if (startMs > nowMs + CALENDAR_MAX_DAYS_AHEAD * 86_400_000) {
+    throw new HttpError(400, `${CALENDAR_MAX_DAYS_AHEAD}일 안의 일정만 만들 수 있습니다`);
+  }
+  const access = await assertEpisodeOwner(user, episodeId);
+  const episode = await getEpisode(getStorage(), episodeId);
+  if (!episode) throw new HttpError(404, '회차가 없습니다');
+
+  const expMs = Math.max(nowMs + GUEST_INVITE_TTL_MS, endMs + 86_400_000);
+  const guestUrl = `${loadEnv().appOrigin}${guestInvitePath(episodeId, access.inviteVersion, expMs)}`;
+  const event: CalendarEventInput = { episodeId, title: episode.name, guestUrl, startMs, endMs };
+  trackServerEvent(user.id, 'calendar_event_created', { episode_id: episodeId, days_ahead: Math.floor((startMs - nowMs) / 86_400_000) });
+  return {
+    title: episode.name,
+    startAtMs: startMs,
+    endAtMs: endMs,
+    guestUrl,
+    guestExpiresAtMs: expMs,
+    description: calendarEventDescription(guestUrl),
+    googleCalendarUrl: googleCalendarUrl(event),
+    ics: buildIcs(event, nowMs),
+  };
 }
 
 async function loadWebhookMeta(
