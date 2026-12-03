@@ -46,26 +46,19 @@
 | 실시간 전사 업체는 AssemblyAI `assemblyai-stt-3-7-realtime`(한국어 `language_codes=ko`) (2026-12-03 실측) | 12/2 실사용 녹음(사람별 마이크 트랙) 5분×2개를 실시간 속도로 흘려 비교(`scripts/stt-compare.mjs`). 사람이 만든 정답 전사가 없어 두 업체 결과를 서로 대조하고 다른 곳을 직접 읽어 판정했다(상호 CER 8.5%). AssemblyAI는 내용어를 맞히고(채널톡·프로덕트·정해야·가안) Deepgram `nova-3 ko`는 낱말을 빠뜨리거나 틀렸다(을 만드는·정화해야·간). AssemblyAI의 흠은 군말 '어'를 남기고 중국어 '嗯'을 한 번 낸 것. 지연은 말이 끝난 뒤 최종 문장까지 AssemblyAI p50 0.5초·p90 0.67초, Deepgram p50 0.2초·p90 1.8초로 둘 다 2초 기준 안. 단가도 AssemblyAI $0.30/시간($0.005/분)으로 Deepgram 다국어($0.0092/분)의 절반이라, 무료 5시간 전사 원가는 월 최대 $1.5다. 브라우저 직결용 임시 토큰(`/v3/token`, `max_session_duration_seconds`)이 있어 5분 단위 발급·계량 설계를 그대로 쓴다. Soniox는 무료 크레딧이 없어(카드 등록 필요) 이번 비교에서 빠졌다. 계정은 셋 다 `cursormatfia@gmail.com` Google 로그인, 키는 `../podcast-room/.env.stt` |
 | 캘린더는 OAuth 없이 먼저 — 대시보드 '캘린더에 추가'(Google Calendar 작성 주소 · `.ics`)와 API `POST /api/v1/episodes/{id}/calendar` · MCP `create_calendar_event`. 캘린더에 넣는 게스트 링크만 수명을 '일정 끝 + 1일'(최소 7일, 일정은 60일 안)로 늘린다 (2026-12-03, 최수민 A+B 선택) | Calendar API 정식 연동은 민감 범위라 Google 심사(시연 영상·범위 정당화, 안내상 약 10영업일)가 필요해 바로 못 낸다. 그 전에 같은 사용자 가치(일정에 입장 링크)를 권한 없이 준다. 에이전트는 자기 캘린더 도구로 일정을 만들고 OnAir는 재료만 준다. 7일 링크를 그대로 넣으면 일주일 뒤 일정에서 링크가 죽어서 링크 수명을 일정에 묶었다 — 초대 버전은 같아서 재발급하면 캘린더 링크도 함께 막힌다. 사용량은 PostHog `calendar_event_created`(`days_ahead`)로 본다. CLI 명령은 다음 CLI 릴리스 때 넣는다 |
 
-## Google Calendar 정식 연동 (C) 준비 — 2026-12-03 설계안, 미착수
+## Google Calendar 정식 연동 (C) — 2026-12-03 구현·배포, 심사 전이라 운영자만
 
-A+B(권한 없이 '캘린더에 추가')를 낸 뒤 이어서 할 정식 연동. 목표: 회차를 만들면 진행자 캘린더에 일정이 생기고 게스트가 Google 초대 메일로 링크를 받는다. 다음 단계로 다가오는 일정을 읽어 회차를 미리 만들고 AI 비서(킬링 피처 #2)에 회의 제목·참석자를 넘긴다.
+진행자가 대시보드에서 'Google 캘린더 연결'을 켜면 회차 일정을 자기 캘린더에 바로 넣고, 원하면 게스트에게 Google 초대 메일을 보낸다. 심사 준비물과 진행 상태는 [`docs/google-calendar-verification.md`](google-calendar-verification.md).
 
-| 항목 | 설계안 | 이유 · 새 실패 모드 |
+| 항목 | 결정 | 이유 · 새 실패 모드 |
 |---|---|---|
-| 동의 시점 | 로그인 범위(`openid email profile`)는 그대로 두고, 대시보드 'Google 캘린더 연결' 버튼에서만 추가 동의(incremental auth, `include_granted_scopes=true`, `access_type=offline`) | 로그인에 민감 범위를 붙이면 심사 전 '확인되지 않은 앱' 화면과 신규 100명 상한이 가입 자체를 막는다 |
-| 범위 | `calendar.events.owned`(내 캘린더 일정 만들기·읽기·수정) 하나로 확정 (2026-12-03, 최수민). 대안이던 `calendar.app.created`(OnAir 전용 보조 캘린더만)는 기존 일정을 못 읽어 AI 비서 사전 맥락이 안 돼 뺐다 | 만들기와 읽기(AI 비서 사전 맥락)를 범위 하나로 받아 심사를 한 번만 받는다. 범위별 등급(민감/제한)은 Cloud Console 동의 화면에 넣어 봐야 표시된다 — 미검증 |
-| 토큰 보관 | D1 `calendar_connections`(user_id, refresh token 암호화, 범위, 연결 시각, 해제 시각). 암호화 키는 Vercel 환경변수 | 진행자가 Google에서 권한을 끊으면 다음 호출이 `invalid_grant` → 연결 해제 상태로 바꾸고 대시보드에 다시 연결 버튼 |
-| 일정 ↔ 회차 | 회차 1개 = 일정 1개, 회차에 `calendar_event_id` 저장. 게스트 초대는 `attendees` + `sendUpdates=all`(Google이 초대 메일 발송) | 일정 시각을 Google에서 바꾸면 게스트 링크 수명(일정 끝 + 1일)이 어긋난다 → 1차는 링크 수명을 일정 최대 범위(60일)로 두고 변경 감지(푸시 알림 채널)는 하지 않는다. 일정을 지워도 회차는 남긴다 |
-| 반복 일정 | 1차 미지원(단일 일정만) | 반복 일정은 회차 여러 개와 묶여 규칙이 크게 늘어난다 |
-
-심사 준비물 (Google 안내 기준 — 브랜드 확인 2~3영업일, 민감 범위 약 10영업일, 보장 아님):
-- [x] 내가 소유·인증한 도메인의 홈페이지와 개인정보처리방침 (`onair.so`, Search Console 도메인 인증 완료)
-- [ ] 개인정보처리방침에 Google 사용자 데이터 항목 추가: 무엇을 읽고 쓰는지(일정 제목·시각·참석자 이메일), 어디에 저장하는지, AI 비서에 넘기는지, Google API Services User Data Policy의 Limited Use 준수 문구
-- [ ] 동의 화면에 범위 추가 + 범위 정당화 문안(더 좁은 범위로는 왜 안 되는지)
-- [ ] 영어로 된 시연 영상: 로그인 → 캘린더 연결 동의 화면(범위가 보이게) → 회차 만들기 → 캘린더에 일정·게스트 초대가 생기는 장면
-- [ ] Cloud 프로젝트 `podroom`에서 Google Calendar API 사용 설정
-
-남은 결정(최수민): 게스트에게 Google 초대 메일을 OnAir가 보내게 할지(진행자 이름으로 발송된다)
+| 동의 시점 | 로그인 범위(`openid email profile`)는 그대로, 'Google 캘린더 연결'에서만 추가 동의(`include_granted_scopes`, `access_type=offline`, `prompt=consent`). 돌아오는 곳은 로그인과 같은 콜백이고 state 쿠키의 표시로 나눈다 | 로그인에 민감 범위를 붙이면 심사 전 '확인되지 않은 앱' 화면과 신규 100명 상한이 가입을 막는다. 같은 콜백이라 Cloud Console 리디렉션 URI를 늘리지 않았다 |
+| 범위 | `calendar.events.owned` 하나 (2026-12-03, 최수민) | 운영 동의 화면에서 '확인되지 않은 앱'이 떠 민감 범위임을 확인했다 |
+| 누가 쓰나 | 심사 통과 전에는 운영자만 연결(`CALENDAR_SYNC_ADMIN_ONLY`). API·MCP는 연결이 있는지로만 본다 | API 키 유저는 운영자 권한을 싣지 않아서, 연결 자체를 운영자 화면에서만 만들게 막았다 |
+| 토큰 보관 | D1 `calendar_connections`(0005)에 refresh token을 `SESSION_SECRET`에서 HKDF로 뽑은 키로 AES-256-GCM 암호화 | 새 환경변수를 늘리지 않으려고 키를 파생했다. `SESSION_SECRET`을 바꾸면 모든 연결이 풀려 다시 연결해야 한다. `invalid_grant`·401이면 행을 지우고 '다시 연결' |
+| 일정 ↔ 회차 | 회차 1개 = 일정 1개(`episode_calendar_events`). 다시 넣으면 같은 일정을 고치고, Google에서 지워졌으면(404·410) 새로 만든다 | Google에서 시각을 직접 바꾸면 게스트 링크 수명(일정 끝 + 1일)과 어긋난다 — 변경 감지(푸시 알림)는 하지 않았다. OnAir에서 다시 넣으면 맞춰진다 |
+| 게스트 초대 메일 | 기본 끔, 체크하고 이메일을 적을 때만 `sendUpdates=all`. 비워 두고 다시 넣으면 전에 초대한 게스트를 그대로 둔다 (2026-12-03, 최수민) | 메일은 진행자 이름으로 Google이 보낸다. 게스트 목록을 새로 적으면 그 목록으로 바뀐다 |
+| 반복 일정 | 지원 안 함 | 회차 여러 개와 묶여 규칙이 크게 늘어난다 |
 
 ## 범위 밖
 
