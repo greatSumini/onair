@@ -42,6 +42,7 @@
   - Google Search Console: 도메인 속성 `onair.so` (`greatsumini@gmail.com`, Cloudflare TXT `google-site-verification` — 지우면 인증이 풀린다)
     - `https://onair.so/sitemap.xml` 제출(2026-12-03). 공개 페이지(sitemap·llms.txt·각 페이지 title·description·canonical)를 늘릴 때는 `src/content/site-pages.ts` 한 곳에 더한다. 회차 링크는 noindex, 회차 id 형식(`isEpisodeId`)이 아닌 최상위 주소는 404
   - 네이버 서치어드바이저: 사이트 `https://onair.so` (네이버 로그인 `greatSumini`) · 소유확인은 `src/app/layout.tsx`의 `naver-site-verification` 메타 태그(지우면 풀린다)
+  - 네이버 검색광고: 개인 광고주 계정 `OnAir` (`2671991`, 네이버 로그인 `greatSumini`) — 키워드 도구 검색량 조회용, 비즈머니 충전·광고 집행 없음. 조사 결과는 `docs/seo/keyword-research.md`
   - 녹화실(`/{회차}`)·결과·운영자 화면에는 싣지 않는다(녹화 중 CPU·업로드 보호, 게스트 미추적). 개인정보처리방침 v1.1에 위탁처로 적혀 있다
 - **Sentry** (`cursormatfia@gmail.com`, Google 로그인): 조직 `onair-nt`(US 리전) · 프로젝트 `onair-web` — 웹·API 오류만 수집(성능 추적·세션 재생 끔, IP·쿠키·요청 본문 미수집). 설정은 `src/instrumentation.ts`·`src/instrumentation-client.ts`·`next.config.ts`, 브라우저 이벤트는 광고 차단을 피해 같은 도메인 터널로 보낸다
   - Vercel Production 환경변수 `NEXT_PUBLIC_SENTRY_DSN`(없으면 전송 안 함 — 로컬 개발은 조용함) · `SENTRY_AUTH_TOKEN`(조직 토큰 `vercel-podcast-room`, 빌드 때 소스맵 업로드)
