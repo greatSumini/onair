@@ -48,29 +48,3 @@ export function ChoiceChips({
     </div>
   );
 }
-
-export function SurveyQuestion({
-  index,
-  title,
-  hint,
-  optional = false,
-  children,
-}: {
-  index: number;
-  title: string;
-  hint?: string;
-  optional?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <fieldset className="space-y-3">
-      <legend className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium text-zinc-100">
-        <span className="font-mono text-xs text-zinc-500">{String(index).padStart(2, '0')}</span>
-        <span>{title}</span>
-        {hint && <span className="text-xs font-normal text-zinc-500">{hint}</span>}
-        {optional && <span className="text-xs font-normal text-zinc-500">(선택)</span>}
-      </legend>
-      {children}
-    </fieldset>
-  );
-}

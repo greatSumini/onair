@@ -44,6 +44,11 @@ export function identifyUser(userId: string): void {
   window.gtag?.('set', { user_id: userId });
 }
 
+/** 화면 안에서 일어난 제품 이벤트를 PostHog로 보낸다(분석 도구를 싣지 않은 화면에서는 아무것도 안 한다) */
+export function captureEvent(event: string, properties: Record<string, unknown> = {}): void {
+  if (posthogStarted) posthog.capture(event, properties);
+}
+
 export function resetAnalyticsUser(): void {
   if (posthogStarted) posthog.reset();
 }
