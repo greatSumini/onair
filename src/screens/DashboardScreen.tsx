@@ -1,5 +1,5 @@
 'use client';
-// 승인된 진행자 대시보드(/dashboard) — 새 회차 생성 · 진행자 입장 · 게스트 초대 링크 복사 · 내 회차 목록 · 월간 한도.
+// 진행자 대시보드(/dashboard) — 새 회차 생성 · 진행자 입장 · 게스트 초대 링크 복사 · 내 회차 목록 · 월간 한도.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -28,8 +28,7 @@ import { FormErrorBanner } from '@/components/ui/form';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import { formatFullDateTime, formatRelativeTime, formatShortDate, toIsoString } from '@/shared/date';
-import type { BetaApplication, EpisodeWithLinks, MeResponse } from '@/shared/types';
-import { BetaApplyScreen } from './BetaApplyScreen';
+import type { EpisodeWithLinks, MeResponse } from '@/shared/types';
 
 type QuotaInfo = NonNullable<MeResponse['quota']>;
 
@@ -93,8 +92,8 @@ export function DashboardScreen(): React.ReactNode {
     setQuota(null);
     setMe((prev) =>
       prev
-        ? { ...prev, user: null, application: null, quota: null }
-        : { user: null, application: null, quota: null, devLoginEnabled: false },
+        ? { ...prev, user: null, quota: null }
+        : { user: null, quota: null, devLoginEnabled: false },
     );
   }, []);
 
@@ -145,8 +144,8 @@ export function DashboardScreen(): React.ReactNode {
       setRotateNotice(null);
       setMe((prev) =>
         prev
-          ? { ...prev, user: null, application: null, quota: null }
-          : { user: null, application: null, quota: null, devLoginEnabled: false },
+          ? { ...prev, user: null, quota: null }
+          : { user: null, quota: null, devLoginEnabled: false },
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : '로그아웃하지 못했습니다.');
@@ -154,10 +153,6 @@ export function DashboardScreen(): React.ReactNode {
       setLoggingOut(false);
     }
   }, [loggingOut]);
-
-  const handleBetaSubmitted = useCallback((application: BetaApplication) => {
-    setMe((prev) => (prev ? { ...prev, application } : prev));
-  }, []);
 
   const handleEpisodeCreated = useCallback((res: EpisodeWithLinks) => {
     setError(null);
@@ -281,20 +276,32 @@ export function DashboardScreen(): React.ReactNode {
     );
   }
 
-  // 4) 미승인 유저 → 베타 신청서 / 대기 화면
+  // 4) 운영자가 차단한 계정
   if (me.user.status !== 'approved') {
     return (
-      <BetaApplyScreen
-        user={me.user}
-        application={me.application}
-        onSubmitted={handleBetaSubmitted}
-        onLogout={handleLogout}
-        onRefresh={loadMe}
-      />
+      <div className="flex min-h-screen flex-col bg-[#09090B]">
+        <TopBar title="OnAir" subtitle="진행자 대시보드" homeHref="/" />
+        <StateMessage
+          kind="error"
+          title="이용이 제한된 계정입니다"
+          body="운영 기준에 따라 이 계정의 OnAir 사용이 제한되었습니다. 문의는 support@onair.so로 보내 주세요."
+          action={
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-transparent px-4 text-xs font-medium text-zinc-400 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-200 disabled:opacity-45"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>다른 계정으로 로그인</span>
+            </button>
+          }
+        />
+      </div>
     );
   }
 
-  // 5) 승인된 진행자 대시보드
+  // 5) 진행자 대시보드
   const user = me.user;
   const maxParticipants = quota?.maxParticipants ?? 4;
   const quotaReached = quota !== null && quota.usedThisMonth >= quota.monthlyLimit;

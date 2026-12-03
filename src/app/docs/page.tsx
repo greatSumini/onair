@@ -52,7 +52,7 @@ const ENDPOINTS = [
 
 const ERRORS = [
   ['401', 'API_KEY_REQUIRED · API_KEY_INVALID', '키가 없거나 틀렸거나 폐기됨'],
-  ['403', '—', '승인되지 않은 계정이거나 내 회차가 아님'],
+  ['403', '—', '이용이 제한된 계정이거나 내 회차가 아님'],
   ['404', '—', '회차·take·작업이 없음'],
   ['409', 'INCOMPLETE_UPLOADS', '녹화 중이거나 업로드가 덜 됨. incompleteTracks에 남은 트랙이 온다'],
   ['429', 'MONTHLY_LIMIT_REACHED · RATE_LIMITED', '월간 회차 한도 초과 또는 키당 분당 120회 초과'],

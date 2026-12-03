@@ -2,7 +2,6 @@
 // 사용: pnpm exec tsx scripts/verify-saas.ts --url http://localhost:3210
 import assert from 'node:assert/strict';
 import { parseArgs } from 'node:util';
-import { buildBetaApplicationPayload } from '@/server/discord';
 import { loadEnv } from '@/server/env';
 import {
   claimNextAssembleJob,
@@ -11,7 +10,7 @@ import {
   getAssembleJobById,
   heartbeatAssembleJob,
 } from '@/server/jobs';
-import type { BetaApplication, DevLoginResponse, EpisodeWithLinks, JoinResponse, User } from '@/shared/types';
+import type { DevLoginResponse, EpisodeWithLinks, JoinResponse } from '@/shared/types';
 
 function extractCookies(res: Response): string {
   const setCookies = res.headers.getSetCookie?.() ?? [];
@@ -51,30 +50,6 @@ async function runUnitChecks(): Promise<void> {
   }
   console.log('✓ [unit] 프로덕션 fail-open 차단 및 VERCEL=1 dev-login fail-closed');
 
-  // 2) Discord @everyone 멘션 주입 차단
-  const fakeUser: User = {
-    id: 'u_test',
-    googleSub: 'sub_test',
-    email: 'a@b.com',
-    name: '@everyone 공격자',
-    picture: null,
-    status: 'pending',
-    isAdmin: false,
-    createdAtMs: Date.now(),
-    approvedAtMs: null,
-  };
-  const fakeApp: BetaApplication = {
-    userId: 'u_test',
-    channelName: '@here 테스트',
-    peopleCount: 3,
-    frequency: '주 1회',
-    note: '<@&12345> @everyone',
-    createdAtMs: Date.now(),
-  };
-  const payload = buildBetaApplicationPayload(fakeUser, fakeApp);
-  assert.deepEqual(payload.allowed_mentions, { parse: [] });
-  assert.ok(!payload.content.includes('@everyone'), '@ 문자는 zero-width space로 무해화되어야 한다');
-  console.log('✓ [unit] Discord allowed_mentions 비움 및 @everyone 무해화');
 }
 
 async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
@@ -364,8 +339,8 @@ async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
   assert.equal((await getAssembleJobById(reclaimed.id))?.state, 'succeeded');
   console.log('✓ [worker] P0-5 멱등 등록 · 동시 claim 1개 · partial 비노출 · lease 만료 재회수 · stale 완료 차단');
 
-  // 11) P1: 운영자가 승인 취소(reject)하면 기존 진행자 세션으로 즉시 회차 생성 불가
-  const rejectRes = await fetch(`${baseUrl}/api/admin/applications/${encodeURIComponent(hostUser.id)}`, {
+  // 11) P1: 운영자가 계정을 차단(reject)하면 기존 진행자 세션으로 즉시 회차 생성 불가
+  const rejectRes = await fetch(`${baseUrl}/api/admin/users/${encodeURIComponent(hostUser.id)}`, {
     method: 'POST',
     headers: { cookie: adminCookie, 'content-type': 'application/json' },
     body: JSON.stringify({ action: 'reject' }),
@@ -377,8 +352,8 @@ async function runHttpAndWorkerChecks(baseUrl: string): Promise<void> {
     headers: { cookie: hostCookie, 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'should-fail' }),
   });
-  assert.equal(revokedCreateRes.status, 403, '승인 취소된 유저의 기존 세션은 즉시 거부되어야 한다');
-  console.log('✓ [http] P1 승인 취소된 유저 기존 세션 즉시 거부 (403)');
+  assert.equal(revokedCreateRes.status, 403, '차단된 유저의 기존 세션은 즉시 거부되어야 한다');
+  console.log('✓ [http] P1 차단된 유저 기존 세션 즉시 거부 (403)');
 }
 
 async function main() {

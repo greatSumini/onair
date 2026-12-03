@@ -19,8 +19,6 @@ export interface Env {
   };
   adminGoogleSubs: string[];
   adminEmails: string[];
-  discordWebhookUrl: string | null;
-  mail: { resendApiKey: string | null; from: string; replyTo: string | null };
   devLogin: {
     enabled: boolean;
     secret: string | null;
@@ -103,12 +101,6 @@ export function loadEnv(): Env {
     },
     adminGoogleSubs: csv('ADMIN_GOOGLE_SUBS'),
     adminEmails: csv('ADMIN_EMAILS').map((e) => e.toLowerCase()),
-    discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL?.trim() || null,
-    mail: {
-      resendApiKey: process.env.RESEND_API_KEY?.trim() || null,
-      from: process.env.MAIL_FROM?.trim() || 'OnAir <no-reply@vibemafiaclub.com>',
-      replyTo: process.env.MAIL_REPLY_TO?.trim() || 'support@onair.so',
-    },
     devLogin: {
       // 프로덕션 및 Vercel 환경에서는 무조건 비활성(fail-closed)
       enabled: !onVercel && !production,

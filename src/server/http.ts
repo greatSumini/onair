@@ -114,7 +114,7 @@ export async function requireSession(request: Request): Promise<User> {
 export async function requireApprovedUser(request: Request): Promise<User> {
   const user = await requireSession(request);
   if (user.status !== 'approved') {
-    throw new HttpError(403, '오픈베타 승인된 계정만 사용할 수 있습니다');
+    throw new HttpError(403, '이용이 제한된 계정입니다');
   }
   return user;
 }
@@ -144,7 +144,7 @@ export async function requireApiUser(request: Request): Promise<User> {
   }
   const user = await findUserById(auth.userId);
   if (!user) throw new HttpError(401, 'API 키가 올바르지 않거나 폐기되었습니다', { code: 'API_KEY_INVALID' });
-  if (user.status !== 'approved') throw new HttpError(403, '오픈베타 승인된 계정만 사용할 수 있습니다');
+  if (user.status !== 'approved') throw new HttpError(403, '이용이 제한된 계정입니다');
   trackServerEvent(user.id, 'api_request', {
     channel: apiChannel(request),
     method: request.method,

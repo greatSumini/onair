@@ -1,14 +1,12 @@
 // 브라우저에서 API 라우트를 부르는 함수 모음. 화면·녹화 코드는 fetch를 직접 쓰지 않고 이것만 쓴다.
 import type {
-  AdminApplicationsResponse,
   AdminDecisionRequest,
   AdminDecisionResponse,
+  AdminUsersResponse,
   ApiError,
   ApiKeysResponse,
   AssembleRequest,
   AssembleStatusResponse,
-  BetaApplyRequest,
-  BetaApplyResponse,
   CreateApiKeyRequest,
   CreateApiKeyResponse,
   CreateEpisodeRequest,
@@ -62,10 +60,9 @@ export const api = {
   logout: () => post<{ ok: true }>('/api/auth/logout', {}),
   devLogin: (body: DevLoginRequest, secret?: string) =>
     post<DevLoginResponse>('/api/auth/dev-login', body, secret ? { 'x-dev-login-secret': secret } : {}),
-  applyBeta: (body: BetaApplyRequest) => post<BetaApplyResponse>('/api/beta/apply', body),
-  listAdminApplications: () => call<AdminApplicationsResponse>('/api/admin/applications'),
-  decideApplication: (userId: string, body: AdminDecisionRequest) =>
-    post<AdminDecisionResponse>(`/api/admin/applications/${encodeURIComponent(userId)}`, body),
+  listAdminUsers: () => call<AdminUsersResponse>('/api/admin/users'),
+  setUserBlocked: (userId: string, body: AdminDecisionRequest) =>
+    post<AdminDecisionResponse>(`/api/admin/users/${encodeURIComponent(userId)}`, body),
 
   // ── 회차 · 녹화 · 합치기 ──
   createEpisode: (body: CreateEpisodeRequest) => post<EpisodeWithLinks>('/api/episodes', body),

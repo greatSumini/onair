@@ -37,8 +37,7 @@
     "D1 Gateway",
     "Google",
     "LiveKit Cloud",
-    "Storage",
-    "Discord"
+    "Storage"
    ],
    "risks": [
     "어드민 API가 같은 서버에 있음"
@@ -93,14 +92,8 @@
    ]
   },
   {
-   "name": "Discord",
-   "note": "(베타 신청 알림)",
-   "zone": "external",
-   "deploy": "Webhook"
-  },
-  {
    "name": "Database",
-   "note": "(유저 · 신청서 · 권한 · 작업 큐 · API 키)",
+   "note": "(유저 · 권한 · 작업 큐 · API 키)",
    "zone": "external",
    "deploy": "Cloudflare D1"
   }

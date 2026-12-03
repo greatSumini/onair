@@ -1,4 +1,4 @@
-// "/dashboard" — 진행자 대시보드 및 베타 신청·대기 화면.
+// "/dashboard" — 진행자 대시보드.
 import type { Metadata } from 'next';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 

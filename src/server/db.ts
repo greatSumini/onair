@@ -4,7 +4,6 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type {
-  BetaApplication,
   EpisodeAccess,
   User,
   UserStatus,
@@ -135,15 +134,6 @@ interface UserRow {
   approved_at_ms: number | null;
 }
 
-interface BetaApplicationRow {
-  user_id: string;
-  channel_name: string;
-  people_count: number;
-  frequency: string;
-  note: string;
-  created_at_ms: number;
-}
-
 interface EpisodeAccessRow {
   episode_id: string;
   owner_id: string;
@@ -166,17 +156,6 @@ function toUser(row: UserRow): User {
   };
 }
 
-function toApplication(row: BetaApplicationRow): BetaApplication {
-  return {
-    userId: row.user_id,
-    channelName: row.channel_name,
-    peopleCount: Number(row.people_count),
-    frequency: row.frequency,
-    note: row.note ?? '',
-    createdAtMs: Number(row.created_at_ms),
-  };
-}
-
 function toEpisodeAccess(row: EpisodeAccessRow): EpisodeAccess {
   return {
     episodeId: row.episode_id,
@@ -187,7 +166,7 @@ function toEpisodeAccess(row: EpisodeAccessRow): EpisodeAccess {
   };
 }
 
-// ── 유저 · 베타 신청 · 회차 접근 CRUD ─────────────────────────
+// ── 유저 · 회차 접근 CRUD ─────────────────────────
 
 export async function findUserById(id: string): Promise<User | null> {
   const { results } = await getDb().query<UserRow>('SELECT * FROM users WHERE id = ? LIMIT 1', [id]);
@@ -254,67 +233,13 @@ export async function updateUserStatus(userId: string, status: UserStatus): Prom
   return results[0] ? toUser(results[0]) : null;
 }
 
-export async function getBetaApplication(userId: string): Promise<BetaApplication | null> {
-  const { results } = await getDb().query<BetaApplicationRow>(
-    'SELECT * FROM beta_applications WHERE user_id = ? LIMIT 1',
-    [userId],
+/** 운영자 화면용 전체 유저 목록: 차단 계정을 먼저, 그다음 최근 가입 순 */
+export async function listUsers(): Promise<User[]> {
+  const { results } = await getDb().query<UserRow>(
+    `SELECT * FROM users
+     ORDER BY CASE status WHEN 'rejected' THEN 0 ELSE 1 END, created_at_ms DESC`,
   );
-  return results[0] ? toApplication(results[0]) : null;
-}
-
-/** 유저당 1회 멱등 저장: 이미 제출했으면 기존 신청서를 반환한다 */
-export async function saveBetaApplication(
-  input: Omit<BetaApplication, 'createdAtMs'>,
-): Promise<{ application: BetaApplication; created: boolean }> {
-  const existing = await getBetaApplication(input.userId);
-  if (existing) return { application: existing, created: false };
-
-  const now = Date.now();
-  await getDb().execute(
-    `INSERT OR IGNORE INTO beta_applications (user_id, channel_name, people_count, frequency, note, created_at_ms)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [input.userId, input.channelName, input.peopleCount, input.frequency, input.note, now],
-  );
-  const saved = await getBetaApplication(input.userId);
-  if (!saved) throw new Error('베타 신청서를 저장하지 못했습니다');
-  return { application: saved, created: saved.createdAtMs === now };
-}
-
-export async function listUsersWithApplications(): Promise<{ user: User; application: BetaApplication | null }[]> {
-  interface JoinedRow extends UserRow {
-    app_user_id: string | null;
-    channel_name: string | null;
-    people_count: number | null;
-    frequency: string | null;
-    note: string | null;
-    app_created_at_ms: number | null;
-  }
-  const { results } = await getDb().query<JoinedRow>(
-    `SELECT u.*,
-            a.user_id AS app_user_id,
-            a.channel_name,
-            a.people_count,
-            a.frequency,
-            a.note,
-            a.created_at_ms AS app_created_at_ms
-     FROM users u
-     LEFT JOIN beta_applications a ON a.user_id = u.id
-     ORDER BY CASE u.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
-              COALESCE(a.created_at_ms, u.created_at_ms) DESC`,
-  );
-  return results.map((row) => ({
-    user: toUser(row),
-    application: row.app_user_id
-      ? {
-          userId: row.app_user_id,
-          channelName: row.channel_name ?? '',
-          peopleCount: Number(row.people_count ?? 2),
-          frequency: row.frequency ?? '',
-          note: row.note ?? '',
-          createdAtMs: Number(row.app_created_at_ms ?? row.created_at_ms),
-        }
-      : null,
-  }));
+  return results.map(toUser);
 }
 
 export async function createEpisodeAccess(input: {

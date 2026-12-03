@@ -72,8 +72,9 @@ export interface ParticipantClaims {
   expMs: number;
 }
 
-// ── SaaS 유저 · 베타 신청 · 회차 소유권 · 합치기 작업 ─────────
+// ── SaaS 유저 · 회차 소유권 · 합치기 작업 ─────────
 
+/** 새 계정은 바로 approved. rejected는 운영자가 차단한 계정, pending은 2026-12-03 이전 신청제의 옛 값(로그인 시 approved로 바뀐다) */
 export type UserStatus = 'pending' | 'approved' | 'rejected';
 
 export interface User {
@@ -86,15 +87,6 @@ export interface User {
   isAdmin: boolean;
   createdAtMs: number;
   approvedAtMs: number | null;
-}
-
-export interface BetaApplication {
-  userId: string;
-  channelName: string;
-  peopleCount: number;
-  frequency: string;
-  note: string;
-  createdAtMs: number;
 }
 
 export interface EpisodeAccess {
@@ -274,7 +266,6 @@ export interface RotateInviteResponse {
 /** GET /api/auth/me */
 export interface MeResponse {
   user: User | null;
-  application: BetaApplication | null;
   quota: {
     usedThisMonth: number;
     monthlyLimit: number;
@@ -295,38 +286,18 @@ export interface DevLoginResponse {
   user: User;
 }
 
-/** POST /api/beta/apply */
-export interface BetaApplyRequest {
-  channelName: string;
-  peopleCount: number;
-  frequency: string;
-  note?: string;
-  /** 봇 차단용 숨김 필드 (비어 있어야 정상) */
-  website?: string;
-}
-export interface BetaApplyResponse {
-  application: BetaApplication;
-  alreadySubmitted: boolean;
-}
-
-/** GET /api/admin/applications */
-export interface AdminApplicationRow {
-  user: User;
-  application: BetaApplication | null;
-}
-export interface AdminApplicationsResponse {
-  applications: AdminApplicationRow[];
+/** GET /api/admin/users */
+export interface AdminUsersResponse {
+  users: User[];
   recentJobs: AssembleJob[];
 }
 
-/** POST /api/admin/applications/[userId] */
+/** POST /api/admin/users/[userId] — approve는 차단 해제, reject는 차단 */
 export interface AdminDecisionRequest {
   action: 'approve' | 'reject';
 }
 export interface AdminDecisionResponse {
   user: User;
-  /** 이번 요청으로 처음 승인됐을 때만 채운다. 승인 안내 메일 발송 결과 */
-  approvalEmail?: { sent: boolean; reason: string | null };
 }
 
 /** POST /api/episodes/[id]/assemble */

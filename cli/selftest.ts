@@ -1,5 +1,5 @@
 // SaaS 오픈베타 + Mac mini 워커 전체 끝 상태 자동 검증:
-// 랜딩(/) → 로그인(dev-login) → 베타 신청 → /admin 승인 → /dashboard 회차 생성 → 진행자(세션)+게스트(무로그인 링크) Chrome 3인 녹화 → 업로드 → [결과 만들기] → worker --once → 웹 다운로드 200 OK + 캡처 증거.
+// 랜딩(/) → 로그인(dev-login, 바로 진행자) → /dashboard 회차 생성 → 진행자(세션)+게스트(무로그인 링크) Chrome 3인 녹화 → 업로드 → [결과 만들기] → worker --once → 웹 다운로드 200 OK + 캡처 증거.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

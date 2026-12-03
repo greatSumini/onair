@@ -1,5 +1,5 @@
 'use client';
-// 운영자 전용 어드민 화면(/admin) — 베타 신청 목록 승인/거절 · 최근 합치기 작업 큐 상태 조회.
+// 운영자 전용 어드민 화면(/admin) — 유저 목록 · 계정 차단/해제 · 최근 합치기 작업 큐 상태 조회.
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -25,14 +25,14 @@ import {
   formatShortDateTime,
   toIsoString,
 } from '@/shared/date';
-import type { AdminApplicationsResponse, AssembleJobState, UserStatus } from '@/shared/types';
+import type { AdminUsersResponse, AssembleJobState, UserStatus } from '@/shared/types';
 
 function UserStatusBadge({ status }: { status: UserStatus }) {
   if (status === 'approved') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-300">
         <CheckCircle2 className="h-3 w-3" />
-        <span>승인</span>
+        <span>사용 중</span>
       </span>
     );
   }
@@ -40,14 +40,14 @@ function UserStatusBadge({ status }: { status: UserStatus }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-red-300">
         <XCircle className="h-3 w-3" />
-        <span>거절</span>
+        <span>차단</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-amber-300">
       <Clock className="h-3 w-3" />
-      <span>대기</span>
+      <span>첫 로그인 전</span>
     </span>
   );
 }
@@ -86,7 +86,7 @@ function JobStateBadge({ state }: { state: AssembleJobState }) {
 }
 
 export function AdminScreen(): React.ReactNode {
-  const [data, setData] = useState<AdminApplicationsResponse | null>(null);
+  const [data, setData] = useState<AdminUsersResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deniedStatus, setDeniedStatus] = useState<401 | 403 | null>(null);
@@ -104,7 +104,7 @@ export function AdminScreen(): React.ReactNode {
       setDeniedStatus(null);
     }
     try {
-      const res = await api.listAdminApplications();
+      const res = await api.listAdminUsers();
       setData(res);
       setDeniedStatus(null);
       setLoadError(null);
@@ -135,20 +135,15 @@ export function AdminScreen(): React.ReactNode {
     setDeciding({ userId, action });
     setActionError(null);
     try {
-      const res = await api.decideApplication(userId, { action });
+      const res = await api.setUserBlocked(userId, { action });
       setData((prev) =>
         prev
           ? {
               ...prev,
-              applications: prev.applications.map((row) =>
-                row.user.id === res.user.id ? { ...row, user: res.user } : row,
-              ),
+              users: prev.users.map((user) => (user.id === res.user.id ? res.user : user)),
             }
           : prev,
       );
-      if (res.approvalEmail && !res.approvalEmail.sent) {
-        setActionError(`승인은 됐지만 안내 메일을 보내지 못했습니다: ${res.approvalEmail.reason ?? '알 수 없는 오류'}`);
-      }
     } catch (err) {
       if (err instanceof ApiCallError && (err.status === 401 || err.status === 403)) {
         setDeniedStatus(err.status);
@@ -256,9 +251,7 @@ export function AdminScreen(): React.ReactNode {
     );
   }
 
-  const pendingCount = data.applications.filter((row) => row.user.status === 'pending').length;
-  const approvedCount = data.applications.filter((row) => row.user.status === 'approved').length;
-  const rejectedCount = data.applications.filter((row) => row.user.status === 'rejected').length;
+  const rejectedCount = data.users.filter((user) => user.status === 'rejected').length;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B]">
@@ -272,35 +265,29 @@ export function AdminScreen(): React.ReactNode {
           </div>
         )}
 
-        {/* 섹션 1 — 베타 신청 및 유저 목록 */}
+        {/* 섹션 1 — 유저 목록 */}
         <section>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-semibold tracking-tight text-zinc-100">베타 신청 및 유저 목록</h1>
+                <h1 className="text-lg font-semibold tracking-tight text-zinc-100">유저 목록</h1>
                 <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
-                  {data.applications.length}
+                  {data.users.length}
                 </span>
               </div>
               <p className="mt-1 text-xs text-zinc-400">
-                승인하면 해당 유저는 즉시 대시보드에서 회차를 만들고 게스트를 초대할 수 있습니다.
+                Google로 로그인하면 바로 진행자로 씁니다. 차단한 계정은 회차·API 키·웹훅을 쓸 수 없고, 차단을 풀면 바로 다시 씁니다.
               </p>
             </div>
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-              <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-amber-300">
-                대기 {pendingCount}
-              </span>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">
-                승인 {approvedCount}
-              </span>
               <span className="rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-0.5 text-red-300">
-                거절 {rejectedCount}
+                차단 {rejectedCount}
               </span>
             </div>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141418]">
-            {data.applications.length === 0 ? (
+            {data.users.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-zinc-500">
                   <Users className="h-5 w-5" />
@@ -314,86 +301,45 @@ export function AdminScreen(): React.ReactNode {
                     <tr className="border-b border-white/[0.07] text-[12px] font-medium text-zinc-500">
                       <th className="py-3 pr-4 pl-5 font-medium">상태</th>
                       <th className="px-4 py-3 font-medium">유저</th>
-                      <th className="px-4 py-3 font-medium">채널명</th>
-                      <th className="px-4 py-3 font-medium">인원 · 빈도</th>
-                      <th className="px-4 py-3 font-medium">메모</th>
-                      <th className="py-3 pr-5 pl-4 text-right font-medium">결정</th>
+                      <th className="py-3 pr-5 pl-4 text-right font-medium">계정</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-sm">
-                    {data.applications.map((row) => {
-                      const isRowBusy = deciding?.userId === row.user.id;
+                    {data.users.map((user) => {
+                      const isRowBusy = deciding?.userId === user.id;
                       const isApproving = isRowBusy && deciding?.action === 'approve';
                       const isRejecting = isRowBusy && deciding?.action === 'reject';
                       return (
-                        <tr key={row.user.id} className="align-top transition-colors hover:bg-white/[0.02]">
+                        <tr key={user.id} className="align-top transition-colors hover:bg-white/[0.02]">
                           <td className="py-4 pr-4 pl-5">
-                            <UserStatusBadge status={row.user.status} />
+                            <UserStatusBadge status={user.status} />
                           </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-medium text-zinc-100">{row.user.name || '(이름 없음)'}</span>
-                              {row.user.isAdmin && (
+                              <span className="font-medium text-zinc-100">{user.name || '(이름 없음)'}</span>
+                              {user.isAdmin && (
                                 <span className="inline-flex items-center gap-0.5 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
                                   <Shield className="h-2.5 w-2.5" />
                                   운영자
                                 </span>
                               )}
                             </div>
-                            <div className="mt-0.5 font-mono text-xs text-zinc-400">{row.user.email}</div>
+                            <div className="mt-0.5 font-mono text-xs text-zinc-400">{user.email}</div>
                             <div className="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">
                               가입{' '}
-                              <time dateTime={toIsoString(row.user.createdAtMs)} title={formatFullDateTime(row.user.createdAtMs)}>
-                                {formatShortDateTime(row.user.createdAtMs)}
+                              <time dateTime={toIsoString(user.createdAtMs)} title={formatFullDateTime(user.createdAtMs)}>
+                                {formatShortDateTime(user.createdAtMs)}
                               </time>
-                              <span className="ml-1 font-sans">({formatRelativeTime(row.user.createdAtMs)})</span>
+                              <span className="ml-1 font-sans">({formatRelativeTime(user.createdAtMs)})</span>
                             </div>
-                          </td>
-                          <td className="px-4 py-4">
-                            {row.application ? (
-                              <div>
-                                <div className="font-medium text-zinc-200">{row.application.channelName}</div>
-                                <div className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
-                                  신청{' '}
-                                  <time
-                                    dateTime={toIsoString(row.application.createdAtMs)}
-                                    title={formatFullDateTime(row.application.createdAtMs)}
-                                  >
-                                    {formatShortDateTime(row.application.createdAtMs)}
-                                  </time>
-                                  <span className="ml-1 font-sans">({formatRelativeTime(row.application.createdAtMs)})</span>
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-zinc-500">신청서 미제출</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            {row.application ? (
-                              <div className="flex flex-col gap-0.5 text-xs">
-                                <span className="font-mono tabular-nums text-zinc-200">
-                                  {row.application.peopleCount}명
-                                </span>
-                                <span className="text-zinc-400">{row.application.frequency}</span>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-zinc-600">-</span>
-                            )}
-                          </td>
-                          <td className="max-w-[260px] px-4 py-4 text-xs leading-relaxed text-zinc-300">
-                            {row.application?.note ? (
-                              <p className="whitespace-pre-wrap">{row.application.note}</p>
-                            ) : (
-                              <span className="text-zinc-600">-</span>
-                            )}
                           </td>
                           <td className="py-4 pr-5 pl-4">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                data-testid={`approve-${row.user.id}`}
-                                disabled={deciding !== null || row.user.status === 'approved'}
-                                onClick={() => void handleDecide(row.user.id, 'approve')}
+                                data-testid={`approve-${user.id}`}
+                                disabled={deciding !== null || user.status === 'approved'}
+                                onClick={() => void handleDecide(user.id, 'approve')}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/12 px-2.5 text-xs font-medium whitespace-nowrap text-emerald-300 transition-colors hover:border-emerald-500/45 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-35"
                               >
                                 {isApproving ? (
@@ -401,13 +347,13 @@ export function AdminScreen(): React.ReactNode {
                                 ) : (
                                   <Check className="h-3.5 w-3.5" />
                                 )}
-                                <span>승인</span>
+                                <span>차단 해제</span>
                               </button>
                               <button
                                 type="button"
-                                data-testid={`reject-${row.user.id}`}
-                                disabled={deciding !== null || row.user.status === 'rejected'}
-                                onClick={() => void handleDecide(row.user.id, 'reject')}
+                                data-testid={`reject-${user.id}`}
+                                disabled={deciding !== null || user.status === 'rejected'}
+                                onClick={() => void handleDecide(user.id, 'reject')}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 text-xs font-medium whitespace-nowrap text-red-300 transition-colors hover:border-red-500/40 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-35"
                               >
                                 {isRejecting ? (
@@ -415,7 +361,7 @@ export function AdminScreen(): React.ReactNode {
                                 ) : (
                                   <X className="h-3.5 w-3.5" />
                                 )}
-                                <span>거절</span>
+                                <span>차단</span>
                               </button>
                             </div>
                           </td>
