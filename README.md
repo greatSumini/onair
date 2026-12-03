@@ -50,6 +50,17 @@
   - 재시작: `launchctl kickstart -k gui/$(id -u)/com.podroom.worker`
   - 로그: `~/Library/Logs/podroom-worker.{out,err}.log`
 
+## OKR 데일리 (`scripts/okr-briefing/`)
+
+D1·R2 수치로 OKR·현황 대시보드 PNG를 그려 디스코드 `#onair-dev`에 보낸다. 구조는 context-hub `apps/okr-briefing`과 같다 — HTML 템플릿(`dashboard.html`) + `out/data.js`를 headless Chrome으로 캡처하고, SimpleClaw 봇 토큰(`~/repos/greatSumini/claw/.env`)으로 올린다. 운영 데이터는 읽기만 한다.
+
+- 확인: `pnpm okr:brief --env ../podcast-room/.env.worker --dry-run` — 발송 없이 본문 출력 + `scripts/okr-briefing/out/okr-<날짜>.png`
+- 수집 `collect.ts` · 지표 정의 `metrics.ts`(활성화·재사용·Sean Ellis·퍼널·경보) · 그림 `dashboard.html` · 실행·발송 `briefing.ts`
+- OKR(2026-12-03 초안, 목표값은 가설): O1 진행자들이 OnAir를 다시 찾게 만든다(7일 안 활성화율 30% · 30일 안 재사용률 40% · '많이 아쉬울 것' 40%) / O2 회의 참여자들이 OnAir에 가입하게 만든다(게스트 → 가입 전환율 15% · 신규 가입 중 게스트 출신 30%)
+  - 활성화 = 가입 후 7일 안에 2명 이상 녹화한 take를 합치기 성공. 7일이 안 지난 미활성 가입자는 분모에서 뺀다. 운영자 계정은 가입 기준 지표에서 뺀다
+  - O2는 게스트 참여자(브라우저 id)와 가입 계정을 잇는 기록이 없어 아직 '측정 전'이다
+- 매일 09:00 launchd 등록은 아직 안 했다
+
 ## 로컬 실행 · 검증 지름길
 
 - 개발 서버·워커·검증은 `package.json` 스크립트(`dev`, `livekit`, `worker`, `ops`, `check`, `verify:saas`, `verify:api`)를 쓴다.

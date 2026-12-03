@@ -14,7 +14,8 @@
     "release:cli": "tsx scripts/release-cli.ts",
     "ops": "tsx cli/index.ts",
     "worker": "tsx worker/index.ts",
-    "livekit": "livekit-server --dev --bind 127.0.0.1"
+    "livekit": "livekit-server --dev --bind 127.0.0.1",
+    "okr:brief": "tsx scripts/okr-briefing/briefing.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1181.0",

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>OnAir OKR 데일리</title>
+<!-- 데이터는 같은 폴더의 data.js(window.DATA)가 준다. briefing.ts가 이 파일과 data.js를 out/에 두고 headless Chrome으로 캡처한다 -->
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg: #111111; --surface: #191919; --line: #2c2c2c; --grid: #262626;
+    --text: #efefef; --text-2: #9c9c9c; --text-3: #6e6e6e;
+    --series: #338ced; --series-2: #00a888;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1200px; background: var(--bg); color: var(--text); font-family: "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif; padding: 40px 40px 48px; -webkit-font-smoothing: antialiased; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.4px; }
+  .sub { color: var(--text-2); font-size: 15px; margin-top: 6px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  .headline { margin-top: 22px; font-size: 19px; font-weight: 600; }
+  .section { margin-top: 18px; }
+  .section h2 { font-size: 17px; font-weight: 700; }
+  .section .desc { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+  .obj { margin-top: 16px; }
+  .obj + .obj { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .obj-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .obj-title b { color: var(--text-2); font-weight: 500; margin-right: 8px; }
+  .krs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .kr { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .kr .id { color: var(--text-3); font-size: 12px; }
+  .kr .name { font-size: 15px; font-weight: 600; }
+  .kr .val { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; margin-top: 2px; }
+  .kr .val small { font-size: 15px; color: var(--text-2); font-weight: 500; margin-left: 6px; }
+  .kr .val.muted { font-size: 24px; color: var(--text-2); }
+  .kr .meta { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+  .bar { position: relative; height: 6px; background: #2a2a2a; border-radius: 3px; margin-top: 6px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--text-2); }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); margin-top: 4px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #111; }
+  .grid2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-top: 18px; }
+  .funnel { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .frow { display: grid; grid-template-columns: 130px 1fr 92px; align-items: center; gap: 12px; font-size: 13.5px; }
+  .frow .lab { color: var(--text); }
+  .frow .track { height: 22px; background: #222; border-radius: 4px; position: relative; }
+  .frow .track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .frow .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .frow .num span { color: var(--text-2); margin-left: 4px; font-size: 12px; }
+  .drop { color: var(--text-3); font-size: 11.5px; margin: -6px 0 -4px 142px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13.5px; }
+  th { text-align: left; color: var(--text-2); font-weight: 500; font-size: 12.5px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 6px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  td.r, th.r { text-align: right; }
+  .trend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
+  .chart-title { font-size: 15px; font-weight: 700; }
+  .chart-desc { color: var(--text-2); font-size: 12.5px; margin-top: 3px; }
+  svg text { fill: var(--text-2); font-size: 11px; font-family: inherit; }
+  .alerts { margin-top: 18px; }
+  .alert { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 6px 0; }
+  .ok { color: var(--text-2); font-size: 14px; margin-top: 10px; }
+  .foot { color: var(--text-3); font-size: 12px; margin-top: 18px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const D = window.DATA;
+const STATUS = {
+  done: { c: 'var(--good)', i: '✓', t: '달성' },
+  warn: { c: 'var(--warning)', i: '!', t: '주의' },
+  bad: { c: 'var(--critical)', i: '✕', t: '위험' },
+  pending: { c: 'var(--text-3)', i: '·', t: '판정 전' },
+};
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const badge = (s) => `<span class="dot" style="background:${STATUS[s].c}">${STATUS[s].i}</span>${STATUS[s].t}`;
+
+function krCard(objId, k) {
+  const measured = k.pct !== null;
+  return `<div class="kr">
+    <div class="id">${objId}-${k.id}</div>
+    <div class="name">${esc(k.name)}</div>
+    <div class="val ${measured || k.value !== '측정 전' ? '' : 'muted'}">${esc(k.value)}<small>${esc(k.count)}</small></div>
+    <div class="meta">${esc(k.goal)} · ${esc(k.note)}</div>
+    <div class="bar"><i style="width:${Math.min(1, k.pct ?? 0) * 100}%;background:${STATUS[k.status].c}"></i></div>
+    <div class="status">${badge(k.status)}</div>
+  </div>`;
+}
+
+/** 단일 계열 일별 막대. 축 하나, 막대 끝 4px 둥글게, 마지막 값만 직접 표시 */
+function bars(values, labels, color) {
+  const W = 340, H = 150, L = 28, R = 16, B = 22, T = 14;
+  const max = Math.max(1, ...values);
+  const nice = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
+  const bw = (W - L - R) / values.length;
+  let g = '';
+  for (let i = 0; i <= 2; i++) {
+    const v = (nice / 2) * i, y = H - B - ((H - B - T) * v) / nice;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--grid)" />`;
+    g += `<text x="${L - 6}" y="${y + 4}" text-anchor="end">${v}</text>`;
+  }
+  values.forEach((v, i) => {
+    const h = ((H - B - T) * v) / nice, x = L + i * bw + 2, w = bw - 4, y = H - B - h;
+    if (v > 0) g += `<path d="M${x},${H - B} V${y + Math.min(4, h)} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - B} Z" fill="${color}" />`;
+    if (i % 3 === 1 || i === values.length - 1) g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${labels[i]}</text>`;
+    if (i === values.length - 1 || (v === Math.max(...values) && v > 0 && values.indexOf(v) === i)) g += `<text x="${x + w / 2}" y="${y - 4}" text-anchor="middle" style="fill:var(--text)">${v}</text>`;
+  });
+  g += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#444" />`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const f = D.funnel;
+const maxN = Math.max(1, f[0].n);
+const funnelRows = f.map((s, i) => {
+  const drop = i > 0 && f[i - 1].n > s.n ? `<div class="drop">↓ ${f[i - 1].n - s.n}명 이탈</div>` : '';
+  const share = i === 0 ? '' : `<span>${f[0].n ? Math.round((s.n / f[0].n) * 100) : 0}%</span>`;
+  return `${drop}<div class="frow"><div class="lab">${esc(s.label)}</div><div class="track"><i style="width:${(s.n / maxN) * 100}%"></i></div><div class="num">${s.n}명${share}</div></div>`;
+}).join('');
+
+document.getElementById('root').innerHTML = `
+  <h1>OnAir OKR 데일리</h1>
+  <div class="sub">${esc(D.asOf)} 기준 · 오픈베타 D+${D.dPlus} · 출처: D1 · R2</div>
+  <div class="card headline">${esc(D.headline)}</div>
+
+  <div class="card section">
+    <h2>OKR 현황</h2>
+    <div class="desc">막대는 목표 대비 현재값. 표본이 작아 퍼센트 옆에 항상 인원을 같이 쓴다.</div>
+    ${D.objectives.map((o) => `<div class="obj"><div class="obj-title"><b>${o.id}</b>${esc(o.title)}</div><div class="krs">${o.krs.map((k) => krCard(o.id, k)).join('')}</div></div>`).join('')}
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2 class="chart-title">활성화 퍼널</h2>
+      <div class="chart-desc">${esc(D.funnelNote)} · 오른쪽 %는 가입 대비</div>
+      <div class="funnel">${funnelRows}</div>
+    </div>
+    <div class="card">
+      <h2 class="chart-title">용도별</h2>
+      <div class="chart-desc">온보딩 1번 답 기준 (팟캐스트·강의 / 회의·미팅·인터뷰)</div>
+      <table>
+        <tr><th>용도</th><th class="r">가입</th><th class="r">활성화</th><th class="r">많이 아쉬울 것</th></tr>
+        ${D.segments.map((s) => `<tr><td>${esc(s.label)}</td><td class="r">${s.signups}</td><td class="r">${s.activated}</td><td class="r">${esc(s.ellis)}</td></tr>`).join('')}
+      </table>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>최근 ${D.trend.days.length}일</h2>
+    <div class="trend">
+      <div><div class="chart-title" style="font-size:14px">일별 가입</div><div class="chart-desc">합계 ${sum(D.trend.signups)}명 · 운영자 제외</div>${bars(D.trend.signups, D.trend.days, 'var(--series)')}</div>
+      <div><div class="chart-title" style="font-size:14px">일별 녹화 시간(분)</div><div class="chart-desc">합계 ${sum(D.trend.minutes)}분 · 모든 회차</div>${bars(D.trend.minutes, D.trend.days, 'var(--series)')}</div>
+      <div><div class="chart-title" style="font-size:14px">일별 게스트 참여</div><div class="chart-desc">합계 ${sum(D.trend.guests)}명 · O2 분모</div>${bars(D.trend.guests, D.trend.days, 'var(--series-2)')}</div>
+    </div>
+  </div>
+
+  <div class="card alerts">
+    <h2 class="chart-title">경보</h2>
+    ${D.alerts.length ? D.alerts.map((a) => `<div class="alert">${badge(a.level)}<span>${esc(a.text)}</span></div>`).join('') : '<div class="ok">없음 — 합치기 실패·정체, 월 한도 근접 진행자 모두 0건</div>'}
+  </div>
+
+  <div class="foot">활성화 = 가입 후 7일 안에 2명 이상 녹화한 take를 합치기 성공 · 재사용 = 활성화 후 30일 안에 다른 회차 녹화 · O2는 게스트와 가입 계정을 잇는 기록이 아직 없어 '측정 전'</div>
+`;
+</script>
+</body>
+</html>

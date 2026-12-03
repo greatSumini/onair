@@ -10,3 +10,4 @@ out-episodes
 *.tsbuildinfo
 next-env.d.ts
 .selftest
+scripts/okr-briefing/out/
