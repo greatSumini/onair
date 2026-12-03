@@ -1,8 +1,9 @@
 'use client';
 // 화면 3 — 녹화실(모두). 16:9 스튜디오 비디오 스테이지 + 타일별 업로드 상태 + 중앙 플로팅 컨트롤 독.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Loader2, Monitor, Square, Users, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, Captions, Loader2, Monitor, Square, Users, WifiOff, X } from 'lucide-react';
 import type { Session } from '@/client/session';
+import { CaptionPanel } from '@/components/room/CaptionPanel';
 import { ControlDock } from '@/components/room/ControlDock';
 import { DeviceSettingsModal } from '@/components/room/DeviceSettingsModal';
 import { LeaveConfirmModal } from '@/components/room/LeaveConfirmModal';
@@ -34,6 +35,7 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [captionsOpen, setCaptionsOpen] = useState(true);
 
   const take = state.activeTake;
   const hasUploadError = state.authExpired || state.failedUploads > 0;
@@ -70,6 +72,9 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   };
 
   const sharer = state.peers.find((peer) => peer.screenTrack);
+  // 전사를 쓰지 않는 회차(키 없음·공개 전)에는 자막 패널을 아예 띄우지 않는다
+  const captionsAvailable = state.transcript.status !== 'off' && state.transcript.status !== 'disabled' || state.captions.length > 0;
+  const showCaptions = captionsAvailable && captionsOpen;
   const isHost = state.role === 'host';
   const started = elapsedMs !== null && elapsedMs >= 0;
   const countdownSec = take && elapsedMs !== null && elapsedMs < 0 ? Math.max(1, Math.ceil(-elapsedMs / 1000)) : null;
@@ -92,6 +97,13 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
               <Users className="h-3.5 w-3.5" />
               {state.peers.length}
             </span>
+
+            {captionsAvailable && (
+              <button type="button" data-testid="toggle-captions" aria-pressed={captionsOpen} onClick={() => setCaptionsOpen((v) => !v)} className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${captionsOpen ? 'border-white/[0.14] bg-white/[0.08] text-zinc-100' : 'border-white/[0.07] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'}`}>
+                <Captions className="h-3.5 w-3.5" />
+                자막
+              </button>
+            )}
 
             {state.connection !== 'connected' && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/12 px-3 py-1 text-xs font-medium text-amber-300">
@@ -190,6 +202,8 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
           </div>
         )}
 
+        <div className="flex h-full w-full min-h-0 gap-4">
+        <div className="flex h-full min-w-0 flex-1">
         {sharer?.screenTrack ? (
           <div className="flex h-full w-full min-h-0 gap-4">
             <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0D0D10] shadow-[0_16px_48px_rgba(0,0,0,0.5)]">
@@ -209,6 +223,9 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
         ) : (
           <div className="flex h-full w-full flex-wrap content-center items-center justify-center gap-4">{peerTiles}</div>
         )}
+        </div>
+        {showCaptions && <CaptionPanel state={state} onClose={() => setCaptionsOpen(false)} />}
+        </div>
       </main>
 
       <ControlDock

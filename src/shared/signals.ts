@@ -9,7 +9,9 @@ export type Signal =
   /** 진행자가 녹화를 멈췄다 */
   | { type: 'take-stop'; take: Take }
   /** 내 업로드 상태. 2초마다 보낸다 */
-  | { type: 'upload-status'; state: UploadState; lagSec: number };
+  | { type: 'upload-status'; state: UploadState; lagSec: number }
+  /** 내 실시간 전사 한 줄. final=false는 말하는 중인 임시 문장(같은 사람의 이전 임시 문장을 덮어쓴다). 시각은 녹화 0초 기준 ms */
+  | { type: 'caption'; text: string; startMs: number; final: boolean };
 
 export function encodeSignal(signal: Signal): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(signal));

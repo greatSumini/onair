@@ -24,6 +24,11 @@ const PROCESSORS = [
     scope: '회차별 참가자 식별자(participantId), 표시 이름, 실시간 통화 스트림(영구 저장 없음)',
   },
   {
+    name: 'AssemblyAI, Inc. (실시간 음성 전사, 미국)',
+    purpose: '녹화 중 각 참가자의 마이크 음성을 실시간 자막·대본으로 바꾸는 음성 인식 처리',
+    scope: '녹화 중 참가자 본인 마이크 음성 스트림(전사 처리용, OnAir는 AssemblyAI에 음성 보관을 요청하지 않음)',
+  },
+  {
     name: 'Cloudflare, Inc. (Cloudflare R2 · D1)',
     purpose: '분리 녹화 원본 조각 및 완성 결과 파일 저장(R2), 계정·설문 응답·회차 권한·합치기 작업 상태 저장(D1)',
     scope: '계정 정보, 설문 응답, 회차 메타데이터, 녹화 원본 조각 및 완성 파일',
@@ -81,7 +86,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.4 · 시행일 2026-12-03</span>
+            <span>v1.5 · 시행일 2026-12-03</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
             개인정보처리방침
@@ -100,7 +105,7 @@ export default function PrivacyPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.4</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.5</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
@@ -176,6 +181,14 @@ export default function PrivacyPage() {
                   <code className="font-mono text-zinc-300">manifest.json</code>).
                 </p>
               </li>
+              <li id="transcription" className="scroll-mt-20 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">실시간 전사 대본</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  실시간 자막을 켠 회차에서는 녹화 중 각 참가자의 브라우저가 자기 마이크 음성을 음성 인식 처리자(AssemblyAI)로
+                  직접 보내고, 돌아온 문장(말한 사람, 녹화 기준 시각, 내용)을 서비스에 저장합니다. 녹화를 시작하기 전과
+                  음소거 중에는 보내지 않습니다. 진행자의 월 전사 사용 시간을 세기 위해 전사 세션 발급 시각도 기록합니다.
+                </p>
+              </li>
               <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
                 <div className="font-medium text-zinc-100">필수 인증 쿠키 및 보안 로그</div>
                 <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
@@ -203,6 +216,7 @@ export default function PrivacyPage() {
               <li>Google OIDC 로그인을 통한 진행자 본인 식별, 세션 유지 및 계정 상태 관리</li>
               <li>회차 생성·소유권 검증, 월간 이용 한도 확인, 게스트 초대 링크 및 참가자 업로드 권한 검증</li>
               <li>녹화실 실시간 통화 연결, 참가자별 원본 조각 저장, 0초 싱크 합치기 처리 및 결과 폴더 전달</li>
+              <li>녹화 중 실시간 자막 표시, 회의 대본 생성 및 진행자의 월 전사 사용 시간 관리</li>
               <li>무단 접근·악용 방지, 서비스 안정성 모니터링, 오류 대응 및 이용자 문의·삭제 요청 처리</li>
               <li>방문 경로·기능 이용 흐름 통계 분석을 통한 화면 사용성 및 서비스 개선 (광고 목적 사용 없음)</li>
               <li>설문 응답으로 이용자 유형을 나눠 유형별 이용 흐름을 분석하고 서비스 방향을 정하는 데 활용</li>
@@ -272,6 +286,11 @@ export default function PrivacyPage() {
                 끊기&apos;를 누르거나 Google 계정에서 OnAir 권한을 취소하면 저장한 갱신 토큰을 즉시 지우고, 연결 끊기 시
                 Google에도 권한 취소를 요청합니다. 회차와 일정의 연결 기록은 계정·회차 메타데이터와 같은 기준으로
                 파기하며, 이미 진행자 캘린더에 만든 일정은 진행자 본인의 Google 캘린더 데이터로 남습니다.
+                </li>
+                <li>
+                <strong className="font-medium text-zinc-100">실시간 전사 대본:</strong> 녹화 결과와 같이 저장 후 최대
+                14일 보관한 뒤 자동 영구 삭제합니다. 전사 세션 발급 기록(시각·회차·참가자 식별자, 음성·문장 제외)은 월
+                사용 시간 계산을 위해 최대 90일 보관합니다.
               </li>
               <li>
                 <strong className="font-medium text-zinc-100">파기 방법:</strong> 전자적 파일과 DB 레코드는 복구할 수
@@ -315,7 +334,7 @@ export default function PrivacyPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.4</span>
+          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.5</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈

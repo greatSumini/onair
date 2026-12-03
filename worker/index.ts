@@ -20,6 +20,7 @@ import {
 } from '@/server/jobs';
 import { getStorage } from '@/server/storage';
 import { dispatchAssembleFailedWebhook, dispatchAssembleSucceededWebhook } from '@/server/webhook';
+import { writeTranscriptFiles } from './transcript-files';
 import { uploadAssembledResult } from './upload-result';
 
 export interface WorkerOptions {
@@ -170,6 +171,7 @@ export async function runWorkerOnce(options: WorkerOptions = {}): Promise<boolea
     if (jobAbort.signal.aborted) throw jobAbort.signal.reason ?? new Error('작업이 중단되었습니다');
     const manifest = buildManifest(pulled, assembled, folders);
     await writeFile(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    await writeTranscriptFiles(outDir, job.episodeId, job.takeId, pulled.episode.name, log);
 
     await beat('완성 파일 업로드 중');
     const uploaded = await uploadAssembledResult({

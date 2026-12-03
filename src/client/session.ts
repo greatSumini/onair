@@ -11,6 +11,9 @@ import { createTrackRecorder, type TrackRecorder } from './recorder';
 import { pickScreen, type PickedScreen } from './screen-share';
 import { createPeerStatusBoard, deriveUploadStatus, type UploadStatusView } from './upload-status';
 import { createUploader } from './uploader';
+import { startLiveTranscriber, type LiveTranscriber, type TranscriberStatus } from './stt';
+import { transcriptApi } from './transcript-api';
+import type { TranscriptSegmentInput } from '@/shared/transcript';
 
 export interface SessionState {
   episode: Episode;
@@ -43,7 +46,25 @@ export interface SessionState {
   authExpired: boolean;
   /** 화면에 띄울 오류 한 줄 */
   notice: string | null;
+  /** 실시간 자막(최근 것부터 최대 MAX_CAPTIONS개, 시간순) */
+  captions: CaptionLine[];
+  /** 내 실시간 전사 상태. 'off'는 녹화 중이 아니거나 이 회차에서 쓰지 않음 */
+  transcript: { status: TranscriberStatus | 'off'; overflow: boolean };
 }
+
+export interface CaptionLine {
+  /** participantId + startMs(임시 문장은 participantId + ':live') */
+  key: string;
+  participantId: string;
+  speaker: string;
+  text: string;
+  startMs: number;
+  final: boolean;
+}
+
+const MAX_CAPTIONS = 300;
+const CAPTION_FLUSH_MS = 2000;
+const PARTIAL_SIGNAL_MS = 300;
 
 export interface Session {
   readonly clock: ServerClock;
@@ -184,6 +205,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     failedUploads: initialUpload.failedCount,
     authExpired: initialUpload.authExpired,
     notice: null,
+    captions: [],
+    transcript: { status: 'off', overflow: false },
   };
 
   set = (patch: Partial<SessionState>): void => {
@@ -311,6 +334,105 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     uploader.markTrackEnded(running.takeId, running.recorder.trackId);
   }
 
+  // ── 실시간 전사 ──────────────────────────────────────────
+
+  let transcriber: LiveTranscriber | null = null;
+  let transcriberTakeId: string | null = null;
+  let pendingSegments: TranscriptSegmentInput[] = [];
+  let lastPartialSentAt = 0;
+  let partialStartMs: number | null = null;
+
+  const speakerName = (id: string) =>
+    state.peers.find((p) => p.id === id)?.displayName ?? (id === participantId ? '나' : '참가자');
+
+  function upsertCaption(line: CaptionLine): void {
+    const liveKey = `${line.participantId}:live`;
+    let captions = state.captions.filter((c) => c.key !== liveKey && c.key !== line.key);
+    if (line.text) captions.push(line);
+    captions.sort((a, b) => a.startMs - b.startMs);
+    if (captions.length > MAX_CAPTIONS) captions = captions.slice(-MAX_CAPTIONS);
+    set({ captions });
+  }
+
+  function onCaption(fromId: string, text: string, startMs: number, final: boolean): void {
+    upsertCaption({
+      key: final ? `${fromId}:${startMs}` : `${fromId}:live`,
+      participantId: fromId,
+      speaker: speakerName(fromId),
+      text,
+      startMs,
+      final,
+    });
+  }
+
+  async function flushSegments(): Promise<void> {
+    if (!transcriberTakeId || pendingSegments.length === 0) return;
+    const batch = pendingSegments.slice(0, 50);
+    try {
+      await transcriptApi.save({ participantToken, takeId: transcriberTakeId, segments: batch });
+      pendingSegments = pendingSegments.slice(batch.length);
+    } catch (error) {
+      // 4xx는 다시 보내도 안 되므로 버린다(5xx·네트워크는 다음 주기에 재시도)
+      const status = (error as { status?: number }).status ?? 0;
+      if (status >= 400 && status < 500) pendingSegments = pendingSegments.slice(batch.length);
+    }
+  }
+
+  async function startTranscript(take: Take): Promise<void> {
+    if (transcriber || left || micTrack.readyState === 'ended') return;
+    transcriberTakeId = take.id;
+    try {
+      // 이 회차에서 전사를 쓰는지 먼저 본다(안 쓰면 마이크 처리도 열지 않는다). 늦게 들어왔으면 지난 자막도 채운다
+      const { enabled, segments } = await transcriptApi.list({ participantToken, takeId: take.id });
+      if (!enabled || transcriberTakeId !== take.id || left) return;
+      for (const seg of segments) onCaption(seg.participantId, seg.text, seg.startMs, true);
+      if (transcriber) return;
+      set({ transcript: { status: 'connecting', overflow: false } });
+      const started = await startLiveTranscriber({
+        track: micTrack,
+        participantToken,
+        takeId: take.id,
+        takeNowMs: () => clock.now() - take.startAtMs,
+        muted: !micTrack.enabled,
+        onFinal: (segment) => {
+          pendingSegments.push(segment);
+          onCaption(participantId, segment.text, segment.startMs, true);
+          void call.sendSignal({ type: 'caption', text: segment.text, startMs: segment.startMs, final: true }).catch(() => undefined);
+        },
+        onPartial: (text) => {
+          // 말하는 중인 문장은 처음 들린 시각에 고정한다(끝나면 다시 비운다)
+          if (text === null) partialStartMs = null;
+          else partialStartMs ??= Math.max(0, Math.round(clock.now() - take.startAtMs));
+          const startMs = partialStartMs ?? Math.max(0, Math.round(clock.now() - take.startAtMs));
+          onCaption(participantId, text ?? '', startMs, false);
+          const now = Date.now();
+          if (text !== null && now - lastPartialSentAt < PARTIAL_SIGNAL_MS) return;
+          lastPartialSentAt = now;
+          void call.sendSignal({ type: 'caption', text: text ?? '', startMs, final: false }).catch(() => undefined);
+        },
+        onState: (next) => set({ transcript: next }),
+      });
+      if (transcriberTakeId !== take.id || left) {
+        await started.stop();
+        return;
+      }
+      transcriber = started;
+    } catch {
+      set({ transcript: { status: 'error', overflow: false } });
+    }
+  }
+
+  async function stopTranscript(): Promise<void> {
+    const current = transcriber;
+    transcriber = null;
+    await current?.stop();
+    // 세션을 닫으며 확정된 마지막 문장을 기다렸다가 올린다
+    await new Promise((r) => setTimeout(r, 1500));
+    await flushSegments();
+    transcriberTakeId = null;
+    set({ transcript: { status: 'off', overflow: false } });
+  }
+
   function beginTake(take: Take): void {
     if (left || take.stoppedAtMs !== null) return;
     if (state.activeTake?.id === take.id) return;
@@ -323,6 +445,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       if (camTrack.readyState !== 'ended') startRecorder(take, 'cam', [camTrack]);
       else markTrackLost('cam');
       if (screen) startRecorder(take, 'screen', screenTracks(screen));
+      void startTranscript(take);
     };
     const wait = clock.msUntil(take.startAtMs);
     if (wait > 0) startTimer = setTimeout(startNow, wait);
@@ -336,7 +459,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       startTimer = null;
     }
     set({ activeTake: null, finishedTake: take });
-    await Promise.all([...recorders.keys()].map(stopRecorder));
+    await Promise.all([...recorders.keys()].map(stopRecorder).concat(stopTranscript()));
   }
 
   const screenTracks = (picked: PickedScreen) => (picked.audio ? [picked.video, picked.audio] : [picked.video]);
@@ -350,6 +473,10 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     } else if (signal.type === 'take-stop') {
       if (fromRole !== 'host') return;
       void endTake(signal.take);
+    } else if (signal.type === 'caption') {
+      if (typeof signal.text === 'string' && Number.isFinite(signal.startMs)) {
+        onCaption(fromId, signal.text.slice(0, 2000), signal.startMs, signal.final === true);
+      }
     } else if (signal.type === 'upload-status') {
       board.report(fromId, { state: signal.state, lagSec: signal.lagSec });
       set({ peerUpload: refreshPeerUpload() });
@@ -407,6 +534,8 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
   // 녹화 중에 들어왔으면 바로 녹화를 시작한다
   const openTake = joined.episode.takes.find((t) => t.stoppedAtMs === null);
   if (openTake) beginTake(openTake);
+
+  const captionTimer = setInterval(() => void flushSegments(), CAPTION_FLUSH_MS);
 
   const statusTimer = setInterval(() => {
     const upload = uploader.snapshot();
@@ -545,6 +674,13 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       if (active && !left && clock.msUntil(active.startAtMs) <= 0) {
         startRecorder(active, kind, [next]);
       }
+      // 전사기도 새 마이크로 갈아 끼운다(같은 take의 자막은 이어진다)
+      if (kind === 'mic' && transcriber && active && !left) {
+        const old = transcriber;
+        transcriber = null;
+        void old.stop();
+        void startTranscript(active);
+      }
 
       // 이전 녹화기가 마지막 조각을 정리한 뒤에 이전 트랙을 닫는다
       if (prev !== next) prev.stop();
@@ -567,6 +703,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     toggleMic() {
       micTrack.enabled = !micTrack.enabled;
       set({ micMuted: !micTrack.enabled });
+      transcriber?.setMuted(!micTrack.enabled);
       void call.setMicMuted(!micTrack.enabled).catch(() => undefined);
     },
     toggleCam() {
@@ -607,11 +744,12 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
         delete window.__podroomTest;
       }
       clearInterval(statusTimer);
+      clearInterval(captionTimer);
       clearInterval(reconcileTimer);
       if (startTimer) clearTimeout(startTimer);
       const take = state.activeTake;
       // 녹화 중에 나가면 내 녹화기만 닫는다(다른 사람의 녹화는 계속된다)
-      await Promise.all([...recorders.keys()].map(stopRecorder));
+      await Promise.all([...recorders.keys()].map(stopRecorder).concat(stopTranscript()));
       if (screen) {
         screen.stop();
         screen = null;

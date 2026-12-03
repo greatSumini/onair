@@ -29,6 +29,13 @@ export interface Env {
     livekitTokenTtl: string;
     resultRetentionDays: number;
   };
+  transcript: {
+    /** AssemblyAI 키. 없으면 실시간 전사를 끈다 */
+    assemblyAiKey: string | null;
+    /** 'admins'면 운영자가 소유한 회차에서만 켠다(공개 전 검증용), 'all'이면 모두 */
+    access: 'admins' | 'all';
+    monthlyLimitSec: number;
+  };
 }
 
 function required(name: string): string {
@@ -111,6 +118,11 @@ export function loadEnv(): Env {
       maxParticipants: positiveInt('BETA_MAX_PARTICIPANTS', 4),
       livekitTokenTtl: process.env.LIVEKIT_TOKEN_TTL ?? '3h',
       resultRetentionDays: positiveInt('RESULT_RETENTION_DAYS', 14),
+    },
+    transcript: {
+      assemblyAiKey: process.env.ASSEMBLYAI_API_KEY?.trim() || null,
+      access: process.env.TRANSCRIPT_ACCESS === 'all' ? 'all' : 'admins',
+      monthlyLimitSec: positiveInt('TRANSCRIPT_MONTHLY_SEC', 5 * 3600),
     },
   };
 }
