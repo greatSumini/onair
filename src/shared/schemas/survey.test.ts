@@ -17,7 +17,7 @@ describe('shared/schemas/survey 설문 응답 검증', () => {
     assert.equal(onboardingAnswersSchema.parse({ ...base, tools: [], toolsOther: ' Otter ' }).toolsOther, 'Otter');
   });
 
-  it("'아직 기록 안 함'은 다른 도구·직접 입력과 함께 고를 수 없다", () => {
+  it("'아직 따로 기록 안 해요'는 다른 도구·직접 입력과 함께 고를 수 없다", () => {
     assert.equal(onboardingAnswersSchema.safeParse({ ...base, tools: ['none'] }).success, true);
     assert.equal(onboardingAnswersSchema.safeParse({ ...base, tools: ['none', 'zoom'] }).success, false);
     assert.equal(onboardingAnswersSchema.safeParse({ ...base, tools: ['none'], toolsOther: 'Otter' }).success, false);

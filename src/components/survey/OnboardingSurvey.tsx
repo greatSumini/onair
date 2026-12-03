@@ -62,7 +62,7 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
   const send = async (mode: 'submit' | 'skip') => {
     if (busy) return;
     if (mode === 'submit' && !parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '답을 확인해 주세요');
+      setError(parsed.error.issues[0]?.message ?? '빠진 답이 있어요');
       return;
     }
     const body = mode === 'skip' || !parsed.success ? null : parsed.data;
@@ -72,7 +72,7 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
       await api.submitSurvey({ kind: 'onboarding', answers: body });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '저장하지 못했습니다. 다시 시도해 주세요.');
+      setError(err instanceof Error ? err.message : '저장하지 못했어요. 다시 눌러 주세요.');
       setBusy(null);
     }
   };
@@ -80,20 +80,20 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
   return (
     <main className="flex flex-1 justify-center px-5 py-10 sm:py-14">
       <div className="w-full max-w-[640px]">
-        <p className="font-mono text-xs text-zinc-500">시작하기 전에 · 20초</p>
+        <p className="font-mono text-xs text-zinc-500">시작하기 전에 · 20초면 끝나요</p>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-zinc-100 break-keep">
-          {userName}님, OnAir를 어디에 쓰실지 알려 주세요
+          {userName}님, 어떻게 쓰실 건가요?
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-zinc-400 break-keep">
-          쓰시는 방식에 맞춰 OnAir를 다듬는 데만 씁니다. 한 번만 묻습니다.
+          답해 주시면 OnAir를 더 잘 맞춰 갈게요. 딱 한 번만 물어봐요.
         </p>
 
         <div className="mt-8 space-y-7 rounded-2xl border border-white/[0.08] bg-[#141418] p-6 sm:p-7">
-          <SurveyQuestion index={1} title="OnAir로 주로 무엇을 녹화하세요?">
+          <SurveyQuestion index={1} title="주로 어떤 걸 녹화하세요?">
             <ChoiceChips name="주로 녹화하는 것" options={PURPOSE_OPTIONS} selected={single(purpose)} onToggle={setPurpose} />
           </SurveyQuestion>
 
-          <SurveyQuestion index={2} title="녹화한 뒤에는 주로 무엇을 하세요?" hint="여럿 선택">
+          <SurveyQuestion index={2} title="녹화한 다음엔 보통 뭘 하세요?" hint="여러 개 골라도 돼요">
             <ChoiceChips
               name="녹화한 뒤 하는 일"
               multiple
@@ -103,7 +103,7 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
             />
           </SurveyQuestion>
 
-          <SurveyQuestion index={3} title="회의 기록에 사용 중인 도구를 모두 선택해 주세요" hint="여럿 선택">
+          <SurveyQuestion index={3} title="지금 회의 기록은 뭘로 하세요?" hint="쓰는 걸 모두 골라 주세요">
             <ChoiceChips
               name="회의 기록 도구"
               multiple
@@ -121,19 +121,19 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
                 value={toolsOther}
                 maxLength={OTHER_TEXT_MAX}
                 onChange={(e) => setToolsOther(e.target.value)}
-                placeholder="쓰고 있는 도구 이름 (예: Otter, tl;dv)"
+                placeholder="도구 이름을 적어 주세요 (예: Otter, tl;dv)"
                 aria-label="직접 입력한 회의 기록 도구"
               />
             )}
           </SurveyQuestion>
 
-          <SurveyQuestion index={4} title="어떤 환경에서 쓰세요?">
+          <SurveyQuestion index={4} title="누구와 같이 쓰세요?">
             <ChoiceChips name="이용 환경" options={ORG_OPTIONS} selected={single(org)} onToggle={setOrg} />
           </SurveyQuestion>
 
           <div className="h-px bg-white/[0.06]" />
 
-          <SurveyQuestion index={5} title="한 번 녹화할 때 몇 명이, 얼마나 자주 하세요?" optional>
+          <SurveyQuestion index={5} title="보통 몇 명이서, 얼마나 자주 녹화하세요?" optional>
             <div className="space-y-2.5">
               <ChoiceChips
                 name="녹화 인원"
@@ -150,7 +150,7 @@ export function OnboardingSurvey({ userName, onDone }: { userName: string; onDon
             </div>
           </SurveyQuestion>
 
-          <SurveyQuestion index={6} title="OnAir를 어디서 알게 되셨나요?" optional>
+          <SurveyQuestion index={6} title="OnAir는 어떻게 알게 되셨어요?" optional>
             <ChoiceChips
               name="알게 된 경로"
               options={SOURCE_OPTIONS}

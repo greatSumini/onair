@@ -28,7 +28,7 @@ export function ValueSurveyCard({ onDone }: { onDone: () => void }) {
       setThanked(true);
       setTimeout(onDone, 1600);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '저장하지 못했습니다.');
+      setError(err instanceof Error ? err.message : '저장하지 못했어요. 다시 눌러 주세요.');
       setBusy(null);
     }
   };
@@ -37,7 +37,7 @@ export function ValueSurveyCard({ onDone }: { onDone: () => void }) {
     return (
       <section className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] px-5 py-4 text-sm text-emerald-200">
         <Check className="h-4 w-4" />
-        <span>답해 주셔서 고맙습니다.</span>
+        <span>알려 주셔서 고마워요.</span>
       </section>
     );
   }
@@ -53,9 +53,8 @@ export function ValueSurveyCard({ onDone }: { onDone: () => void }) {
       >
         <X className="h-4 w-4" />
       </button>
-      <p className="font-mono text-xs text-zinc-500">질문 하나만</p>
-      <h2 className="mt-1.5 pr-8 text-[15px] font-semibold tracking-tight text-zinc-100 break-keep">
-        OnAir를 더 쓸 수 없게 되면 얼마나 아쉬울까요?
+      <h2 className="pr-8 text-[15px] font-semibold tracking-tight text-zinc-100 break-keep">
+        내일부터 OnAir를 못 쓰게 되면 어떨 것 같으세요?
       </h2>
       <div className="mt-4">
         <ChoiceChips
@@ -71,7 +70,7 @@ export function ValueSurveyCard({ onDone }: { onDone: () => void }) {
             value={alternative}
             maxLength={FREE_TEXT_MAX}
             onChange={(e) => setAlternative(e.target.value)}
-            placeholder="OnAir가 없다면 대신 무엇을 쓰시겠어요? (선택)"
+            placeholder="대신 쓸 만한 게 있다면 알려 주세요 (선택)"
             aria-label="대신 쓸 도구"
           />
           <button

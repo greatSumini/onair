@@ -68,7 +68,7 @@ export function SurveyQuestion({
         <span className="font-mono text-xs text-zinc-500">{String(index).padStart(2, '0')}</span>
         <span>{title}</span>
         {hint && <span className="text-xs font-normal text-zinc-500">{hint}</span>}
-        {optional && <span className="text-xs font-normal text-zinc-500">· 선택</span>}
+        {optional && <span className="text-xs font-normal text-zinc-500">(선택)</span>}
       </legend>
       {children}
     </fieldset>
