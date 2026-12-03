@@ -12,7 +12,9 @@ export type ServerEvent =
   | 'assemble_requested'
   | 'api_key_created'
   | 'webhook_saved'
-  | 'api_request';
+  | 'api_request'
+  | 'survey_answered'
+  | 'survey_skipped';
 
 async function send(distinctId: string, event: ServerEvent, properties: Record<string, unknown>): Promise<void> {
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;

@@ -28,8 +28,8 @@ const PROCESSORS = [
   },
   {
     name: 'Cloudflare, Inc. (Cloudflare R2 · D1)',
-    purpose: '분리 녹화 원본 조각 및 완성 결과 파일 저장(R2), 계정·회차 권한·합치기 작업 상태 저장(D1)',
-    scope: '계정 정보, 회차 메타데이터, 녹화 원본 조각 및 완성 파일',
+    purpose: '분리 녹화 원본 조각 및 완성 결과 파일 저장(R2), 계정·설문 응답·회차 권한·합치기 작업 상태 저장(D1)',
+    scope: '계정 정보, 설문 응답, 회차 메타데이터, 녹화 원본 조각 및 완성 파일',
   },
   {
     name: 'Google LLC (Google Analytics 4)',
@@ -44,7 +44,7 @@ const PROCESSORS = [
   {
     name: 'PostHog, Inc. (PostHog Cloud US)',
     purpose: '기능 이용 흐름 분석(회차 생성·녹화·합치기·API 이용 등)과 서비스 개선',
-    scope: '쿠키 식별자, 방문 페이지·클릭 이벤트, 로그인한 진행자의 내부 회원 번호와 기능 이용 기록(이메일·녹화 내용 제외)',
+    scope: '쿠키 식별자, 방문 페이지·클릭 이벤트, 로그인한 진행자의 내부 회원 번호와 기능 이용 기록·설문 응답(이메일·녹화 내용 제외)',
   },
   {
     name: 'Functional Software, Inc. (Sentry, 미국 리전)',
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.2 · 시행일 2026-12-03</span>
+            <span>v1.3 · 시행일 2026-12-03</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
             개인정보처리방침
@@ -103,7 +103,7 @@ export default function PrivacyPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.2</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.3</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
@@ -140,6 +140,14 @@ export default function PrivacyPage() {
                 <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
                   채널·팟캐스트 이름, 녹화 예정 인원 수, 녹화 주기, 이용 목적·문의 메모(선택 입력). 2026-12-03부터 신청
                   단계를 없애 새로 받지 않으며, 이미 받은 신청서는 아래 계정 정보와 같은 기준으로 보관·파기합니다.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">진행자 설문 응답 (선택)</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  가입 직후와 첫 결과를 받은 뒤 한 번씩 묻는 설문의 응답: 주로 녹화하는 용도, 녹화 후 하는 일, 회의
+                  기록에 쓰는 도구, 이용 환경(혼자·팀·회사), 녹화 인원·빈도, 알게 된 경로, OnAir가 없을 때 아쉬운 정도와
+                  대신 쓸 도구. 모든 문항은 건너뛸 수 있고, 건너뛰어도 이용에 제한이 없습니다.
                 </p>
               </li>
               <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
@@ -189,6 +197,7 @@ export default function PrivacyPage() {
               <li>녹화실 실시간 통화 연결, 참가자별 원본 조각 저장, 0초 싱크 합치기 처리 및 결과 폴더 전달</li>
               <li>무단 접근·악용 방지, 서비스 안정성 모니터링, 오류 대응 및 이용자 문의·삭제 요청 처리</li>
               <li>방문 경로·기능 이용 흐름 통계 분석을 통한 화면 사용성 및 서비스 개선 (광고 목적 사용 없음)</li>
+              <li>설문 응답으로 이용자 유형을 나눠 유형별 이용 흐름을 분석하고 서비스 방향을 정하는 데 활용</li>
             </ul>
             <p className="mt-4 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5 text-xs leading-relaxed text-zinc-400 break-keep">
               서비스는 Google API를 통해 수신한 사용자 정보를 광고, 제3자 판매 또는 AI 모델 학습에 사용하지 않으며,{' '}
@@ -240,7 +249,7 @@ export default function PrivacyPage() {
             </div>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 break-keep">
               <li>
-                <strong className="font-medium text-zinc-100">계정·회차 메타데이터(이전 베타 신청서 포함):</strong> 서비스 이용 기간
+                <strong className="font-medium text-zinc-100">계정·회차 메타데이터(설문 응답·이전 베타 신청서 포함):</strong> 서비스 이용 기간
                 동안 보관하며, 이용자가 계정 탈퇴 또는 삭제를 요청하는 경우 본인 확인 후 지체 없이(원칙적으로 요청 접수
                 후 7일 이내) 데이터베이스 기록과 잔여 저장 파일을 영구 파기합니다.
               </li>
@@ -286,7 +295,7 @@ export default function PrivacyPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.2</span>
+          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.3</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈

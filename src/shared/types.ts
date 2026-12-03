@@ -1,4 +1,5 @@
 // 서버·브라우저·CLI가 함께 쓰는 타입과 API 요청·응답 계약. 여기 값의 뜻이 바뀌면 세 곳이 모두 바뀐다.
+import type { SurveyKind } from './schemas/survey';
 
 export type Role = 'host' | 'guest';
 export type TrackKind = 'mic' | 'cam' | 'screen';
@@ -271,6 +272,8 @@ export interface MeResponse {
     monthlyLimit: number;
     maxParticipants: number;
   } | null;
+  /** 이미 답했거나 건너뛴 설문 종류. 여기 없는 설문만 띄운다 (로그아웃 상태면 빈 배열) */
+  answeredSurveys: SurveyKind[];
   devLoginEnabled: boolean;
 }
 

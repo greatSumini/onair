@@ -31,6 +31,7 @@ import type {
   UploadUrlResponse,
   WebhookSettingsResponse,
 } from '@/shared/types';
+import type { SubmitSurveyRequest } from '@/shared/schemas/survey';
 
 export class ApiCallError extends Error {
   constructor(
@@ -98,6 +99,7 @@ export const api = {
   testWebhook: () => post<TestWebhookResponse>('/api/webhooks/test', {}),
 
   // ── 개인 API 키 (/api/v1 · MCP · CLI 인증) ──
+  submitSurvey: (body: SubmitSurveyRequest) => post<{ ok: true; saved: boolean }>('/api/surveys', body),
   listApiKeys: () => call<ApiKeysResponse>('/api/keys'),
   createApiKey: (body: CreateApiKeyRequest) => post<CreateApiKeyResponse>('/api/keys', body),
   revokeApiKey: (keyId: string) => call<{ ok: true }>(`/api/keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' }),

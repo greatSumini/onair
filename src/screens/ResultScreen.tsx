@@ -1,12 +1,14 @@
 'use client';
 // 화면 5 — 회차 결과(진행자). KPI 요약 · 참가자×트랙 표 · 서버 합치기(Mac mini 워커) & 웹 스트리밍 다운로드.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/client/api';
 import { Activity, AlertTriangle, ArrowLeft, Clock, HardDrive } from 'lucide-react';
 import { AssemblePanel } from '@/components/result/AssemblePanel';
 import { TakeTabs } from '@/components/result/TakeTabs';
 import { TrackMatrix } from '@/components/result/TrackMatrix';
 import { useAssembleStatus } from '@/components/result/useAssembleStatus';
 import { useEpisodeStatus } from '@/components/result/useEpisodeStatus';
+import { ValueSurveyCard } from '@/components/survey/ValueSurveyCard';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
 import { buildTakeRows, deriveTakeSummary, formatBytes, formatDuration } from '@/shared/summary';
@@ -24,6 +26,21 @@ const KINDS: TrackKind[] = ['mic', 'cam', 'screen'];
 export function ResultScreen({ episodeId, token }: ResultScreenProps): React.ReactNode {
   const { status, error } = useEpisodeStatus(episodeId, token);
   const [pickedTakeId, setPickedTakeId] = useState<string | null>(null);
+  // 가치 설문: 로그인한 진행자가 아직 답하지 않았을 때만. 조회에 실패하면 띄우지 않는다
+  const [valueSurveyPending, setValueSurveyPending] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.me().then(
+      (me) => {
+        if (!cancelled) setValueSurveyPending(me.user !== null && !me.answeredSurveys.includes('value'));
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const selectedTakeId =
     status?.episode.takes.find((t) => t.id === pickedTakeId)?.id ?? status?.episode.takes.at(-1)?.id ?? null;
@@ -204,6 +221,10 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
           onSaveFolder={handleSaveFolder}
           onResendWebhook={handleResendWebhook}
         />
+
+        {valueSurveyPending && assemble?.job?.state === 'succeeded' && (
+          <ValueSurveyCard onDone={() => setValueSurveyPending(false)} />
+        )}
 
         <TrackMatrix status={status} take={take} />
       </main>

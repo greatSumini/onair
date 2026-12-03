@@ -24,6 +24,7 @@ import { ApiCallError, api } from '@/client/api';
 import { ApiKeysCard } from '@/components/dashboard/ApiKeysCard';
 import { CreateEpisodeForm } from '@/components/dashboard/CreateEpisodeForm';
 import { WebhookSettingsCard } from '@/components/dashboard/WebhookSettingsCard';
+import { OnboardingSurvey } from '@/components/survey/OnboardingSurvey';
 import { FormErrorBanner } from '@/components/ui/form';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { TopBar } from '@/components/ui/TopBar';
@@ -92,8 +93,8 @@ export function DashboardScreen(): React.ReactNode {
     setQuota(null);
     setMe((prev) =>
       prev
-        ? { ...prev, user: null, quota: null }
-        : { user: null, quota: null, devLoginEnabled: false },
+        ? { ...prev, user: null, quota: null, answeredSurveys: [] }
+        : { user: null, quota: null, answeredSurveys: [], devLoginEnabled: false },
     );
   }, []);
 
@@ -144,8 +145,8 @@ export function DashboardScreen(): React.ReactNode {
       setRotateNotice(null);
       setMe((prev) =>
         prev
-          ? { ...prev, user: null, quota: null }
-          : { user: null, quota: null, devLoginEnabled: false },
+          ? { ...prev, user: null, quota: null, answeredSurveys: [] }
+          : { user: null, quota: null, answeredSurveys: [], devLoginEnabled: false },
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : '로그아웃하지 못했습니다.');
@@ -301,7 +302,22 @@ export function DashboardScreen(): React.ReactNode {
     );
   }
 
-  // 5) 진행자 대시보드
+  // 5) 가입 직후 한 번: 온보딩 설문 (답하거나 건너뛰면 다시 안 보인다)
+  if (!me.answeredSurveys.includes('onboarding')) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#09090B]">
+        <TopBar title="OnAir" subtitle="진행자 대시보드" role="host" homeHref="/" />
+        <OnboardingSurvey
+          userName={me.user.name}
+          onDone={() =>
+            setMe((prev) => (prev ? { ...prev, answeredSurveys: [...prev.answeredSurveys, 'onboarding'] } : prev))
+          }
+        />
+      </div>
+    );
+  }
+
+  // 6) 진행자 대시보드
   const user = me.user;
   const maxParticipants = quota?.maxParticipants ?? 4;
   const quotaReached = quota !== null && quota.usedThisMonth >= quota.monthlyLimit;

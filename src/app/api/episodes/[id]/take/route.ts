@@ -37,7 +37,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       throw new HttpError(409, '멈출 녹화가 없습니다');
     }
     if (ownerId) {
-      trackServerEvent(ownerId, body.action === 'start' ? 'recording_started' : 'recording_stopped', { episode_id: id });
+      if (body.action === 'start') {
+        trackServerEvent(ownerId, 'recording_started', { episode_id: id });
+      } else {
+        const { take } = result;
+        trackServerEvent(ownerId, 'recording_stopped', {
+          episode_id: id,
+          take_id: take.id,
+          duration_ms: take.stoppedAtMs === null ? null : Math.max(0, take.stoppedAtMs - take.startAtMs),
+        });
+      }
     }
     return json<TakeResponse>(result);
   });

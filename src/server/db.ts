@@ -13,6 +13,7 @@ import type {
   WebhookEvent,
   WebhookSubscribableEvent,
 } from '@/shared/types';
+import type { SurveyKind } from '@/shared/schemas/survey';
 import { loadEnv, type Env } from './env';
 
 export interface DbQueryResult<T = Record<string, unknown>> {
@@ -240,6 +241,39 @@ export async function listUsers(): Promise<User[]> {
      ORDER BY CASE status WHEN 'rejected' THEN 0 ELSE 1 END, created_at_ms DESC`,
   );
   return results.map(toUser);
+}
+
+// ── 진행자 설문 ─────────────────────────────────────────────
+
+/** 이 유저가 이미 답했거나 건너뛴 설문 종류 */
+export async function listAnsweredSurveyKinds(userId: string): Promise<SurveyKind[]> {
+  const { results } = await getDb().query<{ kind: SurveyKind }>('SELECT kind FROM user_surveys WHERE user_id = ?', [
+    userId,
+  ]);
+  return results.map((r) => r.kind);
+}
+
+/** 설문 응답(answers=null이면 건너뛰기)을 저장한다. 종류마다 처음 한 번만 남고, 이미 있으면 false */
+export async function saveSurveyResponse(input: {
+  userId: string;
+  kind: SurveyKind;
+  version: number;
+  answers: unknown | null;
+}): Promise<boolean> {
+  const changes = await getDb().execute(
+    `INSERT INTO user_surveys (user_id, kind, version, answers_json, skipped, created_at_ms)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, kind) DO NOTHING`,
+    [
+      input.userId,
+      input.kind,
+      input.version,
+      input.answers === null ? null : JSON.stringify(input.answers),
+      input.answers === null ? 1 : 0,
+      Date.now(),
+    ],
+  );
+  return changes > 0;
 }
 
 export async function createEpisodeAccess(input: {
