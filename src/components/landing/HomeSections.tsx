@@ -191,7 +191,7 @@ export function HowToUseSection() {
   return (
     <Section>
       <MotionReveal>
-        <H2>세 번만 누르면 시작돼요</H2>
+        <H2>OnAir 사용 방법</H2>
       </MotionReveal>
       <ol className="mt-10 grid gap-3 md:grid-cols-3">
         {STEPS.map((step, i) => (
