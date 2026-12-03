@@ -31,6 +31,7 @@ const MCP_TOOLS = [
   ['rotate_guest_invite', '게스트 초대 링크 재발급(이전 링크 무효)'],
   ['request_assemble', '끝난 take의 결과물 합치기 요청'],
   ['get_assemble_status', '합치기 상태와 파일별 다운로드 주소'],
+  ['get_transcript', '녹화 중 실시간 전사 대본(말한 사람 · 시각)과 회의 후 요약'],
   ['get_webhook', '완료 웹훅 설정과 최근 전송 기록'],
   ['set_webhook', '완료 웹훅 URL 저장'],
   ['test_webhook', '샘플 웹훅 한 번 보내기'],
@@ -45,6 +46,7 @@ const CLI_COMMANDS = [
   ['onair invite rotate <회차 id>', '게스트 초대 링크 재발급'],
   ['onair assemble <회차 id> --wait', '결과물 합치기 요청 후 끝날 때까지 대기'],
   ['onair download <회차 id> --out ./ep03', '결과 파일을 폴더로 받기 (sha256 검증)'],
+  ['onair transcript <회차 id> --format md', '실시간 전사 대본 · 회의 요약 (md · srt · json, --out 파일)'],
   ['onair webhook set <url>', '완료 웹훅 저장 (get · test · delete)'],
   ['onair update', 'CLI를 최신 버전으로 업데이트'],
 ] as const;
@@ -59,6 +61,7 @@ const ENDPOINTS = [
   ['POST', '/api/v1/episodes/{id}/assemble', '합치기 요청. 본문 { "takeId"?, "force"?, "redo"? }'],
   ['GET', '/api/v1/episodes/{id}/assemble', '합치기 상태와 files[].downloadUrl. ?takeId= 생략 시 마지막 take'],
   ['POST', '/api/v1/episodes/{id}/assemble/webhook', '끝난 작업의 웹훅 다시 보내기'],
+  ['GET', '/api/v1/episodes/{id}/transcript', '실시간 전사 대본과 회의 후 요약. ?takeId= 생략 시 마지막 take, ?format=json(기본)·md·srt. state: recording · processing(요약 만드는 중) · ready · none'],
   ['GET · PUT · DELETE', '/api/v1/webhook', '완료 웹훅 설정 조회 · 저장 · 삭제'],
   ['POST', '/api/v1/webhook/test', '샘플 웹훅 한 번 보내기'],
 ] as const;
@@ -73,7 +76,7 @@ const ERRORS = [
 ] as const;
 
 const WEBHOOK_HEADERS = [
-  ['X-OnAir-Event', 'assemble.succeeded · assemble.failed · webhook.test'],
+  ['X-OnAir-Event', 'assemble.succeeded · assemble.failed · transcript.ready · webhook.test'],
   ['X-OnAir-Delivery', '전송 id (whd_…). 같은 전송을 두 번 처리하지 않게 쓰세요'],
   ['X-OnAir-Timestamp', '보낸 시각 (epoch 초)'],
   ['X-OnAir-Signature', 'sha256=<HMAC-SHA256 hex>'],
@@ -246,6 +249,10 @@ export const DOC_SECTIONS: readonly DocSection[] = [
         text: '서명은 `"{X-OnAir-Timestamp}.{본문 원문}"`을 서명 시크릿으로 HMAC-SHA256 한 hex 값입니다. 서명 시크릿은 웹훅 설정 조회(`onair webhook get`)에서 봅니다.',
       },
       { kind: 'code', lang: 'js', text: WEBHOOK_VERIFY },
+      {
+        kind: 'p',
+        text: '`transcript.ready`는 실시간 전사를 쓴 take의 녹화가 끝나고 약 30초 뒤, 합치기와 상관없이 옵니다. 본문 `transcript`에 요약(`summary`), 말한 사람이 붙은 문장(`segments`), 대본 마크다운(`markdown`)이 모두 들어 있습니다. 이 이벤트는 고를 때만 옵니다(`--events assemble.succeeded,transcript.ready`). 실시간 전사는 순차 공개 중이라 아직 일부 계정에서만 켜집니다.',
+      },
       {
         kind: 'p',
         text: '10초 안에 2xx로 답하세요. 408·429·5xx·연결 실패면 2초, 5초 뒤 다시 보내 최대 3번 시도합니다. 본문의 `downloadUrl`은 24시간 유효합니다. 놓친 전송은 `POST /api/v1/episodes/{id}/assemble/webhook`으로 다시 보낼 수 있습니다.',

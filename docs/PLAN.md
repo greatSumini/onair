@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | 원본 품질 그대로 기록 | 영상·음성을 고화질·고음질로 남기고, 캠과 공유 화면도 따로 기록한다 | 구현됨 — 사람별 마이크·캠·화면 공유 분리 녹화 (아래 「무엇이 녹화되나」) |
 | 2 | AI meeting assistant | 회의 중 실시간 전사, 멘트 추천, 봇에게 질문 | 실시간 전사 구현됨(2026-12-03, 운영자 회차에서만 켬 — `TRANSCRIPT_ACCESS=all`로 공개), 멘트 추천·봇 질문 미구현 |
-| 3 | Agent UX 최적화 | 모든 데이터를 MCP·CLI·API로 접근하고, 새 데이터가 생기면 Webhook·Email로 알린다 | MCP·CLI·API·Webhook 구현됨, Email 알림 미구현 |
+| 3 | Agent UX 최적화 | 모든 데이터를 MCP·CLI·API로 접근하고, 새 데이터가 생기면 Webhook·Email로 알린다 | MCP·CLI·API·Webhook 구현됨. 대본·회의 요약도 MCP `get_transcript` · CLI `onair transcript` · `GET /api/v1/episodes/{id}/transcript` · 웹훅 `transcript.ready` · 진행자 메일로 나간다(2026-12-03). 요약은 `ANTHROPIC_API_KEY`를 넣어야 켜진다 |
 
 ## 풀 문제 (EP01·EP02 편집 기록 기준)
 
@@ -104,7 +104,10 @@ ep03-ai-커닝페이퍼/
 ## 남은 할 일 · 미검증
 
 - [ ] 실시간 전사 공개 전: 실제 회의(이어폰 없이 2~4인, 1시간)에서 자막 품질·끊김·녹화 부하를 보고 `TRANSCRIPT_ACCESS=all`로 연다. 지금 검증은 실제 녹음을 가짜 마이크로 넣은 Chrome 2개·45초(`scripts/verify-transcript.ts`)뿐이다
-- [ ] 전사 남은 시간 대시보드 표시 · 20% 이하 진행자 메일 — ②(Email 알림)와 같이
+- [ ] 회의 후 요약 켜기: 운영 Vercel에 `ANTHROPIC_API_KEY`가 없다(모델 기본 `claude-opus-5-5`, `SUMMARY_MODEL`로 바꾼다). 없으면 대본·웹훅·메일은 요약 없이 나간다
+- [ ] 전사 남은 시간 대시보드 표시 — 대시보드 개편(시안 3종) 중이라 미뤘다. 20% 이하 알림은 대본 준비 메일에 같이 싣는다(따로 1회 메일을 두지 않음)
+- [ ] 대본 준비 메일 실발송 확인: Resend 키는 운영에만 있어(민감값) 로컬에서 못 보냈다. 운영자 계정으로 녹화 한 번 하면 `sumin@…`으로 온다. 보내는 주소 기본값 `OnAir <no-reply@vibemafiaclub.com>`
+- [ ] CLI 0.3.0(`onair transcript`) 릴리스 `pnpm release:cli`
 - [ ] Mac mini 워커를 새 코드로 다시 띄워야 결과 폴더에 `transcript.md`·`srt`·`json`이 들어간다
 - [ ] 무음 구간에서도 전사 세션이 열려 있어 4인 회의는 회의 시간의 최대 4배가 과금된다(한도는 회의 시간 기준). 원가가 상한을 넘으면 말소리 감지로 세션을 닫는 방식을 붙인다
 
