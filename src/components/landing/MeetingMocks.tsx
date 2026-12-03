@@ -1,5 +1,5 @@
 'use client';
-// 랜딩 시안(/lab/landing/*)에서 쓰는 제품 화면 목업 — 회의 중 화면 · 회의 후 정리 · 에이전트 대화 · Zoom 녹화와의 비교.
+// 메인 랜딩의 제품 화면 목업 — 회의 중 화면 · AI 비서 패널 · 회의 후 정리 · 에이전트 대화.
 // 숫자·후기는 지어내지 않는다. 예시 회의 내용만 진짜처럼 쓴다.
 import { Bot, Check, FileAudio, FileVideo, Folder, MonitorUp, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -28,6 +28,37 @@ function Tile({ name, tone, speaking, img }: { name: string; tone: string; speak
         </div>
       )}
       <span className="absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white">{name}</span>
+    </div>
+  );
+}
+
+/** 회의 중 오른쪽 패널: 실시간 자막 + AI 추천 멘트 + 봇에게 질문 */
+export function AssistantPanel({ className }: { className?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-2.5 text-left text-zinc-200', className)}>
+      <p className="text-[10px] font-medium tracking-wide text-zinc-500">실시간 자막</p>
+      {TRANSCRIPT.map((line) => (
+        <div key={line.time} className="text-[12px] leading-snug">
+          <span className="mr-1.5 font-semibold text-zinc-100">{line.who}</span>
+          <span className="text-zinc-500">{line.time}</span>
+          <p className="text-zinc-300">{line.text}</p>
+        </div>
+      ))}
+      <div className="rounded-lg border border-violet-400/25 bg-violet-500/10 p-2.5 text-[12px]">
+        <p className="flex items-center gap-1 text-[10px] font-medium text-violet-200">
+          <Sparkles className="h-3 w-3" /> 이렇게 말해 보세요
+        </p>
+        <p className="mt-1 text-zinc-100">“설문을 건너뛴 사람과 끝낸 사람의 첫 회의 비율을 나눠서 보면 어떨까요?”</p>
+      </div>
+      <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-[12px]">
+        <p className="text-zinc-400">
+          <span className="text-zinc-200">나 → AI</span> 지난주에 이 숫자 얼마였지?
+        </p>
+        <p className="mt-1 flex gap-1.5 text-zinc-100">
+          <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300" />
+          지난주 회의(11/26)에서 지은 님이 34%라고 했어요.
+        </p>
+      </div>
     </div>
   );
 }
@@ -63,30 +94,8 @@ export function LiveMeetingMock({ className }: { className?: string }) {
             </div>
           </div>
         </div>
-        <div className="flex flex-col gap-2.5 border-t border-white/[0.07] p-3 md:border-t-0 md:border-l">
-          <p className="text-[10px] font-medium tracking-wide text-zinc-500">실시간 자막</p>
-          {TRANSCRIPT.map((line) => (
-            <div key={line.time} className="text-[12px] leading-snug">
-              <span className="mr-1.5 font-semibold text-zinc-100">{line.who}</span>
-              <span className="text-zinc-500">{line.time}</span>
-              <p className="text-zinc-300">{line.text}</p>
-            </div>
-          ))}
-          <div className="rounded-lg border border-violet-400/25 bg-violet-500/10 p-2.5 text-[12px]">
-            <p className="flex items-center gap-1 text-[10px] font-medium text-violet-200">
-              <Sparkles className="h-3 w-3" /> 이렇게 말해 보세요
-            </p>
-            <p className="mt-1 text-zinc-100">“설문을 건너뛴 사람과 끝낸 사람의 첫 회의 비율을 나눠서 보면 어떨까요?”</p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-[12px]">
-            <p className="text-zinc-400">
-              <span className="text-zinc-200">나 → AI</span> 지난주에 이 숫자 얼마였지?
-            </p>
-            <p className="mt-1 flex gap-1.5 text-zinc-100">
-              <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300" />
-              지난주 회의(11/26)에서 지은 님이 34%라고 했어요.
-            </p>
-          </div>
+        <div className="border-t border-white/[0.07] p-3 md:border-t-0 md:border-l">
+          <AssistantPanel />
         </div>
       </div>
     </div>
@@ -160,34 +169,6 @@ export function AgentChatMock({ className }: { className?: string }) {
           </ol>
           <p className="text-zinc-400">1번은 민호 님 대시보드가 나와야 시작할 수 있다고 했어요.</p>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/** Zoom 녹화 파일 한 개 vs OnAir 사람별 폴더 */
-export function ZoomVsOnAirMock({ className }: { className?: string }) {
-  return (
-    <div className={cn('grid gap-3 text-left text-[13px] sm:grid-cols-2', className)}>
-      <div className="rounded-2xl border border-black/10 bg-zinc-100 p-4 text-zinc-700">
-        <p className="text-xs font-semibold text-zinc-500">Zoom 녹화</p>
-        <p className="mt-3 font-mono text-[12px]">GMT20261126-zoom_0.mp4</p>
-        <ul className="mt-3 space-y-1.5 text-[13px]">
-          <li>✕ 모두의 목소리가 파일 하나에 섞임</li>
-          <li>✕ 상대 목소리가 내 마이크로 다시 들어가 울림</li>
-          <li>✕ 상대 얼굴은 작은 썸네일 화질</li>
-          <li>✕ 누가 언제 말했는지 표시 없음</li>
-        </ul>
-      </div>
-      <div className="rounded-2xl border border-black/10 bg-white p-4 text-zinc-800 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
-        <p className="text-xs font-semibold text-emerald-700">OnAir 녹화</p>
-        <p className="mt-3 font-mono text-[12px]">ep03/ 지은/ 민호/ 나/ transcript.md</p>
-        <ul className="mt-3 space-y-1.5 text-[13px]">
-          <li>✓ 사람마다 마이크 원본 따로 (48kHz)</li>
-          <li>✓ 각자 브라우저가 자기 소리만 녹음해 울림 없음</li>
-          <li>✓ 각자 카메라 1080p 원본</li>
-          <li>✓ 시간이 맞춰져 있어 편집 툴에 그대로 올림</li>
-        </ul>
       </div>
     </div>
   );

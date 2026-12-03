@@ -13,7 +13,7 @@ export function BeforeAfterSection() {
             <div>
               <p className="font-mono text-xs font-medium tracking-[0.14em] text-zinc-500">SEE &amp; HEAR</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#09090B] break-keep sm:text-[36px] sm:leading-[1.16]">
-                와이파이가 불안정해도, 원본 소스는 다릅니다.
+                같은 대화라도, 남는 영상과 소리가 달라요.
               </h2>
             </div>
             <p className="text-sm text-zinc-600 break-keep">
