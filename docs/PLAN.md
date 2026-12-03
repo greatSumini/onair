@@ -28,6 +28,7 @@
 | DB는 Cloudflare D1 + 내부 Worker(`podroom-d1-gateway`) 경유, 녹화 메타는 R2 JSON 유지 | D1 관리용 REST API 전역 한도를 피하고, 기존 녹화실·CLI 호환성을 깨지 않기 위해 1차에서는 유저·신청서·소유권·작업 큐만 D1으로 분리 |
 | API(`/api/v1`) · 원격 MCP(`/api/mcp`) · CLI(`onair`)는 개인 API 키 하나로 인증하고 로직은 `src/server/service.ts`만 부른다 (2026-12-02) | 에이전트·스크립트가 화면 없이 회차 생성~결과 받기를 하게 한다. MCP는 설치 없이 URL로 붙는 원격 서버로, OAuth 커넥터(claude.ai 웹)는 뺐다. 녹화 시작·정지는 넣지 않는다 — 방 밖에서 켜지면 참가자가 모르는 채 녹화된다. 키가 새도 번지지 않게 키에는 운영자 권한을 싣지 않고 분당 120회로 제한한다 |
 | CLI는 단일 실행 파일로 배포한다 — Bun 컴파일, R2 `cli/`, `onair.so/install.sh`·`install.ps1`, `onair update` (2026-12-03, npm 배포 보류) | 진행자 다수는 Node.js가 없다. vmc-harness 배포에서 가져온 것: 내 도메인에서 내려주는 설치 한 줄, 버전 manifest와 sha256 대조, 빌드→업로드→등록을 한 번에 하는 릴리스 스크립트, 올리기 전후 Windows CI. 다르게 한 것: 바이너리는 서버가 중계하지 않고 R2 서명 주소로 넘긴다 — 녹화 업로드·결과 다운로드가 이미 R2 직접 연결이라 R2가 막힌 망에서는 서비스 자체가 안 되고, 100MB 중계는 서버 비용만 든다. 자동 업데이트는 두지 않는다(수동 `onair update`). Homebrew는 안 한다(최수민) |
+| 공개 사이트는 메인 `/` · `/features` · `/docs`(Developer Docs) · `/pricing` 네 페이지로 나누고 헤더 메뉴는 Features · Developer Docs · Pricing 셋만 둔다 (2026-12-03, aside.com 구조 참고) | 메인 한 장에 섹션 7개를 몰아 넣던 구조를, 메인은 증거(화질·음질 비교)와 요약만 두고 자세한 설명은 하위 페이지로 보낸다. Features는 하위 페이지로 쪼개지 않고 앵커 섹션 한 장으로 둔다 — 기능이 대여섯 개라 쪼개면 페이지마다 얇아진다(최수민). Pricing은 결제가 범위 밖이라 가격 숫자 없이 오픈베타 무료 + 한도 + 문의만 싣는다. Docs 내용은 `src/content/developer-docs.ts` 한 곳에 두고 화면(`/docs`)과 에이전트용 마크다운(`/docs.md`)이 같이 읽는다 |
 | 완성본은 `results/` 네임스페이스 + `manifest.json` 마지막 멀티파트 업로드 | `cli clean` 오삭제, 수 GB 메모리 폭증, 업로드 도중 partial 결과 노출을 방지 |
 
 ## 범위 밖

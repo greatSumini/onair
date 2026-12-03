@@ -1,27 +1,18 @@
 'use client';
-// 랜딩페이지 상단 고정 헤더 — 스크롤 반응 글래스 보더 · 섹션 앵커 · 인증/대시보드/어드민 진입 CTA.
+// 공개 페이지 상단 고정 헤더 — 스크롤 반응 글래스 보더 · Features/Developer Docs/Pricing 메뉴 · 인증/대시보드/어드민 진입 CTA.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowRight, Shield } from 'lucide-react';
 import { StudioMark } from '@/components/ui/StudioMark';
 import { cn } from '@/lib/cn';
-import type { User } from '@/shared/types';
-import { GoogleMark } from './GoogleMark';
+import { useMe } from '@/client/me-context';
+import { GoogleMark } from '@/components/landing/GoogleMark';
+import { SITE_NAV } from './nav';
 
-const NAV_LINKS = [
-  { href: '#why-room', label: 'Zoom 녹화의 한계' },
-  { href: '#compare', label: '화질·음질 비교' },
-  { href: '#features', label: '주요 기능' },
-  { href: '#positioning', label: '기존 툴과 비교' },
-  { href: '#how-it-works', label: '사용 방법' },
-  { href: '#webhook', label: '웹훅 연동' },
-] as const;
-
-export interface LandingHeaderProps {
-  user: User | null;
-}
-
-export function LandingHeader({ user }: LandingHeaderProps) {
+export function SiteHeader() {
+  const user = useMe()?.user ?? null;
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -52,16 +43,23 @@ export function LandingHeader({ user }: LandingHeaderProps) {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="섹션 바로가기">
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-            >
-              {item.label}
-            </a>
-          ))}
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="주 메뉴">
+          {SITE_NAV.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
+                  active ? 'text-zinc-50' : 'text-zinc-400',
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -95,6 +93,22 @@ export function LandingHeader({ user }: LandingHeaderProps) {
           )}
         </div>
       </div>
+      {/* 좁은 화면 — 메뉴를 헤더 아래 한 줄로 */}
+      <nav className="flex items-center gap-1 overflow-x-auto border-t border-white/[0.05] px-3 py-1.5 md:hidden" aria-label="주 메뉴">
+        {SITE_NAV.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={pathname === item.href ? 'page' : undefined}
+            className={cn(
+              'whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium',
+              pathname === item.href ? 'text-zinc-50' : 'text-zinc-400',
+            )}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }

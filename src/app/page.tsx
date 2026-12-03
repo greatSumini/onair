@@ -1,5 +1,6 @@
 // "/" — OnAir 오픈베타 랜딩페이지.
 import type { Metadata } from 'next';
+import { SiteShell } from '@/components/site/SiteShell';
 import { LandingScreen } from '@/screens/LandingScreen';
 
 export const metadata: Metadata = {
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <LandingScreen />;
+  return (
+    <SiteShell>
+      <LandingScreen />
+    </SiteShell>
+  );
 }

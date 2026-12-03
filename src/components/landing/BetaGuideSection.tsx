@@ -2,7 +2,7 @@
 // 오픈베타 핵심 스펙 4열 바 + 간결한 파이널 전환 CTA 배너.
 import Link from 'next/link';
 import { ArrowRight, Clock, Mail, Monitor, Users } from 'lucide-react';
-import type { User } from '@/shared/types';
+import { useMe } from '@/client/me-context';
 import { GoogleMark } from './GoogleMark';
 import { MotionReveal } from './primitives/MotionReveal';
 import { StudioCard } from './primitives/StudioCard';
@@ -14,11 +14,8 @@ const BETA_SPECS = [
   { icon: Mail, label: '문의', value: 'support@onair.so', href: 'mailto:support@onair.so' },
 ] as const;
 
-export interface BetaGuideSectionProps {
-  user: User | null;
-}
-
-export function BetaGuideSection({ user }: BetaGuideSectionProps) {
+export function BetaGuideSection() {
+  const user = useMe()?.user ?? null;
   return (
     <section id="beta-info" className="scroll-mt-14 border-t border-white/[0.06]">
       <div className="mx-auto w-full max-w-[1080px] px-5 py-20 sm:px-6 sm:py-24">
@@ -88,6 +85,13 @@ export function BetaGuideSection({ user }: BetaGuideSectionProps) {
                 <p className="mt-2 text-sm text-zinc-400 break-keep">
                   Google 로그인 한 번이면 바로 회차를 만들 수 있고, 게스트는 로그인 없이 링크로 바로 입장합니다.
                 </p>
+                <Link
+                  href="/pricing"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-4 transition-colors hover:text-zinc-50 hover:decoration-white/60"
+                >
+                  오픈베타 한도 자세히 보기
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
               </div>
 
               {user ? (

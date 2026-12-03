@@ -1,24 +1,20 @@
 'use client';
-// OnAir 오픈베타 랜딩페이지 — 압축된 첫 화면 Hero + 실사 녹화실 스테이지 · 라이트 페이퍼 화질/소리 체험 · 비대칭 Bento · 올인원 대비 경량 포지셔닝 · 3단계 파이프라인 · 완료 웹훅 자동화 · 오픈베타 안내.
-import { useEffect, useState, type ReactNode } from 'react';
+// OnAir 메인 랜딩 — Hero + 실사 녹화실 스테이지 · 화질/소리 체험 · 기능 3개 요약(→ /features) · 개발자 띠(→ /docs) · 오픈베타 CTA(→ /pricing).
+// 자세한 설명은 /features·/docs·/pricing에 두고 여기서는 증거와 요약만 보인다.
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { api } from '@/client/api';
+import { useMe } from '@/client/me-context';
 import { ContactFab } from '@/components/landing/ContactFab';
 import { BetaGuideSection } from '@/components/landing/BetaGuideSection';
 import { BeforeAfterSection } from '@/components/landing/BeforeAfterSection';
 import { DevLoginPanel } from '@/components/landing/DevLoginPanel';
-import { FeatureBentoSection } from '@/components/landing/FeatureBentoSection';
+import { DeveloperBandSection } from '@/components/landing/DeveloperBandSection';
+import { FeatureSummarySection } from '@/components/landing/FeatureSummarySection';
 import { GoogleMark } from '@/components/landing/GoogleMark';
-import { LandingHeader } from '@/components/landing/LandingHeader';
-import { PositioningSection } from '@/components/landing/PositioningSection';
-import { ProblemStorySection } from '@/components/landing/ProblemStorySection';
 import { StudioHeroPreview } from '@/components/landing/StudioHeroPreview';
-import { WebhookAutomationSection } from '@/components/landing/WebhookAutomationSection';
-import { WorkflowSection } from '@/components/landing/WorkflowSection';
 import { StudioBackdrop } from '@/components/landing/primitives/StudioBackdrop';
-import { StudioMark } from '@/components/ui/StudioMark';
-import type { MeResponse, UserStatus } from '@/shared/types';
+import type { UserStatus } from '@/shared/types';
 
 const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
   approved: {
@@ -38,32 +34,13 @@ const STATUS_BADGE: Record<UserStatus, { label: string; tone: string }> = {
 const HERO_SPECS = ['화자별 WAV 오디오', '각자 1080p 원본 영상', '4초마다 실시간 백업', '박수 없이 자동 싱크'] as const;
 
 export function LandingScreen(): ReactNode {
-  const [me, setMe] = useState<MeResponse | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.me().then(
-      (res) => {
-        if (!cancelled) setMe(res);
-      },
-      () => {
-        // 비로그인 또는 일시 오류 시 기본 랜딩(미인증) 상태를 유지한다.
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  const me = useMe();
   const user = me?.user ?? null;
   const devLoginEnabled = me?.devLoginEnabled === true;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#09090B] text-[#F4F4F6]">
-      <LandingHeader user={user} />
+    <>
       <ContactFab />
-
-      <main className="flex-1">
         {/* Hero 섹션 — 1440×900 첫 화면 안에 카피·CTA·실사 녹화실 스테이지가 완결되도록 압축 */}
         <section className="relative overflow-hidden">
           <StudioBackdrop />
@@ -154,56 +131,17 @@ export function LandingScreen(): ReactNode {
           </div>
         </section>
 
-        {/* 문제 공감: 왜 Zoom 녹화 대신 전용 온라인 팟캐스트 룸이 필요한가 */}
-        <ProblemStorySection />
-
-        {/* 라이트 페이퍼 명암 반전 증명 섹션: 360p↔1080p 드래그 슬라이더 + Web Audio 울림↔48kHz 직접 듣기 */}
+        {/* 증거: 360p↔1080p 드래그 슬라이더 + 울림↔48kHz 직접 듣기 */}
         <BeforeAfterSection />
 
-        {/* 핵심 가치 비대칭 Bento Grid */}
-        <FeatureBentoSection />
+        {/* 기능 3개 요약 → /features */}
+        <FeatureSummarySection />
 
-        {/* 경량 원본 특화 vs 무거운 올인원 웹 스튜디오 포지셔닝 비교 */}
-        <PositioningSection />
+        {/* API·MCP·CLI·웹훅 요약 → /docs */}
+        <DeveloperBandSection />
 
-        {/* 3단계 연결 스튜디오 파이프라인 */}
-        <WorkflowSection />
-
-        {/* 완료 웹훅 기반 AI 에이전트 · 자동화 서비스 분기 파이프라인 */}
-        <WebhookAutomationSection />
-
-        {/* 오픈베타 스펙 스트립 + 파이널 전환 CTA */}
-        <BetaGuideSection user={user} />
-      </main>
-
-      {/* 푸터 */}
-      <footer className="border-t border-white/[0.07] bg-[#09090B]">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-4 px-5 py-8 text-xs text-zinc-500 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <StudioMark />
-            <span className="font-medium text-zinc-300">OnAir</span>
-            <span className="text-zinc-700" aria-hidden="true">
-              ·
-            </span>
-            <span>HD·고음질 온라인 팟캐스트 회의실</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5">
-            <Link href="/privacy" className="text-zinc-400 transition-colors hover:text-zinc-100">
-              개인정보처리방침
-            </Link>
-            <Link href="/terms" className="text-zinc-400 transition-colors hover:text-zinc-100">
-              이용약관
-            </Link>
-            <a
-              href="mailto:support@onair.so"
-              className="font-mono text-zinc-400 transition-colors hover:text-zinc-100"
-            >
-              support@onair.so
-            </a>
-          </div>
-        </div>
-      </footer>
-    </div>
+        {/* 오픈베타 스펙 + 파이널 CTA → /pricing */}
+        <BetaGuideSection />
+    </>
   );
 }

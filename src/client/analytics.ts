@@ -10,7 +10,7 @@ export const analyticsConfig = {
 };
 
 /** 분석 도구를 싣는 화면. 여기 없는 경로(/{회차}, /{회차}/result, /admin 등)에는 싣지 않는다 */
-const TRACKED_PATHS = ['/', '/dashboard', '/docs', '/privacy', '/terms'];
+const TRACKED_PATHS = ['/', '/features', '/pricing', '/dashboard', '/docs', '/privacy', '/terms'];
 
 export function isTrackedPath(pathname: string): boolean {
   return TRACKED_PATHS.some((p) => pathname === p || (p !== '/' && pathname.startsWith(`${p}/`)));
