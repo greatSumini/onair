@@ -1,7 +1,7 @@
 {
   "name": "onair",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "OnAir(onair.so) 원격 팟캐스트 분리 녹화실 CLI — 회차 만들기, 초대 링크, 결과물 합치기·다운로드",
   "type": "module",
   "bin": {

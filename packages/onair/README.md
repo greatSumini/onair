@@ -35,6 +35,7 @@ onair download <회차 id> --out ./ep03
 | `invite rotate <id>` | 게스트 초대 링크 재발급 |
 | `assemble <id> [--take] [--force] [--redo] [--wait]` | 결과물 합치기 |
 | `download <id> [--take] [--out]` | 결과 파일 받기(sha256 검증) |
+| `transcript <id> [--take] [--format md\|srt\|json] [--out]` | 녹화 중 실시간 전사 대본 · 회의 요약 |
 | `webhook get\|set <url>\|test\|delete` | 완료 웹훅 |
 | `update` | 최신 버전으로 업데이트 |
 

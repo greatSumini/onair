@@ -11,7 +11,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 /** 단일 실행 파일로 묶일 때 빌드가 "1"로 바꿔 넣는다 */
 const STANDALONE = process.env.ONAIR_STANDALONE === '1';
 const DEFAULT_URL = 'https://onair.so';
@@ -35,8 +35,11 @@ const HELP = `onair ${VERSION} — OnAir(onair.so) CLI
   onair download <회차 id> [--take t01] [--out 폴더]
                                             합쳐진 결과 파일을 폴더로 받는다(sha256 검증)
 
+  onair transcript <회차 id> [--take t01] [--format md|srt|json] [--out 파일]
+                                            녹화 중 실시간 전사 대본과 회의 요약(기본 md, 화면에 출력)
+
   onair webhook get                       완료 웹훅 설정 보기
-  onair webhook set <url> [--events assemble.succeeded,assemble.failed] [--auth-header "Bearer xxx"] [--disable]
+  onair webhook set <url> [--events assemble.succeeded,assemble.failed,transcript.ready] [--auth-header "Bearer xxx"] [--disable]
   onair webhook test                      샘플 웹훅 한 번 보내기
   onair webhook delete                    웹훅 설정 삭제
 
@@ -203,6 +206,7 @@ async function main() {
       key: { type: 'string' },
       take: { type: 'string' },
       out: { type: 'string' },
+      format: { type: 'string' },
       events: { type: 'string' },
       'auth-header': { type: 'string' },
       disable: { type: 'boolean', default: false },
@@ -371,6 +375,38 @@ async function main() {
       done.push(target);
     }
     out({ outDir, files: done }, () => console.log(`결과 폴더: ${outDir}`));
+  } else if (command === 'transcript') {
+    const format = values.json ? 'json' : (values.format ?? 'md');
+    if (!['md', 'srt', 'json'].includes(format)) throw new CliError('--format 은 md · srt · json 중 하나입니다');
+    const query = new URLSearchParams({ format, ...(values.take ? { takeId: values.take } : {}) });
+    let res;
+    try {
+      res = await fetch(`${baseUrl}/api/v1/episodes/${needId()}/transcript?${query}`, {
+        headers: { authorization: `Bearer ${apiKey}`, 'user-agent': `onair-cli/${VERSION}` },
+      });
+    } catch (error) {
+      throw new CliError(`${baseUrl} 에 연결하지 못했습니다: ${error instanceof Error ? error.message : error}`);
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      const error = new CliError(data?.error ?? `요청 실패 (${res.status})`);
+      error.status = res.status;
+      throw error;
+    }
+    const body = await res.text();
+    const state = format === 'json' ? JSON.parse(body).state : res.headers.get('x-onair-transcript-state');
+    const notes = {
+      recording: '녹화 중입니다. 지금까지 받아 적은 대본입니다.',
+      processing: '녹화가 끝나 요약을 만드는 중입니다. 30초 뒤 다시 받으면 요약까지 들어 있습니다.',
+      none: '이 take에는 대본이 없습니다(실시간 전사를 쓰지 않은 회차).',
+    };
+    if (notes[state]) console.error(notes[state]);
+    if (values.out) {
+      await writeFile(values.out, body);
+      console.error(`저장했습니다: ${values.out}`);
+    } else {
+      process.stdout.write(body.endsWith('\n') ? body : `${body}\n`);
+    }
   } else if (command === 'webhook') {
     const sub = rest[0];
     const printWebhook = (webhook) => {
