@@ -13,6 +13,7 @@ export const WEBHOOK_AUTH_HEADER_CONTROL_RE = /[\r\n\u0000-\u001f\u007f]/;
 export const WEBHOOK_SUBSCRIBABLE_EVENTS = [
   'assemble.succeeded',
   'assemble.failed',
+  'transcript.ready',
 ] as const satisfies readonly WebhookSubscribableEvent[];
 
 function isLocalhostHost(hostname: string): boolean {
@@ -73,11 +74,12 @@ export const webhookSettingsFormSchema = z
     enabled: z.boolean(),
     onSucceeded: z.boolean(),
     onFailed: z.boolean(),
+    onTranscript: z.boolean(),
     authHeaderInput: webhookAuthHeaderInputSchema,
     clearAuthHeader: z.boolean(),
   })
   .superRefine((data, ctx) => {
-    if (!data.onSucceeded && !data.onFailed) {
+    if (!data.onSucceeded && !data.onFailed && !data.onTranscript) {
       ctx.addIssue({
         code: 'custom',
         path: ['onSucceeded'],
@@ -96,6 +98,7 @@ export function toWebhookFormValues(cfg: WebhookConfigPublic | null): WebhookSet
       enabled: true,
       onSucceeded: true,
       onFailed: false,
+      onTranscript: false,
       authHeaderInput: '',
       clearAuthHeader: false,
     };
@@ -105,6 +108,7 @@ export function toWebhookFormValues(cfg: WebhookConfigPublic | null): WebhookSet
     enabled: cfg.enabled,
     onSucceeded: cfg.events.includes('assemble.succeeded'),
     onFailed: cfg.events.includes('assemble.failed'),
+    onTranscript: cfg.events.includes('transcript.ready'),
     authHeaderInput: '',
     clearAuthHeader: false,
   };
@@ -117,6 +121,7 @@ export function toUpdateWebhookPayload(
   const events: WebhookSubscribableEvent[] = [];
   if (values.onSucceeded) events.push('assemble.succeeded');
   if (values.onFailed) events.push('assemble.failed');
+  if (values.onTranscript) events.push('transcript.ready');
 
   const authHeader = values.clearAuthHeader
     ? ''

@@ -159,3 +159,23 @@ export function transcriptToSrt(segments: TranscriptSegment[]): string {
     .map((s, i) => `${i + 1}\n${clockText(s.startMs, true)} --> ${clockText(Math.max(s.endMs, s.startMs + 500), true)}\n${s.speaker}: ${s.text}\n`)
     .join('\n');
 }
+
+/**
+ * take 대본의 상태.
+ * recording: 녹화 중 · processing: 녹화가 끝나 마지막 문장·요약을 마무리하는 중 · ready: 끝 · none: 이 take에는 대본이 없다
+ */
+export type TranscriptState = 'recording' | 'processing' | 'ready' | 'none';
+
+/** API·MCP·웹훅이 같이 쓰는 대본 한 벌 */
+export interface TranscriptView {
+  episodeId: string;
+  takeId: string;
+  state: TranscriptState;
+  /** 회의 후 요약(마크다운). 아직 없거나 요약을 못 했으면 null */
+  summary: string | null;
+  speakers: string[];
+  segments: TranscriptSegment[];
+  /** 사람이 읽는 대본 마크다운 */
+  markdown: string;
+  resultPageUrl: string;
+}

@@ -35,6 +35,15 @@ export interface Env {
     /** 'admins'면 운영자가 소유한 회차에서만 켠다(공개 전 검증용), 'all'이면 모두 */
     access: 'admins' | 'all';
     monthlyLimitSec: number;
+    /** 회의 후 요약에 쓰는 Claude 키. 없으면 요약 없이 대본만 알린다 */
+    anthropicKey: string | null;
+    summaryModel: string;
+  };
+  mail: {
+    /** Resend 키. 없으면 메일을 건너뛴다 */
+    resendApiKey: string | null;
+    from: string;
+    replyTo: string | null;
   };
 }
 
@@ -123,6 +132,13 @@ export function loadEnv(): Env {
       assemblyAiKey: process.env.ASSEMBLYAI_API_KEY?.trim() || null,
       access: process.env.TRANSCRIPT_ACCESS === 'all' ? 'all' : 'admins',
       monthlyLimitSec: positiveInt('TRANSCRIPT_MONTHLY_SEC', 5 * 3600),
+      anthropicKey: process.env.ANTHROPIC_API_KEY?.trim() || null,
+      summaryModel: process.env.SUMMARY_MODEL?.trim() || 'claude-opus-5-5',
+    },
+    mail: {
+      resendApiKey: process.env.RESEND_API_KEY?.trim() || null,
+      from: process.env.MAIL_FROM?.trim() || 'OnAir <no-reply@vibemafiaclub.com>',
+      replyTo: process.env.MAIL_REPLY_TO?.trim() || 'support@onair.so',
     },
   };
 }

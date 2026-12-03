@@ -1,5 +1,6 @@
 // 서버·브라우저·CLI가 함께 쓰는 타입과 API 요청·응답 계약. 여기 값의 뜻이 바뀌면 세 곳이 모두 바뀐다.
 import type { SurveyKind } from './schemas/survey';
+import type { TranscriptView } from './transcript';
 
 export type Role = 'host' | 'guest';
 export type TrackKind = 'mic' | 'cam' | 'screen';
@@ -388,7 +389,7 @@ export interface ApiMeResponse {
 
 // ── 웹훅 설정 · 전송 기록 · 페이로드 ─────────────────────────
 
-export type WebhookSubscribableEvent = 'assemble.succeeded' | 'assemble.failed';
+export type WebhookSubscribableEvent = 'assemble.succeeded' | 'assemble.failed' | 'transcript.ready';
 export type WebhookEvent = WebhookSubscribableEvent | 'webhook.test';
 export type WebhookDeliveryState = 'succeeded' | 'failed';
 
@@ -508,7 +509,18 @@ export interface AssembleFailedWebhookPayload {
   resultPageUrl: string;
 }
 
-export type WebhookPayload = AssembleSucceededWebhookPayload | AssembleFailedWebhookPayload;
+/** 녹화가 끝나고 대본(실시간 전사)과 요약이 준비됐을 때 */
+export interface TranscriptReadyWebhookPayload {
+  version: 1;
+  event: 'transcript.ready';
+  deliveryId: string;
+  sentAtMs: number;
+  episode: { id: string; name: string };
+  take: Take;
+  transcript: TranscriptView;
+}
+
+export type WebhookPayload = AssembleSucceededWebhookPayload | AssembleFailedWebhookPayload | TranscriptReadyWebhookPayload;
 
 /** GET /api/time */
 export interface TimeResponse {

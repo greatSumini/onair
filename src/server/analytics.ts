@@ -18,7 +18,8 @@ export type ServerEvent =
   | 'api_request'
   | 'survey_answered'
   | 'survey_skipped'
-  | 'transcript_quota_exceeded';
+  | 'transcript_quota_exceeded'
+  | 'transcript_ready';
 
 async function send(distinctId: string, event: ServerEvent, properties: Record<string, unknown>): Promise<void> {
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;

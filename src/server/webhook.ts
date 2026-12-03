@@ -19,11 +19,13 @@ import type {
   Episode,
   Manifest,
   Take,
+  TranscriptReadyWebhookPayload,
   WebhookDelivery,
   WebhookPayload,
   WebhookResultFile,
   WebhookSubscribableEvent,
 } from '@/shared/types';
+import type { TranscriptView } from '@/shared/transcript';
 import { getUserWebhook, recordWebhookDelivery, type UserWebhookRecord } from './db';
 import { loadEnv } from './env';
 import { getEpisode } from './episodes';
@@ -795,5 +797,33 @@ export async function sendTestWebhook(userId: string): Promise<WebhookDelivery> 
     takeId: null,
     jobId: null,
     maxAttempts: 1,
+  });
+}
+
+/** 녹화가 끝나 대본·요약이 준비되면 transcript.ready를 보낸다(이 이벤트를 구독했을 때만) */
+export async function dispatchTranscriptReadyWebhook(input: {
+  ownerId: string;
+  episode: Episode;
+  take: Take;
+  transcript: TranscriptView;
+}): Promise<WebhookDelivery | null> {
+  const config = await getUserWebhook(input.ownerId);
+  if (!config || !config.enabled || !config.events.includes('transcript.ready')) return null;
+  const payload: TranscriptReadyWebhookPayload = {
+    version: 1,
+    event: 'transcript.ready',
+    deliveryId: `whd_${randomBytes(8).toString('hex')}`,
+    sentAtMs: Date.now(),
+    episode: { id: input.episode.id, name: input.episode.name },
+    take: input.take,
+    transcript: input.transcript,
+  };
+  return deliverWebhook({
+    config,
+    payload,
+    episodeId: input.episode.id,
+    takeId: input.take.id,
+    jobId: null,
+    maxAttempts: 3,
   });
 }

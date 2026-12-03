@@ -1,13 +1,17 @@
 // POST /api/episodes/[id]/take — 녹화 시작·정지. 승인된 회차 소유자 세션만 허용(레거시 회차는 기존 host 토큰 fallback).
+import { after } from 'next/server';
 import { trackServerEvent } from '@/server/analytics';
 import { getEpisodeAccess } from '@/server/db';
 import { getEpisode, startTake, stopTake } from '@/server/episodes';
 import { HttpError, assertSameOrigin, handle, json, readJson, requireEpisodeOwner, requireHost } from '@/server/http';
 import { getStorage } from '@/server/storage';
+import { finalizeTranscriptAfterStop } from '@/server/transcripts';
 import { isSafeId } from '@/shared/keys';
 import type { TakeRequest, TakeResponse } from '@/shared/types';
 
 export const dynamic = 'force-dynamic';
+// 녹화를 멈춘 뒤 대본 마무리(마지막 문장 대기 20초 + 요약 + 웹훅·메일)를 응답 뒤에 돌린다
+export const maxDuration = 180;
 
 /** action 'start' → startTake, 'stop' → stopTake(멈출 take가 없으면 409). 회차가 없으면 404, action이 다르면 400 */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -46,6 +50,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           take_id: take.id,
           duration_ms: take.stoppedAtMs === null ? null : Math.max(0, take.stoppedAtMs - take.startAtMs),
         });
+        after(() => finalizeTranscriptAfterStop(id, take.id).catch((error) => console.error('[transcript] 마무리 실패', error)));
       }
     }
     return json<TakeResponse>(result);

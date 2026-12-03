@@ -39,7 +39,7 @@ export function WebhookPayloadGuide() {
         <div>
           <div className="mb-1 font-medium text-zinc-300">전송 헤더</div>
           <ul className="space-y-0.5 font-mono text-zinc-400">
-            <li>X-OnAir-Event: assemble.succeeded | assemble.failed | webhook.test</li>
+            <li>X-OnAir-Event: assemble.succeeded | assemble.failed | transcript.ready | webhook.test</li>
             <li>X-OnAir-Delivery: whd_... (중복 수신 방지용 고유 ID)</li>
             <li>X-OnAir-Timestamp: &lt;unix-seconds&gt;</li>
             <li>X-OnAir-Signature: sha256=&lt;HMAC-SHA256(secret, &quot;timestamp.rawBody&quot;)&gt;</li>

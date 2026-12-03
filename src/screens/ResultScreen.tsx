@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, ArrowLeft, Clock, HardDrive } from 'lucide-rea
 import { AssemblePanel } from '@/components/result/AssemblePanel';
 import { TakeTabs } from '@/components/result/TakeTabs';
 import { TrackMatrix } from '@/components/result/TrackMatrix';
+import { TranscriptPanel } from '@/components/result/TranscriptPanel';
 import { useAssembleStatus } from '@/components/result/useAssembleStatus';
 import { useEpisodeStatus } from '@/components/result/useEpisodeStatus';
 import { ValueSurveyCard } from '@/components/survey/ValueSurveyCard';
@@ -201,6 +202,8 @@ export function ResultScreen({ episodeId, token }: ResultScreenProps): React.Rea
             </div>
           </div>
         </section>
+
+        <TranscriptPanel episodeId={episodeId} takeId={take.id} episodeName={status.episode.name} />
 
         <AssemblePanel
           episodeName={status.episode.name}

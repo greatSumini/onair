@@ -10,6 +10,7 @@ import type { WebhookDelivery, WebhookEvent } from '@/shared/types';
 const EVENT_LABELS: Record<WebhookEvent, string> = {
   'assemble.succeeded': '합치기 완료',
   'assemble.failed': '합치기 실패',
+  'transcript.ready': '대본 준비',
   'webhook.test': '테스트',
 };
 

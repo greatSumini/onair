@@ -2,6 +2,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { HttpError } from './http';
+import { WEBHOOK_SUBSCRIBABLE_EVENTS } from '@/shared/schemas/webhook';
+import { getTranscriptForUser } from './transcripts';
 import {
   createEpisodeForUser,
   getAssembleStatusForUser,
@@ -29,6 +31,7 @@ const INSTRUCTIONS = `OnAir(onair.so)는 원격 팟캐스트 분리 녹화실입
 녹화 자체는 사람이 Chrome으로 방에 들어가 진행자가 화면에서 시작·정지합니다. 이 서버로는 녹화를 켜거나 끌 수 없습니다.
 일정이 정해졌으면 create_calendar_event로 그 시각까지 유효한 guestUrl과 캘린더 링크·.ics를 받아, 사용자의 캘린더(예: Google Calendar 도구)에 그대로 넣으세요.
 흐름: create_episode → hostUrl은 진행자(로그인된 본인)가 열고 guestUrl은 게스트에게 전달 → 녹화 종료 → request_assemble → get_assemble_status가 succeeded가 되면 files[].downloadUrl로 받기.
+녹화 중 실시간 전사가 켜진 회차는 녹화가 끝나고 약 30초 뒤 get_transcript로 말한 사람이 붙은 대본과 회의 요약을 받습니다(합치기와 무관).
 합치기는 대기열에서 순서대로 처리되어 몇 분 걸립니다. 짧은 간격으로 반복 조회하지 말고 30초 이상 간격을 두세요.`;
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -248,6 +251,30 @@ export function buildMcpServer(user: User): McpServer {
   );
 
   server.registerTool(
+    'get_transcript',
+    {
+      title: '회의 대본 · 요약',
+      description:
+        '녹화 중 실시간 전사로 받아 적은 take 대본(말한 사람 이름 · 녹화 0초 기준 시각)과 회의 후 요약을 돌려준다. state가 recording이면 녹화 중(지금까지의 대본), processing이면 녹화가 끝나 요약을 만드는 중(30초 뒤 다시), ready면 끝, none이면 이 take에는 대본이 없다(전사를 쓰지 않은 회차). 대본은 14일 보관된다.',
+      inputSchema: { episodeId, takeId },
+      annotations: { readOnlyHint: true },
+    },
+    ({ episodeId: id, takeId: take }) =>
+      run(async () => {
+        const view = await getTranscriptForUser(user, id, take);
+        return {
+          episodeId: view.episodeId,
+          takeId: view.takeId,
+          state: view.state,
+          speakers: view.speakers,
+          summary: view.summary,
+          transcript: view.markdown,
+          resultPageUrl: view.resultPageUrl,
+        };
+      }),
+  );
+
+  server.registerTool(
     'get_webhook',
     {
       title: '완료 웹훅 설정 보기',
@@ -271,9 +298,9 @@ export function buildMcpServer(user: User): McpServer {
       inputSchema: {
         url: z.string().describe('웹훅을 받을 https URL'),
         events: z
-          .array(z.enum(['assemble.succeeded', 'assemble.failed']))
+          .array(z.enum(WEBHOOK_SUBSCRIBABLE_EVENTS))
           .optional()
-          .describe('받을 이벤트. 기본 ["assemble.succeeded"]'),
+          .describe('받을 이벤트. 기본 ["assemble.succeeded"]. transcript.ready는 녹화가 끝나 대본·요약이 준비됐을 때(대본 전문 포함)'),
         enabled: z.boolean().optional().describe('false면 설정은 두고 발송만 멈춘다. 기본 true'),
         authHeader: z.string().optional().describe('웹훅 요청에 실을 Authorization 헤더 값(예: Bearer xxx). 빼면 기존 값 유지'),
       },

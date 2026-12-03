@@ -3,6 +3,7 @@
 // 서버는 ASSEMBLYAI_API_KEY와 함께 격리된 STORAGE=local · DB=sqlite로 띄운다(같은 LOCAL_DB_FILE을 이 스크립트에도 넘긴다).
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -66,6 +67,24 @@ async function main(): Promise<void> {
     assert.equal(created.status(), 200, await created.text());
     const { episode, hostPath, guestUrl } = (await created.json()) as { episode: { id: string }; hostPath: string; guestUrl: string };
 
+    // transcript.ready 웹훅을 받을 로컬 수신기(개발 모드는 localhost http를 허용한다)
+    const received: { event: string; body: { transcript?: { segments: unknown[]; summary: string | null } } }[] = [];
+    const receiver = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        received.push({ event: String(req.headers['x-onair-event']), body: JSON.parse(raw) });
+        res.end('ok');
+      });
+    });
+    await new Promise<void>((r) => receiver.listen(0, '127.0.0.1', () => r()));
+    const hookPort = (receiver.address() as { port: number }).port;
+    const hook = await host.request.put(`${baseUrl}/api/webhooks/settings`, {
+      data: { url: `http://127.0.0.1:${hookPort}/hook`, enabled: true, events: ['transcript.ready'] },
+      headers: { origin: baseUrl },
+    });
+    assert.equal(hook.status(), 200, await hook.text());
+
     await enter(host, `${baseUrl}${hostPath}`, '최수민');
     await enter(guest, guestUrl.replace(/^https?:\/\/[^/]+/, baseUrl), '최원혁');
     await host.waitForFunction(() => document.querySelectorAll('[data-testid="peer-tile"]').length === 2, null, { timeout: 30_000 });
@@ -79,15 +98,36 @@ async function main(): Promise<void> {
     await host.screenshot({ path: join(out, 'host-room.png') });
     await guest.screenshot({ path: join(out, 'guest-room.png') });
 
-    const speakersOnHost = await host.$$eval('[data-testid="caption-line"] span.font-semibold', (els) => [...new Set(els.map((e) => e.textContent))]);
-    const speakersOnGuest = await guest.$$eval('[data-testid="caption-line"] span.font-semibold', (els) => [...new Set(els.map((e) => e.textContent))]);
+    const speakersOnHost = await host.$$eval('[data-testid="caption-line"] span.font-semibold, [data-testid="caption-live"] span.font-semibold', (els) => [...new Set(els.map((e) => e.textContent))]);
+    const speakersOnGuest = await guest.$$eval('[data-testid="caption-line"] span.font-semibold, [data-testid="caption-live"] span.font-semibold', (els) => [...new Set(els.map((e) => e.textContent))]);
     console.log('진행자 화면 화자', speakersOnHost, '게스트 화면 화자', speakersOnGuest);
     assert.ok(speakersOnHost.length === 2, '진행자 화면에 두 사람 자막이 모두 떠야 한다');
     assert.ok(speakersOnGuest.length === 2, '게스트 화면에 두 사람 자막이 모두 떠야 한다');
 
+    const stoppedAt = Date.now();
     await host.getByTestId('stop-take').click();
     await host.getByTestId('upload-done').waitFor({ timeout: 120_000 });
-    await host.waitForTimeout(3000);
+
+    // 녹화를 멈추면 20초 뒤 대본을 마무리(요약)하고 transcript.ready를 보낸다
+    type View = { state: string; summary: string | null; segments: unknown[] };
+    let view: View | null = null as View | null;
+    for (let i = 0; i < 40; i++) {
+      const res = await host.request.get(`${baseUrl}/api/episodes/${episode.id}/transcript?takeId=t01`);
+      view = (await res.json()) as View;
+      if (view?.state === 'ready' && received.length) break;
+      await host.waitForTimeout(2000);
+    }
+    console.log(`정지 후 대본 마무리까지 ${((Date.now() - stoppedAt) / 1000).toFixed(1)}초 · state=${view?.state} · 요약 ${view?.summary ? '있음' : '없음'}`);
+    if (view?.summary) console.log(view.summary);
+    assert.equal(view?.state, 'ready');
+    assert.equal(received.length, 1, 'transcript.ready 웹훅이 한 번 와야 한다');
+    assert.equal(received[0].event, 'transcript.ready');
+    assert.equal(received[0].body.transcript?.segments.length, view?.segments.length);
+    receiver.close();
+
+    await host.goto(`${baseUrl}/${episode.id}/result`);
+    await host.getByTestId('transcript-panel').waitFor({ timeout: 30_000 });
+    await host.screenshot({ path: join(out, 'result-transcript.png'), fullPage: true });
 
     const db = getDb();
     const segs = await db.query<{ participant_id: string; n: number; chars: number }>(

@@ -168,6 +168,16 @@ export function WebhookSettingsForm({
               <span>합치기 실패</span>
               <code className="font-mono text-[11px] text-zinc-500">assemble.failed</code>
             </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-200">
+              <input
+                type="checkbox"
+                data-testid="webhook-event-transcript"
+                className="h-3.5 w-3.5 rounded border-white/20 bg-zinc-900 accent-white"
+                {...register('onTranscript')}
+              />
+              <span>대본·요약 준비</span>
+              <code className="font-mono text-[11px] text-zinc-500">transcript.ready</code>
+            </label>
           </div>
           {eventsError && (
             <p role="alert" className="mt-2 text-xs text-red-300">

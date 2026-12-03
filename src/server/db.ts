@@ -1,4 +1,5 @@
 // D1 Gateway(Cloudflare Worker)와 로컬 node:sqlite를 같은 SQL 인터페이스로 감싼 DB 계층.
+import { WEBHOOK_SUBSCRIBABLE_EVENTS } from '@/shared/schemas/webhook';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -371,10 +372,7 @@ interface WebhookDeliveryRow {
   finished_at_ms: number | null;
 }
 
-const ALLOWED_SUBSCRIBABLE_EVENTS: ReadonlySet<string> = new Set<WebhookSubscribableEvent>([
-  'assemble.succeeded',
-  'assemble.failed',
-]);
+const ALLOWED_SUBSCRIBABLE_EVENTS: ReadonlySet<string> = new Set<WebhookSubscribableEvent>(WEBHOOK_SUBSCRIBABLE_EVENTS);
 
 function parseWebhookEvents(raw: string): WebhookSubscribableEvent[] {
   try {
