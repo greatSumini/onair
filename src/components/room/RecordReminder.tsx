@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 /** 녹화 전 누군가 말한 시간이 이만큼 쌓이면 말풍선을 띄운다 (잠깐의 인사·마이크 테스트는 넘긴다) */
-export const REMINDER_SPEECH_MS = 8_000;
+export const REMINDER_SPEECH_MS = 15_000;
 const TICK_MS = 500;
 
 /**
