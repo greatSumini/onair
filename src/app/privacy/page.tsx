@@ -9,9 +9,9 @@ export const metadata: Metadata = pageMetadata('/privacy');
 
 const PROCESSORS = [
   {
-    name: 'Google LLC (Google OAuth / OIDC)',
-    purpose: '진행자 본인 인증 및 기본 프로필(sub·이메일·이름·프로필 사진) 확인',
-    scope: 'Google OIDC ID Token 기본 클레임 (openid · email · profile)',
+    name: 'Google LLC (Google OAuth / OIDC · Google Calendar API)',
+    purpose: '진행자 본인 인증 및 기본 프로필 확인, 진행자가 Google 캘린더를 연결한 경우 회차 일정 생성·수정과 게스트 초대 메일 발송',
+    scope: 'Google OIDC ID Token 기본 클레임 (openid · email · profile), 연결한 경우 회차 일정 제목·시각·본문·게스트 이메일',
   },
   {
     name: 'Vercel Inc.',
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.3 · 시행일 2026-12-03</span>
+            <span>v1.4 · 시행일 2026-12-03</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
             개인정보처리방침
@@ -100,7 +100,7 @@ export default function PrivacyPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.3</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.4</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
@@ -128,8 +128,19 @@ export default function PrivacyPage() {
                   프로필 사진 URL을 수집합니다. 기본 로그인 권한(
                   <code className="font-mono text-zinc-300">openid</code>,{' '}
                   <code className="font-mono text-zinc-300">email</code>,{' '}
-                  <code className="font-mono text-zinc-300">profile</code>) 외의 Google Drive·Gmail·캘린더 등 기타
-                  Google 데이터에는 접근하지 않습니다.
+                  <code className="font-mono text-zinc-300">profile</code>)만 받으며, Google Drive·Gmail 등 기타 Google
+                  데이터에는 접근하지 않습니다. 캘린더는 아래 항목처럼 진행자가 직접 연결한 경우에만 다룹니다.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
+                <div className="font-medium text-zinc-100">Google 캘린더 일정 (진행자가 &apos;Google 캘린더 연결&apos;을 켠 경우에만)</div>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400 break-keep">
+                  권한 범위 <code className="font-mono text-zinc-300">calendar.events.owned</code>로 진행자 본인이 소유한
+                  캘린더에 OnAir 회차 일정을 만들고 고칩니다. 저장하는 정보는 OnAir가 만든 일정의 Google 일정 식별자·링크와
+                  시작·종료 시각, 초대한 게스트 수, 캘린더 접근용 갱신 토큰(암호화 저장)입니다. 일정 제목(회차 이름),
+                  본문(입장 링크), 진행자가 입력한 게스트 이메일은 일정을 만들 때 Google에 전달만 하고 따로 보관하지
+                  않습니다. 연결하지 않은 진행자의 캘린더에는 접근하지 않으며, OnAir가 만들지 않은 일정을 저장하지
+                  않습니다.
                 </p>
               </li>
               <li className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
@@ -195,9 +206,15 @@ export default function PrivacyPage() {
               <li>무단 접근·악용 방지, 서비스 안정성 모니터링, 오류 대응 및 이용자 문의·삭제 요청 처리</li>
               <li>방문 경로·기능 이용 흐름 통계 분석을 통한 화면 사용성 및 서비스 개선 (광고 목적 사용 없음)</li>
               <li>설문 응답으로 이용자 유형을 나눠 유형별 이용 흐름을 분석하고 서비스 방향을 정하는 데 활용</li>
+              <li>
+                진행자가 요청한 회차 일정을 진행자 본인의 Google 캘린더에 만들고 고치며, 진행자가 원할 때 게스트에게
+                Google 초대 메일을 보내기 위해 (Google 캘린더를 연결한 경우)
+              </li>
             </ul>
             <p className="mt-4 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5 text-xs leading-relaxed text-zinc-400 break-keep">
-              서비스는 Google API를 통해 수신한 사용자 정보를 광고, 제3자 판매 또는 AI 모델 학습에 사용하지 않으며,{' '}
+              서비스는 Google API(로그인 및 Google Calendar API)를 통해 수신한 사용자 정보를 위 목적에만 사용하며 광고,
+              제3자 판매 또는 AI 모델 학습에 사용하지 않고, 보안 사고 조사·법령 준수·이용자 요청이 있는 경우를 제외하고
+              사람이 열람하지 않습니다. 서비스는{' '}
               <span className="text-zinc-200">Google API Services User Data Policy(Limited Use 요건 포함)</span>를
               준수합니다.
             </p>
@@ -251,6 +268,12 @@ export default function PrivacyPage() {
                 후 7일 이내) 데이터베이스 기록과 잔여 저장 파일을 영구 파기합니다.
               </li>
               <li>
+                <strong className="font-medium text-zinc-100">Google 캘린더 연결 정보:</strong> 대시보드에서 &apos;연결
+                끊기&apos;를 누르거나 Google 계정에서 OnAir 권한을 취소하면 저장한 갱신 토큰을 즉시 지우고, 연결 끊기 시
+                Google에도 권한 취소를 요청합니다. 회차와 일정의 연결 기록은 계정·회차 메타데이터와 같은 기준으로
+                파기하며, 이미 진행자 캘린더에 만든 일정은 진행자 본인의 Google 캘린더 데이터로 남습니다.
+              </li>
+              <li>
                 <strong className="font-medium text-zinc-100">파기 방법:</strong> 전자적 파일과 DB 레코드는 복구할 수
                 없는 기술적 방법으로 영구 삭제합니다.
               </li>
@@ -265,7 +288,7 @@ export default function PrivacyPage() {
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-300 break-keep">
               이용자(진행자 및 게스트 참가자 포함)는 언제든지 본인의 개인정보에 대해 열람, 정정, 처리 정지, 계정 탈퇴
               및 녹화 파일 즉시 삭제를 요청할 수 있습니다. 또한 Google 계정 보안 설정에서 언제든지{' '}
-              <span className="font-mono text-zinc-200">OnAir</span>의 Google 로그인 연동을 해제할 수 있습니다.
+              <span className="font-mono text-zinc-200">OnAir</span>의 Google 로그인·캘린더 연동을 해제할 수 있습니다.
             </p>
             <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0B0B0E] p-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-3">
@@ -292,7 +315,7 @@ export default function PrivacyPage() {
 
       <footer className="border-t border-white/[0.07] bg-[#09090B]">
         <div className="mx-auto flex w-full max-w-[820px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-zinc-500 sm:px-6">
-          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.3</span>
+          <span className="font-mono text-zinc-400">OnAir · 개인정보처리방침 v1.4</span>
           <div className="flex items-center gap-4">
             <Link href="/" className="text-zinc-400 transition-colors hover:text-zinc-100">
               홈
