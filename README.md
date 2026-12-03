@@ -43,6 +43,7 @@
   - 녹화실(`/{회차}`)·결과·운영자 화면에는 싣지 않는다(녹화 중 CPU·업로드 보호, 게스트 미추적). 개인정보처리방침 v1.1에 위탁처로 적혀 있다
 - **Sentry** (`cursormatfia@gmail.com`, Google 로그인): 조직 `onair-nt`(US 리전) · 프로젝트 `onair-web` — 웹·API 오류만 수집(성능 추적·세션 재생 끔, IP·쿠키·요청 본문 미수집). 설정은 `src/instrumentation.ts`·`src/instrumentation-client.ts`·`next.config.ts`, 브라우저 이벤트는 광고 차단을 피해 같은 도메인 터널로 보낸다
   - Vercel Production 환경변수 `NEXT_PUBLIC_SENTRY_DSN`(없으면 전송 안 함 — 로컬 개발은 조용함) · `SENTRY_AUTH_TOKEN`(조직 토큰 `vercel-podcast-room`, 빌드 때 소스맵 업로드)
+  - Discord 알림: 기본 Discord 연동은 Team 요금제 전용이라 내부 연동 `Discord 알림`(`discord-96fcb0`, 이슈 웹훅)이 `https://onair.so/api/sentry/webhook`로 보내고, 서버가 서명 확인 뒤 sumin-agent-hub `#onair-dev` 웹훅(`Sentry`)으로 넘긴다. 새 이슈·다시 열린 이슈만 알린다. 환경변수 `SENTRY_WEBHOOK_SECRET`(내부 연동 Client Secret) · `DISCORD_SENTRY_WEBHOOK_URL`
 - **Mac mini 상시 워커**: `~/Library/LaunchAgents/com.podroom.worker.plist`
   - 재시작: `launchctl kickstart -k gui/$(id -u)/com.podroom.worker`
   - 로그: `~/Library/Logs/podroom-worker.{out,err}.log`
