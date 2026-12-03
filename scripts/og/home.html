@@ -1,0 +1,46 @@
+<!doctype html><meta charset=utf-8>
+<!-- 홈 OG 이미지(1200x630) 원본. 고친 뒤 scripts/og/render.sh 로 src/app/opengraph-image.png 를 다시 만든다. -->
+<link rel=stylesheet href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;font-family:"Pretendard Variable";background:#09090B;color:#F4F4F6;position:relative}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.mark{display:inline-flex;width:56px;height:56px;border-radius:14px;border:1.5px solid rgba(255,255,255,.14);background:#16161B;align-items:center;justify-content:center}
+.brand{display:flex;align-items:center;gap:16px;font-size:34px;font-weight:650;letter-spacing:-.02em}
+.l{position:absolute;left:72px;top:72px;bottom:72px;width:540px;display:flex;flex-direction:column}
+.eyebrow{margin-top:auto;font-size:19px;font-weight:600;letter-spacing:.14em;color:#F87171}
+h1{margin-top:16px;font-size:56px;font-weight:700;letter-spacing:-.035em;line-height:1.2}
+h1 em{font-style:normal;color:#F87171}
+.sub{margin-top:22px;font-size:24px;color:#A1A1AA;letter-spacing:-.01em;line-height:1.45}
+.bul{margin-top:26px;display:flex;flex-direction:column;gap:14px}.bul div{display:flex;gap:14px;align-items:center;font-size:27px;font-weight:550;color:#E4E4E7;letter-spacing:-.02em}.bul i{width:10px;height:10px;border-radius:9px;background:#EF4444;flex:none}
+.r{position:absolute;right:-40px;top:70px;width:580px;height:490px;border-radius:20px;border:1px solid rgba(255,255,255,.1);background:#121216;padding:64px 18px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.rec{position:absolute;left:18px;top:16px;display:flex;gap:8px;align-items:center;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.5);color:#FCA5A5;font-weight:700;font-size:16px;padding:6px 12px;border-radius:8px}
+.rec i{width:10px;height:10px;border-radius:9px;background:#EF4444}
+.tiles{display:flex;gap:12px;height:230px}
+.tile{flex:1;border-radius:12px;background-size:cover;background-position:center;position:relative}
+.tile b{position:absolute;left:10px;bottom:10px;font-size:15px;font-weight:600;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:6px}
+.ai{flex:1;border-radius:12px;background:#18181C;border:1px solid rgba(255,255,255,.07);padding:16px 18px;display:flex;flex-direction:column;gap:9px;font-size:17px;color:#A1A1AA}
+.ai .h{font-size:13px;font-weight:700;letter-spacing:.12em;color:#71717A}
+.ai p b{color:#E4E4E7;font-weight:600;margin-right:6px}
+.ai .sug{margin-top:2px;border-radius:9px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);padding:9px 12px;color:#FECACA}
+.ai .sug b{color:#F87171;margin-right:8px}
+.api{display:flex;gap:8px}.api span{font-size:14px;font-weight:600;padding:6px 10px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#D4D4D8}
+</style>
+<div class=l>
+  <div class=brand><span class=mark><svg viewBox="0 0 20 20" width=32 height=32 fill=none><circle cx=10 cy=10 r=6.75 stroke="#D4D4D8" stroke-width=1.4 /><circle cx=10 cy=10 r=2.75 fill="#EF4444"/></svg></span>OnAir</div>
+  <div class="eyebrow mono">AI-NATIVE MEETING ROOM</div><h1>녹화는 <em>원본</em>으로,<br>회의는 <em>AI</em>와,<br>데이터는 <em>에이전트</em>로</h1>
+</div>
+<div class=r>
+  <div class="rec mono"><i></i>REC 00:42:17</div>
+  <div class=tiles>
+    <div class=tile style="background-image:url(../../public/landing/studio-host.jpg)"><b>캠 · 원본 1080p</b></div>
+    <div class=tile style="background-image:url(../../public/landing/studio-guest.jpg)"><b>캠 · 원본 1080p</b></div>
+  </div>
+  <div class=ai>
+    <div class="h mono">LIVE TRANSCRIPT · AI</div>
+    <p><b>민지</b>그래서 첫 투자는 언제 받으셨어요?</p>
+    <p><b>준호</b>창업하고 딱 8개월 됐을 때요.</p>
+    <div class=sug><b>추천 질문</b>그때 가장 망설였던 이유는요?</div>
+  </div>
+  <div class="api mono"><span>MCP</span><span>CLI</span><span>API</span><span>Webhook</span></div>
+</div>
