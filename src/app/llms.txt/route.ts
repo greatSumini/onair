@@ -1,4 +1,5 @@
 // "/llms.txt" — AI 검색·에이전트용 사이트 안내(llmstxt.org 형식). 페이지 설명은 src/content/site-pages.ts, 개발 문서 본문은 /docs.md.
+import { GUIDES } from '@/content/guides';
 import { PUBLIC_PAGES, SITE_URL, type PublicPath } from '@/content/site-pages';
 
 export const dynamic = 'force-static';
@@ -16,6 +17,11 @@ OnAir는 브라우저(Chrome)에서 통화하면서 참가자마다 마이크·�
 ${link('/')}
 ${link('/features')}
 ${link('/pricing')}
+
+## 가이드
+
+${link('/guides')}
+${GUIDES.map((g) => `- [${g.title}](${SITE_URL}/guides/${g.slug}): ${g.description}`).join('\n')}
 
 ## 개발자 문서
 

@@ -22,6 +22,9 @@ export function SiteFooter() {
               {item.label}
             </Link>
           ))}
+          <Link href="/guides" className="text-zinc-400 transition-colors hover:text-zinc-100">
+            가이드
+          </Link>
           <Link href="/privacy" className="text-zinc-400 transition-colors hover:text-zinc-100">
             개인정보처리방침
           </Link>

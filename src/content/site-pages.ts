@@ -23,6 +23,10 @@ export const PUBLIC_PAGES = {
     description:
       'OnAir를 AI 에이전트(MCP), 터미널(CLI), 스크립트(REST API), 완료 웹훅으로 쓰는 방법. 회차 만들기, 게스트 초대 링크, 결과물 합치기와 다운로드.',
   },
+  '/guides': {
+    title: '미팅 기록 가이드 — OnAir',
+    description: '회의록 양식과 작성법, 줌 녹화 방법처럼 미팅을 기록하고 다시 쓰는 방법을 정리한 OnAir 가이드입니다.',
+  },
   '/privacy': {
     title: '개인정보처리방침 — OnAir',
     description:
