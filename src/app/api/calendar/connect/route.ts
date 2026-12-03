@@ -15,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
   return handle(async () => {
     const user = await requireApprovedUser(request);
     const { authorizationUrl, stateCookieValue } = await createGoogleAuthStart(
-      '/dashboard',
+      '/dashboard/settings',
       resolveOrigin(request),
       { ...calendarConsentFor(user), hl: new URL(request.url).searchParams.get('hl') === 'en' ? 'en' : undefined },
     );

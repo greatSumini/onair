@@ -326,7 +326,7 @@ export function AssemblePanel({
                 </button>
               ) : (
                 <a
-                  href="/dashboard#webhook"
+                  href="/dashboard/settings#webhook"
                   className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-white/[0.08]"
                 >
                   <span>웹훅 설정 →</span>

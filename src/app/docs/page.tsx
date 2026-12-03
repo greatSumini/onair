@@ -39,7 +39,7 @@ export default function DocsPage() {
             <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">Developer Docs</h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">{DOCS_LEAD}</p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs">
-              <Link href="/dashboard#api-keys" className={chip}>
+              <Link href="/dashboard/settings#api-keys" className={chip}>
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                 API 키 발급
               </Link>

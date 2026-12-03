@@ -15,6 +15,9 @@ import type { EpisodeWithLinks } from '@/shared/types';
 export interface CreateEpisodeFormProps {
   onCreated: (episode: EpisodeWithLinks) => void;
   onUnauthorized: () => void;
+  /** 폼 바깥 틀 (모달 안에서는 테두리 없이 쓴다) */
+  className?: string;
+  autoFocus?: boolean;
 }
 
 function CreateEpisodeSubmitButton({
@@ -47,7 +50,9 @@ function CreateEpisodeSubmitButton({
   );
 }
 
-export function CreateEpisodeForm({ onCreated, onUnauthorized }: CreateEpisodeFormProps) {
+const CARD_CLASS = 'rounded-2xl border border-white/[0.08] bg-[#141418] p-5 shadow-[0_12px_36px_rgba(0,0,0,0.35)]';
+
+export function CreateEpisodeForm({ onCreated, onUnauthorized, className = CARD_CLASS, autoFocus }: CreateEpisodeFormProps) {
   const {
     register,
     control,
@@ -86,7 +91,7 @@ export function CreateEpisodeForm({ onCreated, onUnauthorized }: CreateEpisodeFo
     <form
       noValidate
       onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-      className="rounded-2xl border border-white/[0.08] bg-[#141418] p-5 shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
+      className={className}
     >
       <label htmlFor="episode-name" className="mb-2 block text-xs font-medium text-zinc-300">
         회차 이름
@@ -97,6 +102,7 @@ export function CreateEpisodeForm({ onCreated, onUnauthorized }: CreateEpisodeFo
           data-testid="episode-name"
           placeholder="EP03 · AI 커닝페이퍼 (조명근)"
           maxLength={EPISODE_NAME_MAX}
+          autoFocus={autoFocus}
           invalid={Boolean(errors.name)}
           className="h-11 min-w-0 flex-1"
           {...register('name')}

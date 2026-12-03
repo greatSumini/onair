@@ -1,6 +1,6 @@
 'use client';
 // 진행자 대시보드 Google 캘린더 연결 카드 — 연결(추가 동의) · 연결된 계정 · 연결 끊기. 쓸 수 없는 계정에는 보이지 않는다.
-// OAuth 콜백이 /dashboard?calendar=<결과>#calendar로 돌려보내면 결과 문구를 한 번 보여 주고 주소에서 지운다.
+// OAuth 콜백이 /dashboard/settings?calendar=<결과>#calendar로 돌려보내면 결과 문구를 한 번 보여 주고 주소에서 지운다.
 import { useEffect, useState } from 'react';
 import { CalendarCheck, Loader2, Unlink } from 'lucide-react';
 import { api } from '@/client/api';

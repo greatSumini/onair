@@ -19,7 +19,7 @@ irm https://onair.so/install.ps1 | iex
 ## 사용법
 
 ```bash
-onair login                      # API 키 붙여넣기 (onair.so/dashboard 에서 발급)
+onair login                      # API 키 붙여넣기 (onair.so/dashboard/settings 에서 발급)
 onair create "EP03 · AI 커닝페이퍼"  # 진행자·게스트 링크
 # … 녹화 …
 onair assemble <회차 id> --wait   # 결과물 합치기

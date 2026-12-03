@@ -12,9 +12,11 @@ export interface TopBarProps {
   /** 녹화 중이면 심볼 중앙 점이 레드로 바뀐다 */
   live?: boolean;
   right?: ReactNode;
+  /** 제목 옆 탭 링크 (진행자 대시보드의 회차 · 연동 설정) */
+  nav?: ReactNode;
 }
 
-export function TopBar({ title, subtitle, role, homeHref, live = false, right }: TopBarProps) {
+export function TopBar({ title, subtitle, role, homeHref, live = false, right, nav }: TopBarProps) {
   const mark = <StudioMark live={live} />;
 
   return (
@@ -53,6 +55,7 @@ export function TopBar({ title, subtitle, role, homeHref, live = false, right }:
             </span>
           )}
         </div>
+        {nav && <nav className="ml-2 flex items-center gap-1">{nav}</nav>}
       </div>
       {right && <div className="flex shrink-0 items-center gap-2.5">{right}</div>}
     </header>

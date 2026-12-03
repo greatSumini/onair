@@ -77,6 +77,7 @@ export async function runSelftest(options: SelftestOptions): Promise<void> {
 
     // 2. 진행자: /dashboard에서 회차 생성 → 진행자 입장 + 게스트 초대 링크 획득
     await host.goto(`${baseUrl}/dashboard`);
+    await host.getByTestId('new-episode').click({ timeout: 15_000 });
     await host.getByTestId('episode-name').waitFor({ timeout: 15_000 });
     await host.getByTestId('episode-name').fill(`selftest ${stamp}`);
     await host.getByTestId('create-episode').click();

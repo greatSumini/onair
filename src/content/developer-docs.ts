@@ -158,7 +158,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: '[대시보드](/dashboard#api-keys)의 "API 키"에서 키를 만듭니다. 키는 `oak_`로 시작하고 만든 직후 한 번만 보입니다. 계정당 5개까지 만들 수 있고, 폐기하면 그 즉시 쓸 수 없습니다.',
+        text: '[연동 설정](/dashboard/settings#api-keys)의 "API 키"에서 키를 만듭니다. 키는 `oak_`로 시작하고 만든 직후 한 번만 보입니다. 계정당 5개까지 만들 수 있고, 폐기하면 그 즉시 쓸 수 없습니다.',
       },
       {
         kind: 'p',

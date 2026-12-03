@@ -43,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
     const origin = resolveOrigin(request);
     const backToDashboard = (result: string) => {
       const headers = new Headers({
-        location: resolveSafeRedirectUrl(origin, `/dashboard?calendar=${result}#calendar`),
+        location: resolveSafeRedirectUrl(origin, `/dashboard/settings?calendar=${result}#calendar`),
         'cache-control': 'no-store',
       });
       headers.append('set-cookie', clearOAuth ?? '');

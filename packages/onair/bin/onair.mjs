@@ -20,7 +20,7 @@ const CONFIG_FILE = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config
 const HELP = `onair ${VERSION} — OnAir(onair.so) CLI
 
 사용법
-  onair login [--key <API 키>]            API 키 저장 (키는 onair.so/dashboard 에서 발급)
+  onair login [--key <API 키>]            API 키 저장 (키는 onair.so/dashboard/settings 에서 발급)
   onair logout                            저장한 키 삭제
   onair whoami                            키 주인과 이번 달 한도
 
@@ -226,7 +226,7 @@ async function main() {
     let apiKey = values.key?.trim();
     if (!apiKey) {
       if (!process.stdin.isTTY) throw new CliError('--key <API 키> 를 붙여 주세요');
-      console.log(`API 키는 ${baseUrl}/dashboard 의 "API 키"에서 발급합니다.`);
+      console.log(`API 키는 ${baseUrl}/dashboard/settings 의 "API 키"에서 발급합니다.`);
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       apiKey = (await rl.question('API 키 붙여넣기: ')).trim();
       rl.close();
