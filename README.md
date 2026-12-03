@@ -27,7 +27,7 @@
 ## 외부 인프라 설정 (코드에 없는 운영 매핑)
 
 - **도메인 `onair.so`**: 등록기관 호스팅케이알(hosting.kr, 최수민 계정) · 네임서버 Cloudflare `denver.ns.cloudflare.com`, `irma.ns.cloudflare.com` (`podroom.now`는 Cloudflare 존 그대로)
-- **Vercel**: 프로젝트 `podcast-room` → `https://onair.so` (`www.onair.so`·`podroom.now`는 Vercel 도메인 설정에서 `onair.so`로 308 리다이렉트, 안정 녹화 백업 태그 `v0-recording-stable`)
+- **Vercel**: 프로젝트 `podcast-room` → `https://onair.so` · 함수 리전 `icn1`(서울, 프로젝트 설정 Functions Region — D1·R2가 APAC이라 미국 리전이면 요청마다 태평양을 왕복한다) (`www.onair.so`·`podroom.now`는 Vercel 도메인 설정에서 `onair.so`로 308 리다이렉트, 안정 녹화 백업 태그 `v0-recording-stable`)
 - **Cloudflare** (`cursormatfia@gmail.com`):
   - 존 `onair.so` (Free): `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com` — 둘 다 DNS only(프록시를 켜면 Vercel 인증서 발급이 막힌다)
   - Email Routing: `support@onair.so` → `cursormatfia@gmail.com` (MX·SPF·DKIM은 Email Routing이 넣은 잠금 레코드, 나머지 주소는 catch-all 비활성)
