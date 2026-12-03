@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   title: PUBLIC_PAGES['/'].title,
   description: PUBLIC_PAGES['/'].description,
   applicationName: 'OnAir',
+  // 네이버 서치어드바이저 소유확인(지우면 확인이 풀린다). Google은 Cloudflare DNS TXT로 확인한다
+  verification: { other: { 'naver-site-verification': '7af429ea3151cf0a8c0dbe251f81b8e4d4d55129' } },
   openGraph: { type: 'website', siteName: 'OnAir', locale: 'ko_KR' },
   twitter: { card: 'summary_large_image' },
 };
