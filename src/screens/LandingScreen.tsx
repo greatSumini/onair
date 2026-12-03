@@ -42,9 +42,9 @@ export function LandingScreen(): ReactNode {
       <ContactFab />
       <section className="mx-auto w-full max-w-[1080px] px-5 pt-14 pb-16 text-center sm:px-6 sm:pt-20">
         <h1 className="text-[36px] leading-[1.15] font-bold tracking-tight text-zinc-50 break-keep sm:text-[56px]">
-          온라인 미팅,
+          자동으로 기록되는
           <br />
-          이제 AI랑 같이 하세요
+          온라인 미팅
         </h1>
         <p className="mx-auto mt-5 max-w-[620px] text-[17px] leading-relaxed text-zinc-400 break-keep">
           링크 하나로 열고, 미팅하는 동안 AI가 받아 적고 거들어요. 녹화는 사람마다 원본 화질로 따로 남아요.
