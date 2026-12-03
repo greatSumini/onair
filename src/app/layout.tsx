@@ -20,8 +20,9 @@ const geistMono = Geist_Mono({
 // 아이콘(icon.svg·apple-icon.png)과 공유 이미지(opengraph-image.png, 원본 scripts/og/home.html)는 src/app의 파일 규약으로 붙는다.
 export const metadata: Metadata = {
   metadataBase: new URL('https://onair.so'),
-  title: 'OnAir — HD·고음질 온라인 팟캐스트 회의실',
-  description: '게스트는 설치·가입 없이 링크 하나로 입장. 와이파이가 불안정해도 각자 1080p·고음질 원본 소스를 따로 녹화해 편집 타임라인에 바로 올릴 폴더로 드립니다.',
+  title: 'OnAir | AI Native 온라인 미팅 도구',
+  description:
+    '원본 화질·음질 그대로 녹화하고, 실시간 전사와 AI 회의 비서가 함께하는 온라인 미팅 도구. 모든 기록은 MCP·CLI·API로 꺼내 쓰고 웹훅으로 받아 보세요.',
   applicationName: 'OnAir',
   openGraph: { type: 'website', siteName: 'OnAir', locale: 'ko_KR' },
   twitter: { card: 'summary_large_image' },

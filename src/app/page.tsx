@@ -4,9 +4,9 @@ import { SiteShell } from '@/components/site/SiteShell';
 import { LandingScreen } from '@/screens/LandingScreen';
 
 export const metadata: Metadata = {
-  title: 'OnAir — HD·고음질 온라인 팟캐스트 회의실',
+  title: 'OnAir | AI Native 온라인 미팅 도구',
   description:
-    '게스트는 설치나 가입 없이 링크 하나로 입장합니다. 와이파이가 불안정해도 각자 브라우저에서 1080p·48kHz 원본 소스를 따로 녹화해, 편집 타임라인에 바로 올릴 폴더로 내려받으세요.',
+    '원본 화질·음질 그대로 녹화하고, 실시간 전사와 AI 회의 비서가 함께하는 온라인 미팅 도구. 모든 기록은 MCP·CLI·API로 꺼내 쓰고 웹훅으로 받아 보세요.',
 };
 
 export default function Page() {
