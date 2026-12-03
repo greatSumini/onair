@@ -1,5 +1,6 @@
 // "/docs" — Developer Docs (API · MCP · CLI · 완료 웹훅). 내용은 src/content/developer-docs.ts 한 곳에 있고, 같은 내용을 /docs.md로도 낸다.
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/content/site-pages';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BookOpen, FileText, KeyRound } from 'lucide-react';
@@ -7,10 +8,8 @@ import { SiteShell } from '@/components/site/SiteShell';
 import { DOC_SECTIONS, DOCS_LEAD, type DocBlock } from '@/content/developer-docs';
 
 export const metadata: Metadata = {
-  title: 'Developer Docs — OnAir',
-  description:
-    'OnAir를 AI 에이전트(MCP), 터미널(CLI), 스크립트(REST API), 완료 웹훅으로 쓰는 방법. 회차 만들기, 게스트 초대 링크, 결과물 합치기와 다운로드.',
-  alternates: { types: { 'text/markdown': '/docs.md' } },
+  ...pageMetadata('/docs'),
+  alternates: { canonical: '/docs', types: { 'text/markdown': '/docs.md' } },
 };
 
 /** `코드`와 [글자](주소)만 해석하는 인라인 렌더러 */

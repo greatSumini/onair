@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { Analytics } from '@/components/analytics/Analytics';
+import { PUBLIC_PAGES, SITE_URL } from '@/content/site-pages';
 import './globals.css';
 
 const geist = Geist({
@@ -19,10 +20,9 @@ const geistMono = Geist_Mono({
 
 // 아이콘(icon.svg·apple-icon.png)과 공유 이미지(opengraph-image.png, 원본 scripts/og/home.html)는 src/app의 파일 규약으로 붙는다.
 export const metadata: Metadata = {
-  metadataBase: new URL('https://onair.so'),
-  title: 'OnAir | AI Native 온라인 미팅 도구',
-  description:
-    '원본 화질·음질 그대로 녹화하고, 실시간 전사와 AI 회의 비서가 함께하는 온라인 미팅 도구. 모든 기록은 MCP·CLI·API로 꺼내 쓰고 웹훅으로 받아 보세요.',
+  metadataBase: new URL(SITE_URL),
+  title: PUBLIC_PAGES['/'].title,
+  description: PUBLIC_PAGES['/'].description,
   applicationName: 'OnAir',
   openGraph: { type: 'website', siteName: 'OnAir', locale: 'ko_KR' },
   twitter: { card: 'summary_large_image' },

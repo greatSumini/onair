@@ -1,17 +1,28 @@
 // "/" — OnAir 오픈베타 랜딩페이지.
 import type { Metadata } from 'next';
+import { PUBLIC_PAGES, SITE_URL, pageMetadata } from '@/content/site-pages';
 import { SiteShell } from '@/components/site/SiteShell';
 import { LandingScreen } from '@/screens/LandingScreen';
 
-export const metadata: Metadata = {
-  title: 'OnAir | AI Native 온라인 미팅 도구',
-  description:
-    '원본 화질·음질 그대로 녹화하고, 실시간 전사와 AI 회의 비서가 함께하는 온라인 미팅 도구. 모든 기록은 MCP·CLI·API로 꺼내 쓰고 웹훅으로 받아 보세요.',
+export const metadata: Metadata = pageMetadata('/');
+
+// 검색 결과에 앱 정보(무료·웹·카테고리)로 뜨게 하는 구조화 데이터
+const JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'OnAir',
+  url: SITE_URL,
+  description: PUBLIC_PAGES['/'].description,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web (Chrome)',
+  inLanguage: 'ko',
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'KRW' },
 };
 
 export default function Page() {
   return (
     <SiteShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <LandingScreen />
     </SiteShell>
   );

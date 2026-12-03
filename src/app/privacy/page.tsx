@@ -1,14 +1,11 @@
 // "/privacy" — 개인정보처리방침 (Google OAuth 프로덕션 게시 필수 고지 포함).
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/content/site-pages';
 import Link from 'next/link';
 import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
-export const metadata: Metadata = {
-  title: '개인정보처리방침 — OnAir',
-  description:
-    'OnAir의 개인정보 수집 항목, 이용 목적, 제3자 위탁 처리(Google, Vercel, LiveKit, Cloudflare, Microsoft, PostHog, Sentry), 보관 기간 및 삭제 절차 안내.',
-};
+export const metadata: Metadata = pageMetadata('/privacy');
 
 const PROCESSORS = [
   {

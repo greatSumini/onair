@@ -58,6 +58,10 @@ export const resultFileKey = (episodeId: string, takeId: string, jobId: string, 
   `${resultsPrefix(episodeId, takeId, jobId)}${relPath.replace(/^\/+/, '')}`;
 export const isResultKey = (key: string) => key.startsWith('results/');
 
+const EPISODE_ID = /^\d{6}-[0-9a-f]{4}$/;
+/** 회차 id 형식(`261201-a3f9`, src/server/episodes.ts의 newEpisodeId). 회차 페이지가 아무 주소나 받아 200을 내지 않게 거른다 */
+export const isEpisodeId = (value: unknown): value is string => typeof value === 'string' && EPISODE_ID.test(value);
+
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** 경로에 넣어도 되는 id인지. API가 받은 participantId·takeId·trackId를 이걸로 거른다 */
 export const isSafeId = (value: unknown): value is string => typeof value === 'string' && SAFE_ID.test(value);

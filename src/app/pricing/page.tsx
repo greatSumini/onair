@@ -1,13 +1,11 @@
 // "/pricing" — 오픈베타 한도와 자주 묻는 질문. 결제는 아직 없어(docs/PLAN.md 범위 밖) 가격 숫자를 싣지 않는다.
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/content/site-pages';
 import { PageIntro } from '@/components/site/PageIntro';
 import { PricingPlans } from '@/components/site/PricingPlans';
 import { SiteShell } from '@/components/site/SiteShell';
 
-export const metadata: Metadata = {
-  title: 'Pricing — OnAir',
-  description: 'OnAir는 오픈베타 동안 무료입니다. 한 달 회차 10개, 회차당 최대 4명, 결과 폴더 14일 보관.',
-};
+export const metadata: Metadata = pageMetadata('/pricing');
 
 const FAQ = [
   {

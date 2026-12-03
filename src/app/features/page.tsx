@@ -1,5 +1,6 @@
 // "/features" — 기능 전체 설명. 메인 랜딩의 요약 카드가 이 페이지의 앵커(#compare · #how-it-works · #features · #webhook · #positioning)로 온다.
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/content/site-pages';
 import { BeforeAfterSection } from '@/components/landing/BeforeAfterSection';
 import { BetaGuideSection } from '@/components/landing/BetaGuideSection';
 import { FeatureBentoSection } from '@/components/landing/FeatureBentoSection';
@@ -10,11 +11,7 @@ import { WorkflowSection } from '@/components/landing/WorkflowSection';
 import { PageIntro } from '@/components/site/PageIntro';
 import { SiteShell } from '@/components/site/SiteShell';
 
-export const metadata: Metadata = {
-  title: 'Features — OnAir',
-  description:
-    '각자 브라우저에서 자기 마이크·카메라만 원본으로 녹화해 울림이 없고, 게스트는 링크 하나로 입장하며, 결과는 싱크가 맞춰진 사람별 폴더로 받습니다.',
-};
+export const metadata: Metadata = pageMetadata('/features');
 
 export default function FeaturesPage() {
   return (

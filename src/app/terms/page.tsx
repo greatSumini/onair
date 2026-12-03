@@ -1,14 +1,11 @@
 // "/terms" — 이용약관 (오픈베타 조건 · 녹화 동의 · 보관 기간 · 책임 범위).
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/content/site-pages';
 import Link from 'next/link';
 import { ArrowLeft, Mail, Scale } from 'lucide-react';
 import { TopBar } from '@/components/ui/TopBar';
 
-export const metadata: Metadata = {
-  title: '이용약관 — OnAir',
-  description:
-    'OnAir 오픈베타 서비스 이용약관 — 이용 한도, 참가자 녹화 동의 의무, 금지 행위, 보관 만료 및 백업 책임 안내.',
-};
+export const metadata: Metadata = pageMetadata('/terms');
 
 export default function TermsPage() {
   return (

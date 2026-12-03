@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isSafeId, isTrackId, parseTrackKey } from './keys';
+import { isEpisodeId, isSafeId, isTrackId, parseTrackKey } from './keys';
 
 describe('shared/keys ID 검증 및 경로 파싱', () => {
+  it('isEpisodeId는 yyMMdd-16진수4자리 회차 id만 허용한다', () => {
+    assert.equal(isEpisodeId('261201-a3f9'), true);
+
+    assert.equal(isEpisodeId('robots.txt'), false);
+    assert.equal(isEpisodeId('abcxyz-notexist'), false);
+    assert.equal(isEpisodeId('261201-A3F9'), false);
+    assert.equal(isEpisodeId('261201-a3f9x'), false);
+    assert.equal(isEpisodeId(null), false);
+  });
+
   it('isSafeId는 1~64자 ASCII 영숫자·하이픈·언더스코어만 허용한다', () => {
     assert.equal(isSafeId('261201-k3f9'), true);
     assert.equal(isSafeId('h_abc123_DEF'), true);
