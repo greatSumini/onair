@@ -6,9 +6,6 @@ import { loadEnv } from './env';
 
 export interface ApprovalEmailContext {
   appOrigin: string;
-  monthlyEpisodeLimit: number;
-  maxParticipants: number;
-  resultRetentionDays: number;
 }
 
 export interface BuiltEmail {
@@ -84,21 +81,6 @@ export function buildApprovalEmail(
     )
     .join('');
 
-  const limits: Array<[string, string]> = [
-    [`월 ${ctx.monthlyEpisodeLimit}회`, '회차 생성'],
-    [`최대 ${ctx.maxParticipants}명`, '회차당 참여자'],
-    [`${ctx.resultRetentionDays}일`, '결과 보관'],
-  ];
-  const limitCells = limits
-    .map(
-      ([value, label]) => `
-                <td width="33%" align="center" style="padding:14px 6px;">
-                  <div style="font-size:17px;font-weight:700;color:${C.text};">${value}</div>
-                  <div style="font-size:12px;color:${C.dim};margin-top:4px;">${label}</div>
-                </td>`,
-    )
-    .join('');
-
   const html = `<!doctype html>
 <html lang="ko">
 <head>
@@ -140,11 +122,6 @@ export function buildApprovalEmail(
             <div style="font-size:12px;font-weight:600;color:${C.dim};letter-spacing:0.4px;margin-bottom:16px;">3단계면 첫 녹화가 끝나요</div>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${stepRows}
             </table>
-            <div style="font-size:12px;font-weight:600;color:${C.dim};letter-spacing:0.4px;margin:6px 0 10px 0;">오픈베타 사용 한도</div>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.page};border:1px solid ${C.line};border-radius:12px;">
-              <tr>${limitCells}
-              </tr>
-            </table>
           </td>
         </tr>
         <tr>
@@ -168,7 +145,6 @@ export function buildApprovalEmail(
     '',
     ...steps.map(([title, desc], i) => `${i + 1}. ${title} — ${desc}`),
     '',
-    `오픈베타 한도: 월 ${ctx.monthlyEpisodeLimit}회 회차 생성 · 회차당 최대 ${ctx.maxParticipants}명 · 결과 ${ctx.resultRetentionDays}일 보관`,
     `사용법 문서: ${docsUrl}`,
   ].join('\n');
 
@@ -181,12 +157,7 @@ export async function sendApprovalEmail(
   application: Pick<BetaApplication, 'channelName'> | null,
 ): Promise<MailSendResult> {
   const env = loadEnv();
-  const email = buildApprovalEmail(user, application, {
-    appOrigin: env.appOrigin,
-    monthlyEpisodeLimit: env.beta.monthlyEpisodeLimit,
-    maxParticipants: env.beta.maxParticipants,
-    resultRetentionDays: env.beta.resultRetentionDays,
-  });
+  const email = buildApprovalEmail(user, application, { appOrigin: env.appOrigin });
   if (!env.mail.resendApiKey) {
     console.log('[mail-dev]', JSON.stringify({ to: user.email, subject: email.subject }));
     return { sent: false, reason: 'RESEND_API_KEY가 없어 발송을 건너뛰었습니다' };
