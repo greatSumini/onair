@@ -11,7 +11,12 @@ export type Signal =
   /** 내 업로드 상태. 2초마다 보낸다 */
   | { type: 'upload-status'; state: UploadState; lagSec: number }
   /** 내 실시간 전사 한 줄. final=false는 말하는 중인 임시 문장(같은 사람의 이전 임시 문장을 덮어쓴다). 시각은 녹화 0초 기준 ms */
-  | { type: 'caption'; text: string; startMs: number; final: boolean };
+  | { type: 'caption'; text: string; startMs: number; final: boolean }
+  /** 채팅 한 줄. 회의 중에만 보이고 저장하지 않는다(늦게 들어온 사람은 이전 대화를 못 본다). 시각은 서버 시계 기준 ms */
+  | { type: 'chat'; id: string; text: string; sentAtMs: number };
+
+/** 채팅 한 줄 최대 글자 수 */
+export const MAX_CHAT_LENGTH = 1000;
 
 export function encodeSignal(signal: Signal): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(signal));

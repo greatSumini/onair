@@ -7,13 +7,21 @@ import {
   VideoPresets,
   VideoQuality,
   type LocalTrackPublication,
+  type LocalVideoTrack,
   type Participant,
   type RemoteTrack,
-  type RemoteTrackPublication,
   type TrackPublication,
 } from 'livekit-client';
 import { SIGNAL_TOPIC, decodeSignal, encodeSignal, type Signal } from '@/shared/signals';
 import type { Role } from '@/shared/types';
+import type { BackgroundProcessorWrapper, SwitchBackgroundProcessorOptions } from '@livekit/track-processors';
+
+/** 통화로 내보내는 카메라 배경. 녹화 파일은 언제나 원본(배경 그대로)이다 */
+export type BackgroundMode = 'off' | 'blur' | 'hide';
+
+/** '배경 없애기'에 깔 단색 이미지 */
+const PLAIN_BACKGROUND_IMAGE = '/room/plain-background.png';
+const BLUR_RADIUS = 18;
 
 /**
  * 카메라 simulcast 층: 180p · 540p · 원본(1080p). 기본값(180p · 360p)보다 가운데 층을 올려 미리보기 화질을 지킨다.
@@ -22,12 +30,13 @@ import type { Role } from '@/shared/types';
 const CAM_SIMULCAST_LAYERS = [VideoPresets.h180, VideoPresets.h540];
 
 /**
- * 상대 카메라는 가운데 층(540p, 약 0.8Mbps)으로만 받는다. 원본 층(약 3Mbps)을 받으면 LiveKit 다운로드가
- * 참가자 수의 제곱으로 늘어 무료 한도(월 50GB)를 4인 1시간 녹화 4회 정도에 다 쓴다.
- * 화면 공유는 글자를 읽어야 하므로 원래 화질로 받는다.
+ * 상대 카메라를 받을 층. 둘이서만 화면을 나눠 쓰면 타일이 커서 원본 층(1080p, 약 3Mbps)으로 받고,
+ * 3명 이상이거나 누가 화면을 공유해 타일이 작아지면 가운데 층(540p, 약 0.8Mbps)으로 받는다.
+ * 원본 층을 늘 받으면 LiveKit 다운로드가 참가자 수의 제곱으로 늘어 무료 한도(월 50GB)를 금방 쓴다.
+ * 화면 공유는 글자를 읽어야 하므로 이 함수와 무관하게 원래 화질로 받는다.
  */
-function capRemoteCamera(publication: RemoteTrackPublication): void {
-  if (publication.source === Track.Source.Camera) publication.setVideoQuality(VideoQuality.MEDIUM);
+export function remoteCameraQuality(participantCount: number, someoneSharing: boolean): VideoQuality {
+  return participantCount <= 2 && !someoneSharing ? VideoQuality.HIGH : VideoQuality.MEDIUM;
 }
 
 export interface Peer {
@@ -70,6 +79,11 @@ export interface Call {
    */
   setMicMuted(muted: boolean): Promise<void>;
   setCamOff(off: boolean): Promise<void>;
+  /**
+   * 통화로 내보내는 카메라에만 배경 흐림·없애기를 건다(상대와 내 타일에 보이는 영상). 녹화기는 원본 트랙을 따로 쓰므로 영향이 없다.
+   * 처리 모델은 처음 켤 때 내려받는다. 카메라를 아직 내보내지 않았거나 브라우저가 지원하지 않으면 throw.
+   */
+  setCamBackground(mode: BackgroundMode): Promise<void>;
   /** 모든 참가자에게 신뢰성 있는(reliable) 데이터 메시지로 보낸다. 토픽은 SIGNAL_TOPIC */
   sendSignal(signal: Signal): Promise<void>;
   /** 나를 포함한 현재 참가자. 들어온 순서 */
@@ -132,7 +146,7 @@ function toPeer(participant: Participant, isLocal: boolean): Peer {
  * - 참가자 입장·퇴장, 트랙 구독·해제·mute, 말하는 사람 변화마다 onPeersChange를 부른다.
  * - SIGNAL_TOPIC 데이터 메시지는 decodeSignal로 풀어 onSignal에 넘긴다(풀리지 않으면 버린다).
  * - 끊기면 LiveKit이 재연결하는 동안 'reconnecting', 포기하면 'disconnected'.
- * - adaptiveStream은 끄고 dynacast를 켠다. 상대 카메라는 540p 층으로 받는다(capRemoteCamera).
+ * - adaptiveStream은 끄고 dynacast를 켠다. 상대 카메라 층은 인원·화면 공유에 따라 고른다(remoteCameraQuality).
  */
 export async function connectCall(options: CallOptions): Promise<Call> {
   const room = new Room({
@@ -145,7 +159,21 @@ export async function connectCall(options: CallOptions): Promise<Call> {
     disconnectOnPageLeave: false,
   });
 
-  const emitPeers = () => options.onPeersChange(peers());
+  const emitPeers = () => {
+    applyRemoteCameraQuality();
+    options.onPeersChange(peers());
+  };
+
+  /** 인원·화면 공유가 바뀔 때마다 상대 카메라를 받을 층을 다시 고른다(emitPeers가 부른다) */
+  function applyRemoteCameraQuality(): void {
+    const all: Participant[] = [room.localParticipant, ...room.remoteParticipants.values()];
+    const sharing = all.some((participant) => liveTrack(participant.getTrackPublication(Track.Source.ScreenShare)) !== null);
+    const quality = remoteCameraQuality(all.length, sharing);
+    for (const participant of room.remoteParticipants.values()) {
+      const camera = participant.getTrackPublication(Track.Source.Camera);
+      if (camera?.isSubscribed && camera.videoQuality !== quality) camera.setVideoQuality(quality);
+    }
+  }
 
   function peers(): Peer[] {
     const entries: { participant: Participant; isLocal: boolean }[] = [
@@ -209,8 +237,7 @@ export async function connectCall(options: CallOptions): Promise<Call> {
   room
     .on(RoomEvent.ConnectionStateChanged, (state) => options.onConnectionChange(toCallState(state)))
     .on(RoomEvent.Disconnected, () => cleanup())
-    .on(RoomEvent.TrackSubscribed, (track, publication) => {
-      capRemoteCamera(publication);
+    .on(RoomEvent.TrackSubscribed, (track) => {
       playRemoteAudio(track);
       emitPeers();
     })
@@ -283,6 +310,34 @@ export async function connectCall(options: CallOptions): Promise<Call> {
     emitPeers();
   }
 
+  // 배경 처리기는 카메라 트랙에 붙어 장치를 바꿔도(replaceTrack) 새 트랙으로 이어진다
+  let backgroundProcessor: BackgroundProcessorWrapper | null = null;
+
+  async function setCamBackground(mode: BackgroundMode): Promise<void> {
+    const track = local.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
+    if (!track) throw new Error('카메라를 아직 내보내지 않았습니다.');
+    if (mode === 'off') {
+      if (track.getProcessor()) await track.stopProcessor();
+      backgroundProcessor = null;
+      emitPeers();
+      return;
+    }
+    // 처리 모델(MediaPipe)이 무거워 배경을 켤 때만 불러온다
+    const { BackgroundProcessor, supportsBackgroundProcessors } = await import('@livekit/track-processors');
+    if (!supportsBackgroundProcessors()) throw new Error('이 브라우저는 배경 처리를 지원하지 않습니다.');
+    const options: SwitchBackgroundProcessorOptions =
+      mode === 'blur'
+        ? { mode: 'background-blur', blurRadius: BLUR_RADIUS }
+        : { mode: 'virtual-background', imagePath: PLAIN_BACKGROUND_IMAGE };
+    if (backgroundProcessor && track.getProcessor() === backgroundProcessor) {
+      await backgroundProcessor.switchTo(options);
+    } else {
+      backgroundProcessor = BackgroundProcessor(options);
+      await track.setProcessor(backgroundProcessor);
+    }
+    emitPeers();
+  }
+
   async function unpublishScreen(): Promise<void> {
     for (const source of [Track.Source.ScreenShare, Track.Source.ScreenShareAudio]) {
       const track = local.getTrackPublication(source)?.track;
@@ -308,6 +363,8 @@ export async function connectCall(options: CallOptions): Promise<Call> {
 
     setMicMuted: (muted) => setMuted(Track.Source.Microphone, muted),
     setCamOff: (off) => setMuted(Track.Source.Camera, off),
+
+    setCamBackground,
 
     async sendSignal(signal) {
       // publishData는 SharedArrayBuffer가 아닌 Uint8Array만 받는다

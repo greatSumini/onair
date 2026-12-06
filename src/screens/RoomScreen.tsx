@@ -1,9 +1,10 @@
 'use client';
 // 화면 3 — 녹화실(모두). 16:9 스튜디오 비디오 스테이지 + 타일별 업로드 상태 + 중앙 플로팅 컨트롤 독.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Captions, Loader2, Monitor, Square, Users, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, Captions, Loader2, MessageSquare, Monitor, Square, Users, WifiOff, X } from 'lucide-react';
 import type { Session } from '@/client/session';
 import { CaptionPanel } from '@/components/room/CaptionPanel';
+import { ChatPanel } from '@/components/room/ChatPanel';
 import { ControlDock } from '@/components/room/ControlDock';
 import { DeviceSettingsModal } from '@/components/room/DeviceSettingsModal';
 import { LeaveConfirmModal } from '@/components/room/LeaveConfirmModal';
@@ -36,7 +37,10 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [captionsOpen, setCaptionsOpen] = useState(true);
+  // 오른쪽 패널은 하나만 연다. 자막을 쓰는 회차면 자막이 기본으로 열린다
+  const [sidePanel, setSidePanel] = useState<'captions' | 'chat' | null>('captions');
+  // 채팅 패널을 연 채로 본 메시지 수. 그 뒤로 남이 보낸 것만 안 읽음으로 센다
+  const [seenChat, setSeenChat] = useState(0);
 
   const take = state.activeTake;
   const hasUploadError = state.authExpired || state.failedUploads > 0;
@@ -51,6 +55,10 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [shouldWarnUnload]);
+
+  useEffect(() => {
+    if (sidePanel === 'chat') setSeenChat(state.chat.length);
+  }, [sidePanel, state.chat.length]);
 
   useEffect(() => {
     if (!take) {
@@ -75,7 +83,11 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
   const sharer = state.peers.find((peer) => peer.screenTrack);
   // 전사를 쓰지 않는 회차(키 없음·공개 전)에는 자막 패널을 아예 띄우지 않는다
   const captionsAvailable = state.transcript.status !== 'off' && state.transcript.status !== 'disabled' || state.captions.length > 0;
+  const captionsOpen = sidePanel === 'captions';
   const showCaptions = captionsAvailable && captionsOpen;
+  const chatOpen = sidePanel === 'chat';
+  const unreadChat = chatOpen ? 0 : state.chat.slice(seenChat).filter((m) => !m.mine).length;
+  const togglePanel = (panel: 'captions' | 'chat') => setSidePanel((v) => (v === panel ? null : panel));
   const isHost = state.role === 'host';
   const reminder = useRecordReminder(isHost && !take, state.peers.some((peer) => peer.speaking && !peer.micMuted));
   const started = elapsedMs !== null && elapsedMs >= 0;
@@ -101,11 +113,21 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
             </span>
 
             {captionsAvailable && (
-              <button type="button" data-testid="toggle-captions" aria-pressed={captionsOpen} onClick={() => setCaptionsOpen((v) => !v)} className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${captionsOpen ? 'border-white/[0.14] bg-white/[0.08] text-zinc-100' : 'border-white/[0.07] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'}`}>
+              <button type="button" data-testid="toggle-captions" aria-pressed={captionsOpen} onClick={() => togglePanel('captions')} className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${captionsOpen ? 'border-white/[0.14] bg-white/[0.08] text-zinc-100' : 'border-white/[0.07] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'}`}>
                 <Captions className="h-3.5 w-3.5" />
                 자막
               </button>
             )}
+
+            <button type="button" data-testid="toggle-chat" aria-pressed={chatOpen} onClick={() => togglePanel('chat')} className={`relative inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors ${chatOpen ? 'border-white/[0.14] bg-white/[0.08] text-zinc-100' : 'border-white/[0.07] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'}`}>
+              <MessageSquare className="h-3.5 w-3.5" />
+              채팅
+              {unreadChat > 0 && (
+                <span data-testid="chat-unread" className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold tabular-nums text-[#06150F]">
+                  {unreadChat > 99 ? '99+' : unreadChat}
+                </span>
+              )}
+            </button>
 
             {state.connection !== 'connected' && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/12 px-3 py-1 text-xs font-medium text-amber-300">
@@ -229,7 +251,8 @@ export function RoomScreen({ session, onLeave }: RoomScreenProps): React.ReactNo
           <div className="flex h-full w-full flex-wrap content-center items-center justify-center gap-4">{peerTiles}</div>
         )}
         </div>
-        {showCaptions && <CaptionPanel state={state} onClose={() => setCaptionsOpen(false)} />}
+        {showCaptions && <CaptionPanel state={state} onClose={() => setSidePanel(null)} />}
+        {chatOpen && <ChatPanel session={session} state={state} onClose={() => setSidePanel(null)} />}
         </div>
       </main>
 

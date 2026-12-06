@@ -1,9 +1,9 @@
 // 녹화실의 한 사람분 동작을 묶는 곳: 통화 연결 + 트랙별 녹화기 + 업로드 큐 + 녹화 시작·정지 신호. 화면은 이 객체의 상태만 그린다.
 import { trackIdOf } from '@/shared/keys';
-import { TIMESLICE_MS, type Signal } from '@/shared/signals';
+import { MAX_CHAT_LENGTH, TIMESLICE_MS, type Signal } from '@/shared/signals';
 import type { Episode, Role, Take, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
 import { api, getSavedParticipantToken, saveParticipantToken } from './api';
-import { connectCall, type Call, type CallConnectionState, type Peer } from './call';
+import { connectCall, type BackgroundMode, type Call, type CallConnectionState, type Peer } from './call';
 import { openChunkStore } from './chunk-store';
 import { syncClock, type ServerClock } from './clock';
 import { openCam, openMic, type CheckResult } from './devices';
@@ -50,6 +50,23 @@ export interface SessionState {
   captions: CaptionLine[];
   /** 내 실시간 전사 상태. 'off'는 녹화 중이 아니거나 이 회차에서 쓰지 않음 */
   transcript: { status: TranscriberStatus | 'off'; overflow: boolean };
+  /** 통화로 내보내는 카메라 배경(녹화 파일은 원본). backgroundBusy는 처리 모델을 불러오거나 바꾸는 중 */
+  background: BackgroundMode;
+  backgroundBusy: boolean;
+  /** 이 방문에서 오간 채팅(오래된 것부터, 최대 MAX_CHAT_MESSAGES개). 저장하지 않는다 */
+  chat: ChatMessage[];
+}
+
+export interface ChatMessage {
+  id: string;
+  participantId: string;
+  speaker: string;
+  text: string;
+  /** 서버 시계 기준 보낸 시각 */
+  sentAtMs: number;
+  mine: boolean;
+  /** 내가 보낸 것 중 전송에 실패한 것 */
+  failed?: boolean;
 }
 
 export interface CaptionLine {
@@ -65,6 +82,8 @@ export interface CaptionLine {
 const MAX_CAPTIONS = 300;
 const CAPTION_FLUSH_MS = 2000;
 const PARTIAL_SIGNAL_MS = 300;
+const MAX_CHAT_MESSAGES = 500;
+const BACKGROUND_KEY = 'podcast-room:bg';
 
 export interface Session {
   readonly clock: ServerClock;
@@ -76,6 +95,10 @@ export interface Session {
   /** 회의 중 마이크·카메라 교체. 녹화 중이면 기존 녹화기를 닫고 새 트랙으로 이어서 녹화한다 */
   switchMic(deviceId: string): Promise<void>;
   switchCam(deviceId: string): Promise<void>;
+  /** 통화로 내보내는 카메라 배경을 바꾸고 다음 입장 때도 쓰도록 기억한다. 실패하면 'off'로 돌리고 notice를 띄운다 */
+  setBackground(mode: BackgroundMode): Promise<void>;
+  /** 채팅을 보낸다. 앞뒤 공백을 지우고 MAX_CHAT_LENGTH자로 자른다. 비었으면 무시한다 */
+  sendChat(text: string): Promise<void>;
   /** 진행자만 */
   startTake(): Promise<void>;
   stopTake(): Promise<void>;
@@ -207,6 +230,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     notice: null,
     captions: [],
     transcript: { status: 'off', overflow: false },
+    background: 'off',
+    backgroundBusy: false,
+    chat: [],
   };
 
   set = (patch: Partial<SessionState>): void => {
@@ -477,10 +503,19 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       if (typeof signal.text === 'string' && Number.isFinite(signal.startMs)) {
         onCaption(fromId, signal.text.slice(0, 2000), signal.startMs, signal.final === true);
       }
+    } else if (signal.type === 'chat') {
+      if (typeof signal.id !== 'string' || typeof signal.text !== 'string' || !Number.isFinite(signal.sentAtMs)) return;
+      const text = signal.text.trim().slice(0, MAX_CHAT_LENGTH);
+      if (!text || state.chat.some((m) => m.id === signal.id)) return;
+      appendChat({ id: signal.id.slice(0, 100), participantId: fromId, speaker: speakerName(fromId), text, sentAtMs: signal.sentAtMs, mine: false });
     } else if (signal.type === 'upload-status') {
       board.report(fromId, { state: signal.state, lagSec: signal.lagSec });
       set({ peerUpload: refreshPeerUpload() });
     }
+  }
+
+  function appendChat(message: ChatMessage): void {
+    set({ chat: [...state.chat, message].slice(-MAX_CHAT_MESSAGES) });
   }
 
   let knownPeerIds = new Set<string>();
@@ -524,6 +559,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
         t.dispatchEvent(new Event('ended'));
         return { readyState: t.readyState, deviceId };
       },
+      camState: () => ({ readyState: camTrack.readyState, enabled: camTrack.enabled, height: camTrack.getSettings().height ?? null }),
     };
     window.__podroomTest = testHook;
   }
@@ -566,6 +602,34 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       // 다음 주기에 다시 본다
     }
   }, RECONCILE_INTERVAL_MS);
+
+  // ── 배경 ──────────────────────────────────────────────────
+
+  // 처리기 교체가 겹치지 않게 차례로 건다
+  let backgroundQueue: Promise<void> = Promise.resolve();
+
+  function setBackground(mode: BackgroundMode): Promise<void> {
+    const run = async () => {
+      if (left) return;
+      set({ background: mode, backgroundBusy: true });
+      try {
+        await call.setCamBackground(mode);
+        if (hasBrowserStorage()) localStorage.setItem(BACKGROUND_KEY, mode);
+      } catch (error) {
+        await call.setCamBackground('off').catch(() => undefined);
+        if (hasBrowserStorage()) localStorage.setItem(BACKGROUND_KEY, 'off');
+        set({ background: 'off', notice: `배경을 바꾸지 못했습니다: ${errorText(error)}` });
+      } finally {
+        set({ backgroundBusy: false });
+      }
+    };
+    backgroundQueue = backgroundQueue.then(run, run);
+    return backgroundQueue;
+  }
+
+  // 지난번에 고른 배경을 다시 건다(입장을 막지 않게 기다리지 않는다)
+  const savedBackground = hasBrowserStorage() ? localStorage.getItem(BACKGROUND_KEY) : null;
+  if (savedBackground === 'blur' || savedBackground === 'hide') void setBackground(savedBackground);
 
   // ── 화면 공유 ─────────────────────────────────────────────
 
@@ -714,6 +778,19 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     toggleShare: () => (screen ? stopShare() : startShare()),
     switchMic: (deviceId) => switchDevice('mic', deviceId),
     switchCam: (deviceId) => switchDevice('cam', deviceId),
+    setBackground,
+    async sendChat(raw) {
+      const text = raw.trim().slice(0, MAX_CHAT_LENGTH);
+      if (!text || left) return;
+      const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${participantId}-${Date.now()}`;
+      const sentAtMs = Math.round(clock.now());
+      appendChat({ id, participantId, speaker: speakerName(participantId), text, sentAtMs, mine: true });
+      try {
+        await call.sendSignal({ type: 'chat', id, text, sentAtMs });
+      } catch {
+        set({ chat: state.chat.map((m) => (m.id === id ? { ...m, failed: true } : m)) });
+      }
+    },
     async startTake() {
       try {
         const { take, episode } = await api.take(episodeId, { token: token || undefined, action: 'start' });

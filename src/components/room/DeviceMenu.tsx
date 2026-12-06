@@ -7,7 +7,14 @@ import {
   onDeviceChange,
   type DeviceOption,
 } from "@/client/devices";
+import type { BackgroundMode } from "@/client/call";
 import type { Session, SessionState } from "@/client/session";
+
+const BACKGROUND_OPTIONS: { mode: BackgroundMode; label: string }[] = [
+  { mode: "off", label: "배경 그대로" },
+  { mode: "blur", label: "배경 흐림" },
+  { mode: "hide", label: "배경 없애기" },
+];
 
 export interface DeviceMenuProps {
   kind: "mic" | "cam";
@@ -169,6 +176,40 @@ export function DeviceMenu({
                 </button>
               );
             })
+          )}
+          {kind === "cam" && (
+            <>
+              <div className="my-1 h-px bg-white/[0.07]" />
+              <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-zinc-500">
+                배경 · 통화 화면에만, 녹화는 원본
+              </div>
+              {BACKGROUND_OPTIONS.map((option) => {
+                const selected = state.background === option.mode;
+                return (
+                  <button
+                    key={option.mode}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    data-testid={`bg-${option.mode}`}
+                    disabled={state.backgroundBusy}
+                    onClick={() => void session.setBackground(option.mode)}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-200 transition-colors hover:bg-white/[0.07] disabled:cursor-wait"
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                      {selected && state.backgroundBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+                      ) : selected ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : null}
+                    </span>
+                    <span className={selected ? "text-white" : ""}>
+                      {option.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </>
           )}
           {error && (
             <p className="px-2.5 py-1.5 text-xs leading-relaxed text-red-300">

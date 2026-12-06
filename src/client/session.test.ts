@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Episode, JoinResponse, UploadSnapshot } from '@/shared/types';
-import type { Call } from './call';
+import type { Signal } from '@/shared/signals';
+import type { Call, CallOptions } from './call';
 import type { ChunkStore, OpenChunkStoreOptions } from './chunk-store';
 import type { ServerClock } from './clock';
 import { startSession, type SessionDeps } from './session';
@@ -103,6 +104,7 @@ function makeFakeCall(overrides?: Partial<Call>): { call: Call; disconnected: ()
     async unpublishScreen() {},
     async setMicMuted() {},
     async setCamOff() {},
+    async setCamBackground() {},
     async sendSignal() {},
     peers: () => [],
     async disconnect() {
@@ -374,6 +376,77 @@ describe('startSession', () => {
       assert.equal(session.getState().authExpired, true);
       assert.equal(notified, 2);
       unsubscribe();
+    } finally {
+      await session.leave();
+    }
+  });
+
+  it('채팅: 보낸 말은 내 목록에 붙고 신호로 나가며, 받은 말은 이름을 붙여 쌓고 같은 id는 한 번만 넣는다', async () => {
+    const sent: Signal[] = [];
+    let onSignal: CallOptions['onSignal'] | undefined;
+    const { call } = makeFakeCall({
+      async sendSignal(signal) {
+        sent.push(signal);
+      },
+      peers: () => [
+        { id: 'p-host', displayName: '진행자', isLocal: true, speaking: false, camTrack: null, screenTrack: null, micMuted: false },
+        { id: 'p-guest', displayName: '게스트', isLocal: false, speaking: false, camTrack: null, screenTrack: null, micMuted: false },
+      ],
+    });
+    const session = await startSession({
+      episodeId: 'ep-test',
+      token: '',
+      check: { displayName: '진행자', mic: makeFakeTrack('audio', 'mic-1'), cam: makeFakeTrack('video', 'cam-1') },
+      deps: baseDeps({
+        connectCall: async (opts) => {
+          onSignal = opts.onSignal;
+          return call;
+        },
+      }),
+    });
+
+    try {
+      await session.sendChat('   ');
+      assert.equal(session.getState().chat.length, 0, '빈 말은 보내지 않는다');
+
+      await session.sendChat('  안녕하세요  ');
+      const chatSignals = sent.filter((s) => s.type === 'chat');
+      assert.equal(chatSignals.length, 1);
+      assert.equal(chatSignals[0].type === 'chat' && chatSignals[0].text, '안녕하세요');
+      assert.deepEqual(
+        session.getState().chat.map((m) => [m.text, m.mine]),
+        [['안녕하세요', true]],
+      );
+
+      assert.ok(onSignal);
+      const incoming: Signal = { type: 'chat', id: 'm-1', text: 'x'.repeat(1500), sentAtMs: Date.now() };
+      onSignal(incoming, 'p-guest', 'guest');
+      onSignal(incoming, 'p-guest', 'guest');
+      const chat = session.getState().chat;
+      assert.equal(chat.length, 2, '같은 id는 한 번만 넣는다');
+      assert.equal(chat[1].speaker, '게스트');
+      assert.equal(chat[1].mine, false);
+      assert.equal(chat[1].text.length, 1000, '1000자로 자른다');
+    } finally {
+      await session.leave();
+    }
+  });
+
+  it('채팅 전송이 실패하면 그 말에 failed를 표시한다', async () => {
+    const { call } = makeFakeCall({
+      async sendSignal(signal) {
+        if (signal.type === 'chat') throw new Error('끊김');
+      },
+    });
+    const session = await startSession({
+      episodeId: 'ep-test',
+      token: '',
+      check: { displayName: '진행자', mic: makeFakeTrack('audio', 'mic-1'), cam: makeFakeTrack('video', 'cam-1') },
+      deps: baseDeps({ connectCall: async () => call }),
+    });
+    try {
+      await session.sendChat('안 갈 말');
+      assert.equal(session.getState().chat[0].failed, true);
     } finally {
       await session.leave();
     }
