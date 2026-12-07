@@ -178,7 +178,9 @@ export default function PrivacyPage() {
                   <code className="font-mono text-zinc-300">mic.wav</code>,{' '}
                   <code className="font-mono text-zinc-300">cam.mp4</code>,{' '}
                   <code className="font-mono text-zinc-300">screen-*.mp4</code>,{' '}
-                  <code className="font-mono text-zinc-300">manifest.json</code>).
+                  <code className="font-mono text-zinc-300">manifest.json</code>), 녹화 중 배경 흐림·없애기를 켠 참가자의 카메라
+                  영상에서 배경만 처리한 사본(<code className="font-mono text-zinc-300">cam-blur.mp4</code>,{' '}
+                  <code className="font-mono text-zinc-300">cam-nobg.mp4</code>). 배경 처리는 외부로 보내지 않고 OnAir의 미디어 워커 안에서 합니다.
                 </p>
               </li>
               <li id="transcription" className="scroll-mt-20 rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-4">
