@@ -167,6 +167,7 @@ async function main(): Promise<void> {
     });
     assert.equal(created.status(), 200, await created.text());
     const { episode, hostPath, guestUrl } = (await created.json()) as { episode: { id: string }; hostPath: string; guestUrl: string };
+    console.log(`회차 ${episode.id}`);
     const guestPath = guestUrl.replace(/^https?:\/\/[^/]+/, baseUrl);
 
     await enter(host, `${baseUrl}${hostPath}`, '진행자');
@@ -238,12 +239,15 @@ async function main(): Promise<void> {
     // 녹화된 진행자 카메라 메타: 1080p, 조각이 끊기지 않고 이어졌는지
     const metas = await findFiles(values['storage-dir'] as string, (p) => p.includes(episode.id) && /\/cam[^/]*\/meta\.json$/.test(p));
     console.log('  카메라 메타 파일', metas.map((m) => m.replace(values['storage-dir'] as string, '')));
-    const parsed = await Promise.all(metas.map(async (m) => JSON.parse(await readFile(m, 'utf8')) as { participantId: string; width: number; height: number; chunkCount: number; startedAtMs: number; endedAtMs: number }));
+    const parsed = await Promise.all(metas.map(async (m) => JSON.parse(await readFile(m, 'utf8')) as { participantId: string; width: number; height: number; chunkCount: number; startedAtMs: number; endedAtMs: number; background?: string }));
     for (const meta of parsed) {
-      console.log(`  녹화 카메라 ${meta.participantId}: ${meta.width}x${meta.height}, 조각 ${meta.chunkCount}개, ${((meta.endedAtMs - meta.startedAtMs) / 1000).toFixed(1)}초`);
+      console.log(`  녹화 카메라 ${meta.participantId}: ${meta.width}x${meta.height}, 조각 ${meta.chunkCount}개, ${((meta.endedAtMs - meta.startedAtMs) / 1000).toFixed(1)}초, 배경 ${meta.background ?? '안 씀'}`);
     }
     assert.ok(parsed.length >= 1, '카메라 녹화 메타가 있어야 한다');
     assert.ok(parsed.every((m) => m.height === 1080), '녹화 카메라는 모두 1080p');
+    // 진행자는 흐림 → 없애기 → 끔 순서로 바꿨다. 합치기가 마지막으로 켠 '없애기'로 사본을 만들도록 meta에 남아야 한다
+    assert.equal(parsed.find((m) => m.participantId.startsWith('h_'))?.background, 'hide');
+    assert.equal(parsed.find((m) => m.participantId.startsWith('g_'))?.background, undefined);
     }
     console.log(`\n스크린샷: ${out}`);
   } finally {

@@ -1,7 +1,7 @@
 // 녹화실의 한 사람분 동작을 묶는 곳: 통화 연결 + 트랙별 녹화기 + 업로드 큐 + 녹화 시작·정지 신호. 화면은 이 객체의 상태만 그린다.
 import { trackIdOf } from '@/shared/keys';
 import { MAX_CHAT_LENGTH, TIMESLICE_MS, type Signal } from '@/shared/signals';
-import type { Episode, Role, Take, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
+import type { Episode, Role, Take, TrackBackground, TrackId, TrackKind, TrackMeta, UploadSnapshot } from '@/shared/types';
 import { api, getSavedParticipantToken, saveParticipantToken } from './api';
 import { connectCall, type BackgroundMode, type Call, type CallConnectionState, type Peer } from './call';
 import { openChunkStore } from './chunk-store';
@@ -129,6 +129,8 @@ interface RunningRecorder {
   /** 시작 때 올린 meta. 종료 때 endedAtMs·chunkCount를 채워 다시 올린다 */
   meta: TrackMeta | null;
   started: Promise<void>;
+  /** 카메라: 이 녹화기가 도는 동안 마지막으로 켠 배경 처리. 종료 meta에 적어 합치기가 사본을 만들게 한다 */
+  background?: TrackBackground;
 }
 
 const STATUS_INTERVAL_MS = 2000;
@@ -307,6 +309,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
                       ...current.meta,
                       endedAtMs: Math.round(stopInfo.endedAtMs),
                       chunkCount: stopInfo.chunkCount,
+                      ...(current.background ? { background: current.background } : {}),
                     });
                   }
                 } catch (error) {
@@ -317,7 +320,13 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
             }
           : undefined,
     });
-    running = { recorder, takeId: take.id, meta: null, started: Promise.resolve() };
+    running = {
+      recorder,
+      takeId: take.id,
+      meta: null,
+      started: Promise.resolve(),
+      background: kind === 'cam' && state.background !== 'off' ? state.background : undefined,
+    };
     const current = running;
     current.started = recorder
       .start()
@@ -336,6 +345,7 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
           hasAudio: info.hasAudio,
           width: info.width,
           height: info.height,
+          ...(current.background ? { background: current.background } : {}),
         };
         return putMeta(current.meta);
       })
@@ -353,7 +363,14 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
     await running.started;
     try {
       const info = await running.recorder.stop();
-      if (running.meta) await putMeta({ ...running.meta, endedAtMs: Math.round(info.endedAtMs), chunkCount: info.chunkCount });
+      if (running.meta) {
+        await putMeta({
+          ...running.meta,
+          endedAtMs: Math.round(info.endedAtMs),
+          chunkCount: info.chunkCount,
+          ...(running.background ? { background: running.background } : {}),
+        });
+      }
     } catch (error) {
       set({ notice: `녹화 종료 오류(${kind}): ${errorText(error)}` });
     }
@@ -615,6 +632,9 @@ export async function startSession(options: StartSessionOptions): Promise<Sessio
       try {
         await call.setCamBackground(mode);
         if (hasBrowserStorage()) localStorage.setItem(BACKGROUND_KEY, mode);
+        // 녹화 중에 켰으면 합치기가 이 처리로 사본을 만들도록 표시해 둔다(끈 것은 지우지 않는다 — 원본은 늘 있다)
+        const camRecorder = recorders.get('cam');
+        if (camRecorder && mode !== 'off') camRecorder.background = mode;
       } catch (error) {
         await call.setCamBackground('off').catch(() => undefined);
         if (hasBrowserStorage()) localStorage.setItem(BACKGROUND_KEY, 'off');

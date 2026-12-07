@@ -90,3 +90,15 @@ describe('runProcess stall timeout · hard timeout · AbortSignal 제어', () =>
     );
   });
 });
+
+describe('cameraBackgroundMode', () => {
+  it('배경 처리를 켠 트랙이 없으면 null, 있으면 가장 늦게 시작한 트랙의 처리', async () => {
+    const { cameraBackgroundMode } = await import('./background');
+    assert.equal(cameraBackgroundMode([{ startedAtMs: 1 }, { startedAtMs: 2 }]), null);
+    assert.equal(cameraBackgroundMode([{ startedAtMs: 1, background: 'blur' }, { startedAtMs: 2 }]), 'blur');
+    assert.equal(
+      cameraBackgroundMode([{ startedAtMs: 5, background: 'hide' }, { startedAtMs: 2, background: 'blur' }]),
+      'hide',
+    );
+  });
+});

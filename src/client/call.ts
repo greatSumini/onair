@@ -13,11 +13,11 @@ import {
   type TrackPublication,
 } from 'livekit-client';
 import { SIGNAL_TOPIC, decodeSignal, encodeSignal, type Signal } from '@/shared/signals';
-import type { Role } from '@/shared/types';
+import type { Role, TrackBackground } from '@/shared/types';
 import type { BackgroundProcessorWrapper, SwitchBackgroundProcessorOptions } from '@livekit/track-processors';
 
-/** 통화로 내보내는 카메라 배경. 녹화 파일은 언제나 원본(배경 그대로)이다 */
-export type BackgroundMode = 'off' | 'blur' | 'hide';
+/** 통화로 내보내는 카메라 배경. 녹화 원본은 언제나 배경 그대로이고, 합치기가 배경 처리 사본을 따로 만든다 */
+export type BackgroundMode = 'off' | TrackBackground;
 
 /** '배경 없애기'에 깔 단색 이미지 */
 const PLAIN_BACKGROUND_IMAGE = '/room/plain-background.png';

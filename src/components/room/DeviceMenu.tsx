@@ -181,7 +181,7 @@ export function DeviceMenu({
             <>
               <div className="my-1 h-px bg-white/[0.07]" />
               <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-zinc-500">
-                배경 · 통화 화면에만, 녹화는 원본
+                배경 · 결과 폴더에 원본과 처리본 둘 다
               </div>
               {BACKGROUND_OPTIONS.map((option) => {
                 const selected = state.background === option.mode;

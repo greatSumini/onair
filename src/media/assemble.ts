@@ -1,11 +1,12 @@
-// 받은 조각을 ffmpeg로 편집용 파일로 만든다: 사람별 mic.wav · cam.mp4 · screen-NN.mp4. 마이크·카메라는 take 0초에 맞춘다.
+// 받은 조각을 ffmpeg로 편집용 파일로 만든다: 사람별 mic.wav · cam.mp4 · screen-NN.mp4 (+ 녹화 중 배경 처리를 켠 사람은 cam-blur.mp4 · cam-nobg.mp4). 마이크·카메라는 take 0초에 맞춘다.
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { ManifestFile, TrackKind } from '@/shared/types';
+import type { ManifestFile, TrackBackground, TrackKind } from '@/shared/types';
+import { BACKGROUND_FILE, BACKGROUND_LABEL, cameraBackgroundMode, ensureMatteTool } from './background';
 import type { PulledTake, PulledTrack } from './pull';
 
 export interface AssembledFile extends ManifestFile {
@@ -27,6 +28,8 @@ export interface RunProcessOptions {
   signal?: AbortSignal;
   stallTimeoutMs?: number;
   hardTimeoutMs?: number;
+  /** stdout으로 나온 글자를 그대로 넘긴다(진행률 읽기용) */
+  onStdout?: (text: string) => void;
 }
 
 export const DEFAULT_STALL_TIMEOUT_MS = 3 * 60_000;
@@ -139,8 +142,9 @@ export function runProcess(cmd: string, args: string[], options?: RunProcessOpti
     }
     armStallTimer();
 
-    child.stdout.on('data', () => {
+    child.stdout.on('data', (data: Buffer) => {
       armStallTimer();
+      options?.onStdout?.(data.toString());
     });
     child.stderr.on('data', (data: Buffer) => {
       tail = (tail + data.toString()).slice(-4000);
@@ -489,6 +493,8 @@ function trackWarnings(track: PulledTrack): string[] {
  *   - 트랙이 0초보다 먼저 시작했으면(음수) 그만큼 앞을 잘라낸다.
  * cam → {folder}/cam.mp4 (H.264, 고정 30fps, 소리 없음, h264_videotoolbox · 품질은 원본 비트레이트의 약 1.5배)
  *   - mic과 같은 규칙으로 0초 맞춤. 앞·사이·뒤 빈 구간은 검은 화면. 여러 트랙이면 순서대로 이어 한 파일로.
+ *   - 녹화 중 통화 카메라에 배경 처리를 켠 트랙이 있으면(meta.background) cam.mp4를 그 처리로 바꾼 사본
+ *     {folder}/cam-blur.mp4 · cam-nobg.mp4를 하나 더 만든다(macOS Vision, 가장 늦게 켠 처리를 파일 전체에). 못 만들면 원본만 낸다.
  * screen → {folder}/screen-NN.mp4 (H.264, 고정 30fps, 소리가 있으면 AAC로 포함) — 트랙마다 파일 하나, 0초 맞춤 없이 공유 구간만.
  *   - startOffsetMs = startedAtMs − take.startAtMs. NN은 그 사람의 화면 공유를 시작 시각 순으로 01부터.
  *
@@ -550,8 +556,17 @@ export async function assembleTake(pulled: PulledTake, options: AssembleOptions)
     }
     const cam = byKind.get('cam');
     if (cam) {
-      const file = await buildCam(cam, takeLengthMs, join(options.outDir, folder, 'cam.mp4'), log, name, signal);
-      if (file) results.push({ ...file, participantId: participant.id, path: `${folder}/cam.mp4` });
+      const camFile = join(options.outDir, folder, 'cam.mp4');
+      const file = await buildCam(cam, takeLengthMs, camFile, log, name, signal);
+      if (file) {
+        results.push({ ...file, participantId: participant.id, path: `${folder}/cam.mp4` });
+        // 녹화 중 배경 흐림·없애기를 켰던 사람은 원본 옆에 배경 처리 사본을 하나 더 둔다
+        const mode = cameraBackgroundMode(cam.map((s) => s.track.meta));
+        if (mode) {
+          const copy = await buildBackgroundCopy(camFile, mode, join(options.outDir, folder, BACKGROUND_FILE[mode]), file, log, name, signal);
+          if (copy) results.push({ ...copy, participantId: participant.id, path: `${folder}/${BACKGROUND_FILE[mode]}` });
+        }
+      }
     }
     const screens = byKind.get('screen') ?? [];
     let nn = 0;
@@ -765,6 +780,49 @@ async function buildCam(
     warnings,
     sourceTrackIds: usable.map((s) => s.track.meta.trackId),
   };
+}
+
+/**
+ * cam.mp4에서 사람만 남기고 배경을 흐리거나 단색으로 바꾼 사본을 만든다(macOS Vision, M4 Pro 1080p 기준 약 0.55배속).
+ * 도구를 못 쓰거나 실패하면 원본만 두고 null — 사본 때문에 합치기 전체를 실패시키지 않는다. 중단(signal)은 그대로 던진다.
+ */
+async function buildBackgroundCopy(
+  camFile: string,
+  mode: TrackBackground,
+  out: string,
+  cam: Built,
+  log: (line: string) => void,
+  name: string,
+  signal?: AbortSignal,
+): Promise<Built | null> {
+  const tool = await ensureMatteTool(log);
+  if (!tool) return null;
+  const { size } = await stat(camFile);
+  const bitrate = bitrateOf(size, cam.durationMs) / 1.5; // 원본 cam.mp4와 같은 비트레이트
+  log(`${name}: ${BACKGROUND_FILE[mode]} 만드는 중 (녹화 중 쓴 ${BACKGROUND_LABEL[mode]}, ${fmtTime(cam.durationMs)})`);
+  let lastPercent = 0;
+  try {
+    await runProcess(tool, [camFile, out, mode, String(Math.round(bitrate))], {
+      signal,
+      // 1시간 영상에 30분 넘게 걸린다. 영상 길이의 1.5배 + 여유
+      hardTimeoutMs: Math.max(DEFAULT_HARD_TIMEOUT_MS, cam.durationMs * 1.5 + 10 * 60_000),
+      onStdout: (text) => {
+        const m = /progress (\d+) (\d+)\s*$/.exec(text.trim());
+        if (!m || Number(m[2]) === 0) return;
+        const percent = Math.floor((Number(m[1]) / Number(m[2])) * 10) * 10;
+        if (percent > lastPercent && percent < 100) {
+          lastPercent = percent;
+          log(`${name}: ${BACKGROUND_LABEL[mode]} 사본 ${percent}%`);
+        }
+      },
+    });
+  } catch (error) {
+    throwIfAborted(signal, 'background');
+    await rm(out, { force: true });
+    log(`${name}: 배경 처리 사본을 만들지 못했습니다(원본 cam.mp4는 그대로): ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+  return { ...cam, durationMs: await probeDurationMs(out, signal), background: mode };
 }
 
 async function buildScreen(source: Source, out: string, signal?: AbortSignal): Promise<void> {

@@ -34,6 +34,9 @@ export interface ParticipantInfo {
 }
 
 /** 트랙 하나(녹화기 한 번 실행분)의 설명. 녹화 시작 때 chunkCount=null로 올리고, 정상 종료 때 다시 올린다. */
+/** 녹화 중 통화 카메라에 건 배경 처리. 녹화 원본에는 걸리지 않고, 합치기가 이 값으로 배경 처리 사본을 따로 만든다 */
+export type TrackBackground = 'blur' | 'hide';
+
 export interface TrackMeta {
   episodeId: string;
   takeId: string;
@@ -51,6 +54,8 @@ export interface TrackMeta {
   hasAudio: boolean;
   width: number | null;
   height: number | null;
+  /** 카메라 트랙: 녹화하는 동안 마지막으로 켠 배경 처리. 한 번도 안 켰으면 없다 */
+  background?: TrackBackground;
 }
 
 export interface LinkClaims {
@@ -561,6 +566,8 @@ export interface ManifestFile {
   /** 빠진 조각 번호·끊긴 구간 등. 문제 없으면 빈 배열 */
   warnings: string[];
   sourceTrackIds: TrackId[];
+  /** 배경 처리 사본(cam-blur.mp4 · cam-nobg.mp4)이면 그 처리. 원본 파일에는 없다 */
+  background?: TrackBackground;
 }
 export interface ManifestParticipant {
   id: string;
