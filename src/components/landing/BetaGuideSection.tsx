@@ -8,7 +8,7 @@ import { MotionReveal } from './primitives/MotionReveal';
 import { StudioCard } from './primitives/StudioCard';
 
 const BETA_SPECS = [
-  { icon: Monitor, label: '지원 환경', value: 'Chrome 데스크톱' },
+  { icon: Monitor, label: '지원 환경', value: 'PC 브라우저(Chrome·Edge·웨일·Safari·Firefox)' },
   { icon: Users, label: '최대 인원', value: '회차당 최대 4명' },
   { icon: Clock, label: '파일 보관', value: '원본 7일 · 결과 폴더 14일' },
   { icon: Mail, label: '문의', value: 'support@onair.so', href: 'mailto:support@onair.so' },

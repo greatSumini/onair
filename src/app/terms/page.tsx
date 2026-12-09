@@ -38,7 +38,7 @@ export default function TermsPage() {
         <header className="border-b border-white/[0.08] pb-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#141418] px-3 py-1 font-mono text-[11px] text-zinc-300">
             <Scale className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-            <span>v1.1 · 시행일 2026-12-03</span>
+            <span>v1.2 · 시행일 2026-12-09</span>
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">이용약관</h1>
           <p className="mt-3 text-sm leading-relaxed text-zinc-400 break-keep">
@@ -56,11 +56,11 @@ export default function TermsPage() {
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">문서 버전</dt>
-                <dd className="mt-1 font-mono text-zinc-100">v1.1</dd>
+                <dd className="mt-1 font-mono text-zinc-100">v1.2</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">시행일</dt>
-                <dd className="mt-1 font-mono text-zinc-100">2026-12-03</dd>
+                <dd className="mt-1 font-mono text-zinc-100">2026-12-09</dd>
               </div>
               <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0E] p-3.5">
                 <dt className="text-xs text-zinc-500">운영 형태</dt>
@@ -86,8 +86,8 @@ export default function TermsPage() {
                 (진행자 포함) 한도 내에서 회차를 운영할 수 있습니다.
               </li>
               <li>
-                <strong className="font-medium text-zinc-100">지원 환경 및 자동 보관 만료:</strong> 서비스는 Chrome
-                데스크톱 브라우저를 기준으로 제공되며, 업로드된 원본 조각(최대 7일)과 완성본(최대 14일)은 보관 기간이
+                <strong className="font-medium text-zinc-100">지원 환경 및 자동 보관 만료:</strong> 서비스는 컴퓨터의 Chrome·Edge·웨일·Safari·Firefox
+                브라우저를 기준으로 제공되며, 업로드된 원본 조각(최대 7일)과 완성본(최대 14일)은 보관 기간이
                 지나면 자동으로 영구 삭제됩니다.
               </li>
               <li>

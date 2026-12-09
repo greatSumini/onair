@@ -112,7 +112,7 @@ export function FeatureBentoSection() {
                 게스트에게 설치도, 따로 녹음도 부탁하지 마세요
               </h3>
               <p className="mt-1.5 text-sm text-zinc-400 break-keep">
-                카톡이나 메일로 링크 하나만 보내면 Chrome에서 바로 입장합니다. 바쁜 게스트에게 번거로운 세팅을 안내할 필요가 없습니다.
+                카톡이나 메일로 링크 하나만 보내면 PC 브라우저에서 바로 입장합니다. 바쁜 게스트에게 번거로운 세팅을 안내할 필요가 없습니다.
               </p>
             </div>
 

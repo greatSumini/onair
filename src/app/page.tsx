@@ -14,7 +14,7 @@ const JSON_LD = {
   url: SITE_URL,
   description: PUBLIC_PAGES['/'].description,
   applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web (Chrome)',
+  operatingSystem: 'Web (Chrome, Edge, Whale, Safari, Firefox)',
   inLanguage: 'ko',
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'KRW' },
 };
