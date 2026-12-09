@@ -12,16 +12,6 @@ export interface CheckResult {
   cam: MediaStreamTrack;
 }
 
-/** UA에 Chrome이 있고 Edge·Opera·삼성 브라우저가 아니며 모바일이 아니면 true */
-export function isDesktopChrome(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent;
-  if (!/Chrome\//.test(ua)) return false;
-  if (/Edg\/|OPR\/|SamsungBrowser\//.test(ua)) return false;
-  if (/Mobi|Android/.test(ua)) return false;
-  return true;
-}
-
 /** getUserMedia 오류를 사람이 읽을 한국어 메시지로 바꾼다. name은 원래 값을 유지해 호출한 쪽이 구분할 수 있게 한다 */
 function toKoreanError(error: unknown, what: string): Error {
   const name = error instanceof DOMException || error instanceof Error ? error.name : '';
@@ -59,7 +49,7 @@ const isPermissionError = (error: unknown) =>
  */
 export async function listDevices(): Promise<{ mics: DeviceOption[]; cams: DeviceOption[] }> {
   if (!navigator.mediaDevices?.enumerateDevices) {
-    throw new Error('이 브라우저에서는 마이크·카메라를 쓸 수 없습니다. 데스크톱 Chrome으로 열어 주세요.');
+    throw new Error('이 브라우저에서는 마이크·카메라를 쓸 수 없습니다. 컴퓨터의 Chrome·Edge·웨일·Safari로 열어 주세요.');
   }
 
   let devices = await navigator.mediaDevices.enumerateDevices();

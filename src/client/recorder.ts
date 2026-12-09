@@ -64,7 +64,7 @@ export function pickMimeType(kind: TrackKind, hasAudio: boolean): string {
   const candidates = kind === 'mic' ? MIC_CANDIDATES : hasAudio ? VIDEO_AUDIO_CANDIDATES : VIDEO_CANDIDATES;
   const supported =
     typeof MediaRecorder !== 'undefined' ? candidates.find((mime) => MediaRecorder.isTypeSupported(mime)) : undefined;
-  if (!supported) throw new Error('이 브라우저는 녹화 형식을 지원하지 않습니다. 데스크톱 Chrome으로 열어 주세요.');
+  if (!supported) throw new Error('이 브라우저는 녹화 형식을 지원하지 않습니다. 컴퓨터의 Chrome·Edge·웨일·Safari로 열어 주세요.');
   return supported;
 }
 

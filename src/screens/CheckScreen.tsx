@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Headphones,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { CheckResult } from '@/client/devices';
 import { useMediaDevices } from '@/client/use-media-devices';
+import { BrowserGate } from '@/components/check/BrowserGate';
 import { DiskSpace } from '@/components/check/DiskSpace';
 import { LevelMeter } from '@/components/check/LevelMeter';
 import { MicTest } from '@/components/check/MicTest';
@@ -35,7 +35,7 @@ const NAME_MAX = 40;
 
 export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): React.ReactNode {
   const {
-    chrome,
+    support,
     mics,
     cams,
     micId,
@@ -55,10 +55,12 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
 
   const [name, setName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
-  const videoRef = useTrackVideo(cam, chrome === true);
+  const videoRef = useTrackVideo(cam, support?.kind === 'supported');
 
   useEffect(() => {
-    setName(localStorage.getItem(NAME_KEY) ?? '');
+    // 화면이 늦게 준비되는 브라우저(Safari 등)에서 먼저 입력한 이름을 빈 값으로 덮어쓰지 않는다
+    const saved = localStorage.getItem(NAME_KEY) ?? '';
+    setName((prev) => prev || saved);
   }, []);
 
   const changeName = (value: string) => {
@@ -69,7 +71,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
 
   const trimmed = name.trim();
   const nameOk = trimmed.length >= 1 && trimmed.length <= NAME_MAX;
-  const canEnter = chrome === true && nameOk && devicesReady;
+  const canEnter = support?.kind === 'supported' && nameOk && devicesReady;
 
   const enter = () => {
     if (!canEnter) return;
@@ -80,7 +82,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
 
   const top = <TopBar title={episodeName} subtitle="입장 전 점검" role={role} />;
 
-  if (chrome === null) {
+  if (support === null) {
     return (
       <div className="flex min-h-screen flex-col">
         {top}
@@ -88,33 +90,11 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
     );
   }
 
-  if (!chrome) {
+  if (support.kind !== 'supported') {
     return (
       <div className="flex min-h-screen flex-col">
         {top}
-        <main className="flex flex-1 items-center justify-center px-6 py-12">
-          <div className="w-full max-w-[460px] rounded-2xl border border-white/[0.08] bg-[#111114] p-7 shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/25 bg-red-500/12 text-red-400">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <h1 className="text-base font-semibold tracking-tight text-zinc-100">Chrome에서 열어 주세요</h1>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                  이 녹화실은 컴퓨터용 Google Chrome에서만 로컬 원본 녹화가 안정적으로 동작합니다. 현재 주소를 복사해 Chrome에서 다시 열어 주세요.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              data-testid="enter-room"
-              disabled
-              className="mt-6 flex h-11 w-full items-center justify-center rounded-xl bg-[#F4F4F6] text-sm font-semibold text-[#09090B] opacity-35"
-            >
-              입장
-            </button>
-          </div>
-        </main>
+        <BrowserGate support={support} />
       </div>
     );
   }
@@ -189,7 +169,7 @@ export function CheckScreen({ episodeName, role, onReady }: CheckScreenProps): R
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#141418] px-3 py-1.5 text-xs text-zinc-300">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Chrome</span>
+                  <span>{support.browser}</span>
                 </span>
                 <DiskSpace />
               </div>

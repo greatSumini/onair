@@ -1,7 +1,8 @@
 'use client';
 // Green Room(입장 전 점검)용 마이크·카메라 장치 목록 조회, 선택 영속화, 실시간 트랙 열기/교체/소유권 이관 훅.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isDesktopChrome, listDevices, onDeviceChange, openCam, openMic, type DeviceOption } from './devices';
+import { detectBrowserSupport, type BrowserSupport } from './browser-support';
+import { listDevices, onDeviceChange, openCam, openMic, type DeviceOption } from './devices';
 
 const MIC_KEY = 'podcast-room:mic';
 const CAM_KEY = 'podcast-room:cam';
@@ -28,7 +29,8 @@ function describeDeviceError(err: unknown, what: string): string {
 }
 
 export interface UseMediaDevicesResult {
-  chrome: boolean | null;
+  /** 입장 전 환경 판별(null이면 아직 판별 전). supported가 아니면 장치를 열지 않는다 */
+  support: BrowserSupport | null;
   mics: DeviceOption[];
   cams: DeviceOption[];
   micId: string | null;
@@ -48,7 +50,8 @@ export interface UseMediaDevicesResult {
 }
 
 export function useMediaDevices(): UseMediaDevicesResult {
-  const [chrome, setChrome] = useState<boolean | null>(null);
+  const [support, setSupport] = useState<BrowserSupport | null>(null);
+  const supported = support?.kind === 'supported';
   const [mics, setMics] = useState<DeviceOption[]>([]);
   const [cams, setCams] = useState<DeviceOption[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function useMediaDevices(): UseMediaDevicesResult {
   const handedOff = useRef(false);
 
   useEffect(() => {
-    setChrome(isDesktopChrome());
+    setSupport(detectBrowserSupport());
   }, []);
 
   const loadDevices = useCallback(async () => {
@@ -83,14 +86,14 @@ export function useMediaDevices(): UseMediaDevicesResult {
   }, []);
 
   useEffect(() => {
-    if (chrome !== true) return;
+    if (!supported) return;
     void loadDevices();
-  }, [chrome, attempt, loadDevices]);
+  }, [supported, attempt, loadDevices]);
 
   useEffect(() => {
-    if (chrome !== true) return;
+    if (!supported) return;
     return onDeviceChange(() => void loadDevices());
-  }, [chrome, loadDevices]);
+  }, [supported, loadDevices]);
 
   // 마이크: 고른 장치가 바뀔 때마다 이전 트랙을 stop 하고 새로 연다
   useEffect(() => {
@@ -173,7 +176,7 @@ export function useMediaDevices(): UseMediaDevicesResult {
   ].filter((x): x is string => x !== null);
 
   return {
-    chrome,
+    support,
     mics,
     cams,
     micId,
