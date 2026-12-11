@@ -251,7 +251,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
       { kind: 'code', lang: 'js', text: WEBHOOK_VERIFY },
       {
         kind: 'p',
-        text: '`transcript.ready`는 실시간 전사를 쓴 take의 녹화가 끝나고 약 30초 뒤, 합치기와 상관없이 옵니다. 본문 `transcript`에 요약(`summary`), 말한 사람이 붙은 문장(`segments`), 대본 마크다운(`markdown`)이 모두 들어 있습니다. 이 이벤트는 고를 때만 옵니다(`--events assemble.succeeded,transcript.ready`). 실시간 전사는 순차 공개 중이라 아직 일부 계정에서만 켜집니다.',
+        text: '`transcript.ready`는 실시간 전사를 쓴 take의 녹화가 끝나고 약 30초 뒤, 합치기와 상관없이 옵니다. 본문 `transcript`에 요약(`summary`), 말한 사람이 붙은 문장(`segments`), 대본 마크다운(`markdown`)이 모두 들어 있습니다. 이 이벤트는 고를 때만 옵니다(`--events assemble.succeeded,transcript.ready`).',
       },
       {
         kind: 'p',

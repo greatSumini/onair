@@ -19,7 +19,7 @@
 | # | 킬링 피처 | 내용 | 현재 상태 (2026-12-03) |
 |---|---|---|---|
 | 1 | 원본 품질 그대로 기록 | 영상·음성을 고화질·고음질로 남기고, 캠과 공유 화면도 따로 기록한다 | 구현됨 — 사람별 마이크·캠·화면 공유 분리 녹화 (아래 「무엇이 녹화되나」) |
-| 2 | AI meeting assistant | 회의 중 실시간 전사, 멘트 추천, 봇에게 질문 | 실시간 전사 구현됨(2026-12-03, 운영자 회차에서만 켬 — `TRANSCRIPT_ACCESS=all`로 공개), 멘트 추천·봇 질문 미구현 |
+| 2 | AI meeting assistant | 회의 중 실시간 전사, 멘트 추천, 봇에게 질문 | 실시간 전사 구현됨(2026-12-03) · 2026-12-11 모두에게 공개(Vercel Production `TRANSCRIPT_ACCESS=all`), 멘트 추천·봇 질문 미구현 |
 | 3 | Agent UX 최적화 | 모든 데이터를 MCP·CLI·API로 접근하고, 새 데이터가 생기면 Webhook·Email로 알린다 | MCP·CLI·API·Webhook 구현됨. 대본·회의 요약도 MCP `get_transcript` · CLI `onair transcript` · `GET /api/v1/episodes/{id}/transcript` · 웹훅 `transcript.ready` · 진행자 메일로 나간다(2026-12-03). 요약은 `ANTHROPIC_API_KEY`를 넣어야 켜진다 |
 
 ## 풀 문제 (EP01·EP02 편집 기록 기준)
@@ -117,7 +117,7 @@ ep03-ai-커닝페이퍼/
 
 ## 남은 할 일 · 미검증
 
-- [ ] 실시간 전사 공개 전: 실제 회의(이어폰 없이 2~4인, 1시간)에서 자막 품질·끊김·녹화 부하를 보고 `TRANSCRIPT_ACCESS=all`로 연다. 지금 검증은 실제 녹음을 가짜 마이크로 넣은 Chrome 2개·45초(`scripts/verify-transcript.ts`)뿐이다
+- [x] 실시간 전사 공개: 2026-12-11 `TRANSCRIPT_ACCESS=all`로 모두에게 열었다(실제 2~4인·1시간 회의 검증 없이 공개). 공개 전 검증은 실제 녹음을 가짜 마이크로 넣은 Chrome 2개·45초(`scripts/verify-transcript.ts`)뿐이다
 - [x] 회의 후 요약 켜기 (2026-12-03): Console 조직 VIBE MAFIA CLUB(마피아MCP와 같은 Startups 크레딧)에 `onair-summary` 키(만료 없음)를 만들어 Vercel Production `ANTHROPIC_API_KEY`(sensitive)에 넣었다. 모델 `claude-opus-5-5` · effort low, E2E 대본 요약 7초
 - [ ] 전사 남은 시간 대시보드 표시 — 대시보드 개편(시안 3종) 중이라 미뤘다. 20% 이하 알림은 대본 준비 메일에 같이 싣는다(따로 1회 메일을 두지 않음)
 - [ ] 대본 준비 메일 실발송 확인: Resend 키는 운영에만 있어(민감값) 로컬에서 못 보냈다. 운영자 계정으로 녹화 한 번 하면 `sumin@…`으로 온다. 보내는 주소 기본값 `OnAir <no-reply@vibemafiaclub.com>`
